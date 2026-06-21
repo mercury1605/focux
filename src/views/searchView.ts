@@ -7,15 +7,19 @@ import {
   AppInfo,
   deleteClipboardItemFromSystem,
   fetchAppsFromSystem,
+  FilePreview,
   getAppIconFromSystem,
+  getFilePreviewFromSystem,
   launchApp,
   searchClipboardFromSystem,
+  searchFilesFromSystem,
   searchFoldersFromSystem,
 } from "../services/commands";
 import { renderResultsList } from "../components/resultList";
 import {
   CLIPBOARD_ICON_DATA_URI,
   CLIPBOARD_SEARCH_PREFIX,
+  FILE_SEARCH_PREFIX,
   FOLDER_ICON_DATA_URI,
   FOLDER_SEARCH_PREFIX,
 } from "../utils/constants";
@@ -30,6 +34,9 @@ let selectedIndex = 0; // Vị trí đang highlight
 let appSearchIndex: Fuse<AppInfo> | null = null;
 let searchRequestId = 0;
 const iconFetchAttempted = new Set<string>();
+const filePreviewCache = new Map<string, FilePreview>();
+const filePreviewPending = new Set<string>();
+let activeFilePreviewPath: string | null = null;
 
 const MAX_VISIBLE_RESULTS = 40;
 
@@ -163,12 +170,17 @@ async function searchWithPrefix(query: string): Promise<AppInfo[]> {
     return searchClipboardFromSystem(clipboardQuery);
   }
 
-  if (!q.startsWith(FOLDER_SEARCH_PREFIX)) {
-    return searchApps(q);
+  if (q.startsWith(FOLDER_SEARCH_PREFIX)) {
+    const folderQuery = q.slice(FOLDER_SEARCH_PREFIX.length).trim();
+    return searchFoldersFromSystem(folderQuery);
   }
 
-  const folderQuery = q.slice(FOLDER_SEARCH_PREFIX.length).trim();
-  return searchFoldersFromSystem(folderQuery);
+  if (q.startsWith(FILE_SEARCH_PREFIX)) {
+    const fileQuery = q.slice(FILE_SEARCH_PREFIX.length).trim();
+    return searchFilesFromSystem(fileQuery);
+  }
+
+  return searchApps(q);
 }
 
 function scrollActiveResultIntoView() {
@@ -184,6 +196,7 @@ function renderSearchResultsAndPreview() {
   renderPreviewPane(active);
   scrollActiveResultIntoView();
   void hydrateVisibleAppIcons();
+  void hydrateVisibleFilePreviews();
 }
 
 async function hydrateVisibleAppIcons() {
@@ -232,11 +245,79 @@ async function hydrateVisibleAppIcons() {
   }
 }
 
+async function hydrateFilePreview(path: string) {
+  if (filePreviewCache.has(path) || filePreviewPending.has(path)) return;
+
+  filePreviewPending.add(path);
+  const preview = await getFilePreviewFromSystem(path);
+  filePreviewPending.delete(path);
+
+  if (preview) {
+    filePreviewCache.set(path, preview);
+  }
+
+  if (activeFilePreviewPath === path) {
+    const active = renderResultsList(
+      "results-list",
+      filteredApps,
+      selectedIndex,
+    );
+    renderPreviewPane(active);
+    scrollActiveResultIntoView();
+  }
+}
+
+async function hydrateVisibleFilePreviews() {
+  const targets = filteredApps
+    .filter((app) => app.kind === "File" && !!app.path)
+    .filter((app) => !filePreviewCache.has(app.path))
+    .filter((app) => !filePreviewPending.has(app.path))
+    .slice(0, 3);
+
+  if (targets.length === 0) return;
+
+  await Promise.all(targets.map((app) => hydrateFilePreview(app.path)));
+}
+
+function buildFilePreviewMarkup(preview: FilePreview | null): string {
+  if (!preview) {
+    return `<div class="file-preview-box file-preview-empty">${t(
+      "search.previewLoading",
+      getCurrentLanguage(),
+    )}</div>`;
+  }
+
+  if (preview.kind === "image" && preview.dataUrl) {
+    return `<div class="file-preview-box"><img src="${preview.dataUrl}" class="file-preview-image" /></div>`;
+  }
+
+  if (preview.kind === "text" && preview.text != null) {
+    const truncated = preview.truncated
+      ? ` <span>${t("search.previewTruncated", getCurrentLanguage())}</span>`
+      : "";
+    return `<div class="file-preview-box"><div class="file-preview-text">${escapeHtml(
+      preview.text,
+    )}</div>${truncated}</div>`;
+  }
+
+  if (preview.text) {
+    return `<div class="file-preview-box file-preview-empty">${escapeHtml(
+      preview.text,
+    )}</div>`;
+  }
+
+  return `<div class="file-preview-box file-preview-empty">${t(
+    "search.previewUnavailable",
+    getCurrentLanguage(),
+  )}</div>`;
+}
+
 function renderPreviewPane(app: AppInfo | null) {
   const preview = document.getElementById("preview-pane");
   if (!preview) return;
 
   if (!app) {
+    activeFilePreviewPath = null;
     preview.innerHTML = `<div class="preview-empty"></div>`;
     return;
   }
@@ -265,6 +346,18 @@ function renderPreviewPane(app: AppInfo | null) {
         ? `<div class="clipboard-preview-box"><img src="${app.clipboardImageDataUrl}" class="clipboard-preview-image" /></div>`
         : `<div class="clipboard-preview-box clipboard-preview-text">${escapeHtml(app.clipboardText || "")}</div>`;
 
+  let filePreview = "";
+  if (app.kind === "File") {
+    activeFilePreviewPath = app.path;
+    const previewData = filePreviewCache.get(app.path) ?? null;
+    if (!previewData) {
+      void hydrateFilePreview(app.path);
+    }
+    filePreview = buildFilePreviewMarkup(previewData);
+  } else {
+    activeFilePreviewPath = null;
+  }
+
   const clipboardActions =
     app.kind === "Clipboard"
       ? `<button id="clipboard-delete-btn" class="clipboard-delete-btn" type="button" title="Delete clipboard item (Ctrl+D)">${t("search.deleteClipboard", getCurrentLanguage())}</button>`
@@ -292,6 +385,7 @@ function renderPreviewPane(app: AppInfo | null) {
     </div>
 
     ${clipboardPreview}
+    ${filePreview}
   `;
 
   if (app.kind === "Clipboard" && app.entryId) {

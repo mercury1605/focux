@@ -2,5 +2,6 @@
 pub mod apps;
 pub mod clipboard;
 pub mod config_store;
+pub mod files;
 pub mod folders;
 pub mod icon;

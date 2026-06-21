@@ -4,6 +4,7 @@ use crate::system::clipboard::{delete_clipboard_item, search_clipboard};
 use crate::system::config_store::{
     load_config_json, save_background_image_asset, save_config_json, save_font_asset,
 };
+use crate::system::files::{get_file_preview, search_files, set_file_index_options, FilePreview};
 use crate::system::folders::{search_folders, set_folder_index_options};
 use crate::system::icon::get_icon_base64_cached;
 use std::process::Command;
@@ -28,8 +29,19 @@ pub fn search_folders_cmd(query: String) -> Result<Vec<AppInfo>, String> {
 }
 
 #[tauri::command]
+pub fn search_files_cmd(query: String) -> Result<Vec<AppInfo>, String> {
+    search_files(&query)
+}
+
+#[tauri::command]
+pub fn get_file_preview_cmd(path: String) -> Result<FilePreview, String> {
+    get_file_preview(&path)
+}
+
+#[tauri::command]
 pub fn set_folder_index_options_cmd(max_depth: usize, max_entries: usize) -> Result<bool, String> {
-    set_folder_index_options(max_depth, max_entries)
+    set_folder_index_options(max_depth, max_entries)?;
+    set_file_index_options(max_depth, max_entries)
 }
 
 #[tauri::command]

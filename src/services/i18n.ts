@@ -45,7 +45,10 @@ type MessageKey =
   | "search.path"
   | "search.unknownSize"
   | "search.chars"
-  | "search.copySuccess";
+  | "search.copySuccess"
+  | "search.previewUnavailable"
+  | "search.previewLoading"
+  | "search.previewTruncated";
 
 const messages: Record<LanguageCode, Record<MessageKey, string>> = {
   en: {
@@ -85,7 +88,7 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "shortcut.openSelected": "Open selected app/folder",
     "shortcut.deleteClipboard": "Delete selected clipboard item in @c mode",
     "shortcut.hideLauncher": "Hide launcher window",
-    "search.placeholder": "Search...  (@d folders, @c clipboard)",
+    "search.placeholder": "Search...  (@d folders, @f files, @c clipboard)",
     "search.footerGuide": "Tab/Shift+Tab move • Enter open",
     "search.deleteClipboard": "Delete",
     "search.noResults": "No results found",
@@ -94,6 +97,9 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.unknownSize": "Unknown size",
     "search.chars": "chars",
     "search.copySuccess": "Copied successfully",
+    "search.previewUnavailable": "Preview not available",
+    "search.previewLoading": "Loading preview...",
+    "search.previewTruncated": "(preview truncated)",
   },
   vi: {
     "settings.title": "Cài đặt",
@@ -132,7 +138,7 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "shortcut.openSelected": "Mở app/thư mục đang chọn",
     "shortcut.deleteClipboard": "Xóa mục clipboard đang chọn ở chế độ @c",
     "shortcut.hideLauncher": "Ẩn launcher",
-    "search.placeholder": "Tìm kiếm...  (@d thư mục, @c clipboard)",
+    "search.placeholder": "Tìm kiếm...  (@d thư mục, @f file, @c clipboard)",
     "search.footerGuide": "Tab/Shift+Tab di chuyển • Enter mở",
     "search.deleteClipboard": "Xóa",
     "search.noResults": "Không có kết quả",
@@ -141,6 +147,9 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.unknownSize": "Không rõ dung lượng",
     "search.chars": "ký tự",
     "search.copySuccess": "Đã sao chép thành công",
+    "search.previewUnavailable": "Không thể xem trước",
+    "search.previewLoading": "Đang tải preview...",
+    "search.previewTruncated": "(đã rút gọn)",
   },
 };
 
