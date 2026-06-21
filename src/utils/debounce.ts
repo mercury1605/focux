@@ -4,7 +4,7 @@
  * * @param func Hàm cần thực thi
  * @param wait Thời gian chờ (milliseconds)
  */
-export function debounce<T extends (...args: any[]) => void>(
+export function debounce<T extends (...args: any[]) => any>(
   func: T,
   wait: number
 ): (...args: Parameters<T>) => void {

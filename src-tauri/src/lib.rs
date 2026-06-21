@@ -2,10 +2,9 @@ mod commands;
 mod system;
 
 use commands::app_cmd;
-use std::str::FromStr;
 use tauri::Manager;
 use tauri_plugin_autostart::MacosLauncher;
-use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState}; // Import command vừa tạo
+use tauri_plugin_global_shortcut::{Code, GlobalShortcutExt, Modifiers, Shortcut, ShortcutState};
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
@@ -15,6 +14,8 @@ pub fn run() {
             app_cmd::fetch_apps,
             app_cmd::get_app_icon_cmd,
             app_cmd::search_folders_cmd,
+            app_cmd::search_files_cmd,
+            app_cmd::get_file_preview_cmd,
             app_cmd::set_folder_index_options_cmd,
             app_cmd::set_launch_with_windows_cmd,
             app_cmd::get_launch_with_windows_cmd,
@@ -39,10 +40,10 @@ pub fn run() {
                             if let Some(window) = app.get_webview_window("main") {
                                 let is_visible = window.is_visible().unwrap_or(false);
                                 if is_visible {
-                                    window.hide().unwrap();
+                                    let _ = window.hide();
                                 } else {
-                                    window.show().unwrap();
-                                    window.set_focus().unwrap();
+                                    let _ = window.show();
+                                    let _ = window.set_focus();
                                 }
                             }
                         }
@@ -54,9 +55,8 @@ pub fn run() {
             #[cfg(desktop)]
             {
                 // Vị trí 2: Đổi chuỗi "Super+Space" thành "Alt+Space"
-                let shortcut = Shortcut::from_str("Alt+Space").unwrap();
+                let shortcut = Shortcut::new(Some(Modifiers::ALT), Code::Space);
 
-                // (Tùy chọn nâng cao) Thay vì unwrap() gây crash, ta có thể log ra lỗi nếu phím bị trùng
                 match app.global_shortcut().register(shortcut) {
                     Ok(_) => println!("Đã đăng ký phím Alt+Space thành công!"),
                     Err(e) => eprintln!("Không thể đăng ký phím tắt: {}", e),

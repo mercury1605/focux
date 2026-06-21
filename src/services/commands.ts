@@ -15,6 +15,13 @@ export interface AppInfo {
   clipboardType?: "text" | "image" | string;
 }
 
+export interface FilePreview {
+  kind: "image" | "text" | "none" | string;
+  dataUrl?: string;
+  text?: string;
+  truncated?: boolean;
+}
+
 export async function fetchAppsFromSystem(): Promise<AppInfo[]> {
   try {
     // Gọi command "fetch_apps" đã đăng ký bên Rust
@@ -44,6 +51,26 @@ export async function searchFoldersFromSystem(
   } catch (error) {
     console.error("Failed to search folders:", error);
     return [];
+  }
+}
+
+export async function searchFilesFromSystem(query: string): Promise<AppInfo[]> {
+  try {
+    return await invoke<AppInfo[]>("search_files_cmd", { query });
+  } catch (error) {
+    console.error("Failed to search files:", error);
+    return [];
+  }
+}
+
+export async function getFilePreviewFromSystem(
+  path: string,
+): Promise<FilePreview | null> {
+  try {
+    return await invoke<FilePreview>("get_file_preview_cmd", { path });
+  } catch (error) {
+    console.error("Failed to get file preview:", error);
+    return null;
   }
 }
 

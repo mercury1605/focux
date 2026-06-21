@@ -88,7 +88,8 @@ pub fn get_icon_base64_cached(path: &str) -> Option<String> {
     let icon = get_icon_base64(path);
 
     if let Ok(mut map) = cache.lock() {
-        if map.len() > 5000 {
+        // H4: cap at 500 entries to bound memory (~25MB worst-case)
+        if map.len() > 500 {
             map.clear();
         }
         map.insert(path.to_string(), icon.clone());
@@ -98,49 +99,54 @@ pub fn get_icon_base64_cached(path: &str) -> Option<String> {
 }
 
 /// Resolve đường dẫn target thật của file shortcut (.lnk)
+/// H1: CoInitialize/CoUninitialize are always balanced regardless of inner failures.
 fn resolve_shortcut_target(shortcut_path: &str) -> Option<String> {
     unsafe {
-        let mut should_uninit = false;
-        if CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok() {
-            should_uninit = true;
-        }
-
-        let shell_link: IShellLinkW =
-            CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
-        let persist_file: IPersistFile = shell_link.cast().ok()?;
-
-        let shortcut_w = to_wstring(shortcut_path);
-        persist_file
-            .Load(PCWSTR(shortcut_w.as_ptr()), STGM_READ)
-            .ok()?;
-
-        let mut target_buf = vec![0u16; 32768];
-        let mut find_data: WIN32_FIND_DATAW = std::mem::zeroed();
-
-        shell_link
-            .GetPath(&mut target_buf, &mut find_data, 0)
-            .ok()?;
-
+        let should_uninit = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
+        let result = resolve_shortcut_inner(shortcut_path);
         if should_uninit {
             CoUninitialize();
         }
-
-        let len = target_buf
-            .iter()
-            .position(|&c| c == 0)
-            .unwrap_or(target_buf.len());
-        if len == 0 {
-            return None;
-        }
-
-        Some(String::from_utf16_lossy(&target_buf[..len]))
+        result
     }
+}
+
+/// Safety: caller must ensure COM is initialized on this thread.
+unsafe fn resolve_shortcut_inner(shortcut_path: &str) -> Option<String> {
+    let shell_link: IShellLinkW =
+        CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
+    let persist_file: IPersistFile = shell_link.cast().ok()?;
+
+    let shortcut_w = to_wstring(shortcut_path);
+    persist_file
+        .Load(PCWSTR(shortcut_w.as_ptr()), STGM_READ)
+        .ok()?;
+
+    let mut target_buf = vec![0u16; 32768];
+    let mut find_data: WIN32_FIND_DATAW = std::mem::zeroed();
+
+    shell_link
+        .GetPath(&mut target_buf, &mut find_data, 0)
+        .ok()?;
+
+    let len = target_buf
+        .iter()
+        .position(|&c| c == 0)
+        .unwrap_or(target_buf.len());
+    if len == 0 {
+        return None;
+    }
+
+    Some(String::from_utf16_lossy(&target_buf[..len]))
 }
 
 /// Chuyển HICON của Windows thành ảnh PNG rồi encode Base64
 unsafe fn hicon_to_base64(hicon: HICON) -> Option<String> {
     let mut icon_info: ICONINFO = std::mem::zeroed();
     if GetIconInfo(hicon, &mut icon_info).is_err() {
+        // H2: clean up even on failure (handles may be partially set)
+        let _ = DeleteObject(icon_info.hbmColor);
+        let _ = DeleteObject(icon_info.hbmMask);
         return None;
     }
 
@@ -167,11 +173,23 @@ unsafe fn hicon_to_base64(hicon: HICON) -> Option<String> {
         return None;
     }
 
-    let width = bmi.bmiHeader.biWidth as u32;
-    let height = bmi.bmiHeader.biHeight.abs() as u32;
+    // H3: use unsigned_abs() to safely handle negative biHeight (top-down bitmap).
+    // biWidth should always be positive but guard against adversarial icon data.
+    let width = bmi.bmiHeader.biWidth.unsigned_abs();
+    let height = bmi.bmiHeader.biHeight.unsigned_abs();
 
+    const MAX_ICON_DIM: u32 = 512;
+    if width == 0 || height == 0 || width > MAX_ICON_DIM || height > MAX_ICON_DIM {
+        let _ = DeleteDC(hdc);
+        let _ = DeleteObject(hbm_color);
+        let _ = DeleteObject(hbm_mask);
+        return None;
+    }
+
+    // Safe: width and height are both ≤ 512, so width*height*4 ≤ 1_048_576.
+    let pixel_count = (width as usize) * (height as usize) * 4;
     // Chuẩn bị buffer (mảng byte) để chứa dữ liệu pixel (Width * Height * 4 bytes ARGB)
-    let mut pixels: Vec<u8> = vec![0; (width * height * 4) as usize];
+    let mut pixels: Vec<u8> = vec![0; pixel_count];
 
     // Cập nhật lại header để ép Windows trả về 32-bit (chống lỗi với icon cũ)
     bmi.bmiHeader.biBitCount = 32;
