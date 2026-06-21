@@ -514,16 +514,20 @@ fn image_mime_from_ext(ext: &str) -> Option<&'static str> {
 }
 
 pub fn get_file_preview(path: &str) -> Result<FilePreview, String> {
-    let file_path = Path::new(path);
-    if !file_path.exists() || !file_path.is_file() {
-        return Err("file not found".to_string());
+    // Canonicalize resolves ".." sequences and symlinks; fails if the file doesn't exist.
+    let file_path = Path::new(path)
+        .canonicalize()
+        .map_err(|_| "file not found".to_string())?;
+
+    if !file_path.is_file() {
+        return Err("not a regular file".to_string());
     }
 
-    let ext = ext_lower(file_path).unwrap_or_default();
+    let ext = ext_lower(&file_path).unwrap_or_default();
 
     if image_mime_from_ext(&ext).is_some() {
         let size = file_path.metadata().map(|m| m.len()).unwrap_or(0);
-        let modified_unix = path_modified_unix(file_path);
+        let modified_unix = path_modified_unix(&file_path);
 
         if let Ok(cache) = image_preview_cache().lock() {
             if let Some(entry) = cache.get(path) {

@@ -7,6 +7,7 @@ use crate::system::config_store::{
 use crate::system::files::{get_file_preview, search_files, set_file_index_options, FilePreview};
 use crate::system::folders::{search_folders, set_folder_index_options};
 use crate::system::icon::get_icon_base64_cached;
+use std::path::Path;
 use std::process::Command;
 use tauri::AppHandle;
 use tauri_plugin_autostart::ManagerExt;
@@ -102,11 +103,12 @@ pub fn delete_clipboard_item_cmd(entry_id: String) -> Result<bool, String> {
 
 #[tauri::command]
 pub fn launch_app(path: String) -> Result<(), String> {
-    // Trên Windows, dùng lệnh "explorer" để mở file/folder/app một cách an toàn
+    if !Path::new(&path).is_absolute() {
+        return Err("path must be absolute".to_string());
+    }
     Command::new("explorer")
-        .arg(path)
-        .spawn() // Chạy độc lập, không đợi app kia đóng mới tiếp tục
+        .arg(&path)
+        .spawn()
         .map_err(|e| e.to_string())?;
-
     Ok(())
 }

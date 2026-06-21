@@ -39,6 +39,8 @@ const filePreviewPending = new Set<string>();
 let activeFilePreviewPath: string | null = null;
 
 const MAX_VISIBLE_RESULTS = 40;
+const MAX_ICON_CACHE_SIZE = 500;
+const MAX_FILE_PREVIEW_CACHE_SIZE = 100;
 
 function showCopyToast() {
   const existing = document.getElementById("copy-toast");
@@ -207,6 +209,10 @@ async function hydrateVisibleAppIcons() {
 
   if (targets.length === 0) return;
 
+  // H5: evict cache to bound memory in long sessions
+  if (iconFetchAttempted.size >= MAX_ICON_CACHE_SIZE) {
+    iconFetchAttempted.clear();
+  }
   targets.forEach((app) => iconFetchAttempted.add(app.path));
 
   const loaded = await Promise.all(
@@ -253,6 +259,10 @@ async function hydrateFilePreview(path: string) {
   filePreviewPending.delete(path);
 
   if (preview) {
+    // H5: evict cache to bound memory in long sessions
+    if (filePreviewCache.size >= MAX_FILE_PREVIEW_CACHE_SIZE) {
+      filePreviewCache.clear();
+    }
     filePreviewCache.set(path, preview);
   }
 
@@ -448,26 +458,14 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   };
 
   // 2. Xử lý gõ phím tìm kiếm
-  let pendingFrame: number | null = null;
-  const handleSearch = debounce((query: string) => {
+  // H7: removed redundant requestAnimationFrame wrapper; debounce already batches input
+  const handleSearch = debounce(async (query: string) => {
     const requestId = ++searchRequestId;
-
-    if (pendingFrame !== null) {
-      cancelAnimationFrame(pendingFrame);
-    }
-
-    pendingFrame = requestAnimationFrame(async () => {
-      const results = await searchWithPrefix(query);
-      if (requestId !== searchRequestId) {
-        pendingFrame = null;
-        return;
-      }
-
-      filteredApps = results;
-      selectedIndex = 0;
-      renderSearchResultsAndPreview();
-      pendingFrame = null;
-    });
+    const results = await searchWithPrefix(query);
+    if (requestId !== searchRequestId) return;
+    filteredApps = results;
+    selectedIndex = 0;
+    renderSearchResultsAndPreview();
   }, 35);
 
   setupSearchBar(searchInput, handleSearch);
@@ -540,12 +538,4 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
     }
   });
 
-  // Xử lý phím Escape
-  searchInput.addEventListener("keydown", async (e) => {
-    if (e.key === "Escape") {
-      e.preventDefault();
-      searchInput.value = "";
-      await appWindow.hide();
-    }
-  });
 }
