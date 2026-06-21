@@ -47,6 +47,7 @@ type MessageKey =
   | "search.tips.clipboard"
   | "search.tips.folders"
   | "search.tips.files"
+  | "search.mode.apps"
   | "search.mode.clipboard"
   | "search.mode.folders"
   | "search.mode.files"
@@ -109,6 +110,7 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.tips.clipboard": "↑↓ navigate  •  Enter / Ctrl+C copy  •  Ctrl+D delete",
     "search.tips.folders": "↑↓ navigate  •  Enter open folder",
     "search.tips.files": "↑↓ navigate  •  Enter open  •  ! prefix for full drive scan",
+    "search.mode.apps": "NORMAL",
     "search.mode.clipboard": "CLIPBOARD",
     "search.mode.folders": "FOLDERS",
     "search.mode.files": "FILES",
@@ -170,6 +172,7 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.tips.clipboard": "↑↓ điều hướng  •  Enter / Ctrl+C sao chép  •  Ctrl+D xóa",
     "search.tips.folders": "↑↓ điều hướng  •  Enter mở thư mục",
     "search.tips.files": "↑↓ điều hướng  •  Enter mở  •  ! để quét toàn bộ ổ đĩa",
+    "search.mode.apps": "THƯỜNG",
     "search.mode.clipboard": "CLIPBOARD",
     "search.mode.folders": "THƯ MỤC",
     "search.mode.files": "TỆP",

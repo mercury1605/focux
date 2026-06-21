@@ -73,8 +73,8 @@ function detectMode(query: string): SearchMode {
   return "apps";
 }
 
-const MODE_KEYS: Record<SearchMode, { placeholder: Parameters<typeof t>[0]; tips: Parameters<typeof t>[0]; badge?: Parameters<typeof t>[0] }> = {
-  apps:      { placeholder: "search.placeholder.apps",      tips: "search.tips.apps" },
+const MODE_KEYS: Record<SearchMode, { placeholder: Parameters<typeof t>[0]; tips: Parameters<typeof t>[0]; badge: Parameters<typeof t>[0] }> = {
+  apps:      { placeholder: "search.placeholder.apps",      tips: "search.tips.apps",      badge: "search.mode.apps" },
   clipboard: { placeholder: "search.placeholder.clipboard", tips: "search.tips.clipboard", badge: "search.mode.clipboard" },
   folders:   { placeholder: "search.placeholder.folders",   tips: "search.tips.folders",   badge: "search.mode.folders" },
   files:     { placeholder: "search.placeholder.files",     tips: "search.tips.files",     badge: "search.mode.files" },
@@ -89,23 +89,9 @@ function updateSearchModeUI(query: string) {
   const tips  = document.getElementById("footer-tips");
   const input = document.getElementById("search-bar") as HTMLInputElement | null;
 
-  if (badge) {
-    if (keys.badge) {
-      badge.textContent = t(keys.badge, lang);
-      badge.classList.add("visible");
-    } else {
-      badge.classList.remove("visible");
-      badge.textContent = "";
-    }
-  }
-
-  if (tips) {
-    tips.textContent = t(keys.tips, lang);
-  }
-
-  if (input) {
-    input.placeholder = t(keys.placeholder, lang);
-  }
+  if (badge) badge.textContent = t(keys.badge, lang);
+  if (tips)  tips.textContent  = t(keys.tips, lang);
+  if (input) input.placeholder = t(keys.placeholder, lang);
 }
 
 async function copySelectedClipboardPreview(item: AppInfo): Promise<boolean> {
@@ -464,8 +450,10 @@ export function getSearchView(): string {
   return `
     <div id="app">
       <div class="search-container">
-        <span id="mode-badge" class="mode-badge"></span>
-        <input type="text" id="search-bar" placeholder="${t("search.placeholder.apps", lang)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" autofocus />
+        <div class="search-input-wrapper">
+          <input type="text" id="search-bar" placeholder="${t("search.placeholder.apps", lang)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" autofocus />
+          <span id="mode-badge" class="mode-badge">${t("search.mode.apps", lang)}</span>
+        </div>
       </div>
       <div class="content-container">
         <div id="results-list" class="results-list"></div>
