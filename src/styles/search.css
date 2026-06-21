@@ -35,3 +35,23 @@
 #search-bar::placeholder {
   color: var(--text-muted);
 }
+
+.mode-badge {
+  display: none;
+  font-size: 10px;
+  font-weight: 600;
+  letter-spacing: 0.06em;
+  padding: 2px 8px;
+  border-radius: 6px;
+  background: rgba(143, 228, 106, 0.15);
+  border: 1px solid rgba(143, 228, 106, 0.35);
+  color: var(--highlight-title-color);
+  white-space: nowrap;
+  flex-shrink: 0;
+  user-select: none;
+}
+
+.mode-badge.visible {
+  display: inline-flex;
+  align-items: center;
+}

@@ -63,6 +63,51 @@ function showCopyToast() {
   }, 1600);
 }
 
+type SearchMode = "apps" | "clipboard" | "folders" | "files";
+
+function detectMode(query: string): SearchMode {
+  const q = query.trim();
+  if (q.startsWith(CLIPBOARD_SEARCH_PREFIX)) return "clipboard";
+  if (q.startsWith(FOLDER_SEARCH_PREFIX)) return "folders";
+  if (q.startsWith(FILE_SEARCH_PREFIX)) return "files";
+  return "apps";
+}
+
+const MODE_KEYS: Record<SearchMode, { placeholder: Parameters<typeof t>[0]; tips: Parameters<typeof t>[0]; badge?: Parameters<typeof t>[0] }> = {
+  apps:      { placeholder: "search.placeholder.apps",      tips: "search.tips.apps" },
+  clipboard: { placeholder: "search.placeholder.clipboard", tips: "search.tips.clipboard", badge: "search.mode.clipboard" },
+  folders:   { placeholder: "search.placeholder.folders",   tips: "search.tips.folders",   badge: "search.mode.folders" },
+  files:     { placeholder: "search.placeholder.files",     tips: "search.tips.files",     badge: "search.mode.files" },
+};
+
+function updateSearchModeUI(query: string) {
+  const mode = detectMode(query);
+  const lang = getCurrentLanguage();
+  const keys = MODE_KEYS[mode];
+
+  const badge = document.getElementById("mode-badge");
+  const tips  = document.getElementById("footer-tips");
+  const input = document.getElementById("search-bar") as HTMLInputElement | null;
+
+  if (badge) {
+    if (keys.badge) {
+      badge.textContent = t(keys.badge, lang);
+      badge.classList.add("visible");
+    } else {
+      badge.classList.remove("visible");
+      badge.textContent = "";
+    }
+  }
+
+  if (tips) {
+    tips.textContent = t(keys.tips, lang);
+  }
+
+  if (input) {
+    input.placeholder = t(keys.placeholder, lang);
+  }
+}
+
 async function copySelectedClipboardPreview(item: AppInfo): Promise<boolean> {
   if (item.kind !== "Clipboard") return false;
 
@@ -417,15 +462,17 @@ export function getSearchView(): string {
   const lang = getCurrentLanguage();
 
   return `
-    <div id="app"> <div class="search-container">
-          <input type="text" id="search-bar" placeholder="${t("search.placeholder", lang)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" autofocus />
+    <div id="app">
+      <div class="search-container">
+        <span id="mode-badge" class="mode-badge"></span>
+        <input type="text" id="search-bar" placeholder="${t("search.placeholder.apps", lang)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" autofocus />
       </div>
       <div class="content-container">
-          <div id="results-list" class="results-list"></div>
-          <div id="preview-pane" class="preview-pane"></div>
+        <div id="results-list" class="results-list"></div>
+        <div id="preview-pane" class="preview-pane"></div>
       </div>
       <div class="footer">
-          <div>${t("search.footerGuide", lang)}</div>
+        <div id="footer-tips">${t("search.tips.apps", lang)}</div>
       </div>
       <div class="footer-credit">made by mercury</div>
     </div>
@@ -469,6 +516,11 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   }, 35);
 
   setupSearchBar(searchInput, handleSearch);
+
+  searchInput.addEventListener("input", () => {
+    updateSearchModeUI(searchInput.value);
+  });
+  updateSearchModeUI("");
 
   // LẮNG NGHE ĐIỀU HƯỚNG BÀN PHÍM
   searchInput.addEventListener("keydown", async (e) => {

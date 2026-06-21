@@ -39,6 +39,17 @@ type MessageKey =
   | "shortcut.hideLauncher"
   | "search.placeholder"
   | "search.footerGuide"
+  | "search.placeholder.apps"
+  | "search.placeholder.clipboard"
+  | "search.placeholder.folders"
+  | "search.placeholder.files"
+  | "search.tips.apps"
+  | "search.tips.clipboard"
+  | "search.tips.folders"
+  | "search.tips.files"
+  | "search.mode.clipboard"
+  | "search.mode.folders"
+  | "search.mode.files"
   | "search.deleteClipboard"
   | "search.noResults"
   | "search.kind"
@@ -90,6 +101,17 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "shortcut.hideLauncher": "Hide launcher window",
     "search.placeholder": "Search...  (@d folders, @f files, @c clipboard)",
     "search.footerGuide": "Tab/Shift+Tab move • Enter open",
+    "search.placeholder.apps": "Search apps...",
+    "search.placeholder.clipboard": "Search clipboard history...",
+    "search.placeholder.folders": "Search folders...",
+    "search.placeholder.files": "Search files...  (! for full scan)",
+    "search.tips.apps": "↑↓ navigate  •  Enter open  •  @c clipboard  •  @d folders  •  @f files",
+    "search.tips.clipboard": "↑↓ navigate  •  Enter / Ctrl+C copy  •  Ctrl+D delete",
+    "search.tips.folders": "↑↓ navigate  •  Enter open folder",
+    "search.tips.files": "↑↓ navigate  •  Enter open  •  ! prefix for full drive scan",
+    "search.mode.clipboard": "CLIPBOARD",
+    "search.mode.folders": "FOLDERS",
+    "search.mode.files": "FILES",
     "search.deleteClipboard": "Delete",
     "search.noResults": "No results found",
     "search.kind": "Kind",
@@ -140,6 +162,17 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "shortcut.hideLauncher": "Ẩn launcher",
     "search.placeholder": "Tìm kiếm...  (@d thư mục, @f file, @c clipboard)",
     "search.footerGuide": "Tab/Shift+Tab di chuyển • Enter mở",
+    "search.placeholder.apps": "Tìm kiếm ứng dụng...",
+    "search.placeholder.clipboard": "Tìm trong lịch sử clipboard...",
+    "search.placeholder.folders": "Tìm kiếm thư mục...",
+    "search.placeholder.files": "Tìm kiếm tệp...  (! để quét toàn bộ)",
+    "search.tips.apps": "↑↓ điều hướng  •  Enter mở  •  @c clipboard  •  @d thư mục  •  @f tệp",
+    "search.tips.clipboard": "↑↓ điều hướng  •  Enter / Ctrl+C sao chép  •  Ctrl+D xóa",
+    "search.tips.folders": "↑↓ điều hướng  •  Enter mở thư mục",
+    "search.tips.files": "↑↓ điều hướng  •  Enter mở  •  ! để quét toàn bộ ổ đĩa",
+    "search.mode.clipboard": "CLIPBOARD",
+    "search.mode.folders": "THƯ MỤC",
+    "search.mode.files": "TỆP",
     "search.deleteClipboard": "Xóa",
     "search.noResults": "Không có kết quả",
     "search.kind": "Loại",
