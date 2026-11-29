@@ -47,3 +47,6 @@ Thumbs.db
 # Keep only recommended VS Code extension suggestions in repo
 .vscode/*
 !.vscode/extensions.json
+
+# Claude Code personal settings
+.claude/settings.local.json

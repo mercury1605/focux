@@ -11,11 +11,26 @@ npm run tauri dev
 # Production build
 npm run build && npm run tauri build
 
-# TypeScript type-check only
-npx tsc --noEmit
+# Fast check: tsc + cargo check (no linking needed)
+npm run check
+
+# Full: check + Rust unit tests (needs MSVC linker; run from a VS Developer shell, not Git Bash)
+npm test
 ```
 
-There is no test suite. Type-checking (`tsc`) is the primary static verification step.
+Rust unit tests live in `#[cfg(test)]` modules (`system/clipboard.rs`, `system/folders.rs`). No frontend tests.
+
+## Verifying your work
+
+- Run `npm run check` before reporting any task done, and paste the result. It must exit 0.
+- Run `npm test` when Rust logic changed; if the linker is unavailable, say so — CI runs it on `windows-latest`.
+- UI change: launch with `npm run tauri dev` and confirm the behavior, or state it was not checked.
+- If a test fails, fix the code, not the test.
+
+## Workflow
+
+Non-trivial changes follow `intent/README.md`: `intent.md` → `spec.md` → `plan.md` (plan mode) → code → PR.
+PR review rules: `REVIEW.md`. A hook (`.claude/hooks/protect-paths.mjs`) blocks edits to `src-tauri/gen/`, `target/`, `dist/`, `.env*`.
 
 ## Architecture
 
