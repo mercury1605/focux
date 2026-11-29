@@ -60,7 +60,9 @@ type MessageKey =
   | "search.copySuccess"
   | "search.previewUnavailable"
   | "search.previewLoading"
-  | "search.previewTruncated";
+  | "search.previewTruncated"
+  | "search.loading"
+  | "settings.saved";
 
 const messages: Record<LanguageCode, Record<MessageKey, string>> = {
   en: {
@@ -124,6 +126,8 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.previewUnavailable": "Preview not available",
     "search.previewLoading": "Loading preview...",
     "search.previewTruncated": "(preview truncated)",
+    "search.loading": "Loading apps…",
+    "settings.saved": "Settings saved",
   },
   vi: {
     "settings.title": "Cài đặt",
@@ -186,6 +190,8 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.previewUnavailable": "Không thể xem trước",
     "search.previewLoading": "Đang tải preview...",
     "search.previewTruncated": "(đã rút gọn)",
+    "search.loading": "Đang tải ứng dụng…",
+    "settings.saved": "Đã lưu cài đặt",
   },
 };
 

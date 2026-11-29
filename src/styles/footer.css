@@ -1,28 +1,28 @@
 /* src/styles/footer.css */
 .footer {
-    position: absolute;
-    left: 0;
-    right: 0;
-    bottom: 0;
-    height: 40px;
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0 var(--spacing-default);
-    font-size: 12px;
-    color: var(--text-muted);
-    background: linear-gradient(180deg, transparent, rgba(0, 0, 0, 0.35));
-    border-top: 1px solid rgba(255, 255, 255, 0.06);
+  flex: none;
+  height: var(--footer-height);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--spacing-default);
+  padding: 0 var(--spacing-default);
+  font-size: 12px;
+  color: var(--text-muted);
+  border-top: 1px solid var(--line-soft);
+  background: rgba(0, 0, 0, 0.18);
+}
+
+.footer-tips {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .footer-credit {
-    position: absolute;
-    right: 0;
-    bottom: 0;
-    font-size: 11px;
-    color: var(--text-muted);
-    opacity: 0.9;
-    pointer-events: none;
-    margin: 0;
-    line-height: 1;
+  flex: none;
+  font-size: 11px;
+  opacity: 0.6;
+  user-select: none;
 }

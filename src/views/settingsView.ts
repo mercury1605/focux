@@ -10,6 +10,7 @@ import {
   saveConfig,
 } from "../services/config";
 import { t } from "../services/i18n";
+import { showToast } from "../utils/html";
 import {
   getLaunchWithWindows,
   setFolderIndexOptions,
@@ -45,18 +46,18 @@ export function getSettingsView(): string {
           <div class="settings-subtitle">${t("settings.subtitle", lang)}</div>
         </div>
         <div class="settings-actions-top">
-          <button id="settings-save-btn" class="settings-action-btn primary">${t("settings.save", lang)}</button>
-          <button id="settings-back-btn" class="settings-action-btn">${t("settings.back", lang)}</button>
+          <button id="settings-save-btn" class="settings-action-btn primary" type="button">${t("settings.save", lang)}</button>
+          <button id="settings-back-btn" class="settings-action-btn" type="button">${t("settings.back", lang)}</button>
         </div>
       </div>
 
-      <div class="settings-tabs">
-        <button class="settings-tab active" data-tab="appearance">${t("settings.tab.appearance", lang)}</button>
-        <button class="settings-tab" data-tab="advanced">${t("settings.tab.advanced", lang)}</button>
-        <button class="settings-tab" data-tab="shortcut">${t("settings.tab.shortcut", lang)}</button>
+      <div class="settings-tabs" role="tablist">
+        <button class="settings-tab active" type="button" role="tab" aria-selected="true" aria-controls="settings-tab-appearance" data-tab="appearance">${t("settings.tab.appearance", lang)}</button>
+        <button class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="settings-tab-advanced" data-tab="advanced">${t("settings.tab.advanced", lang)}</button>
+        <button class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="settings-tab-shortcut" data-tab="shortcut">${t("settings.tab.shortcut", lang)}</button>
       </div>
 
-      <div class="settings-panel active" id="settings-tab-appearance">
+      <div class="settings-panel active" id="settings-tab-appearance" role="tabpanel">
         ${sliderRow(t("settings.textRed", lang), "text-red", cfg.appearance.textRed)}
         ${sliderRow(t("settings.textGreen", lang), "text-green", cfg.appearance.textGreen)}
         ${sliderRow(t("settings.textBlue", lang), "text-blue", cfg.appearance.textBlue)}
@@ -72,7 +73,7 @@ export function getSettingsView(): string {
         </div>
       </div>
 
-      <div class="settings-panel" id="settings-tab-advanced">
+      <div class="settings-panel" id="settings-tab-advanced" role="tabpanel">
         <div class="settings-row">
           <label for="bg-image-file">${t("settings.bgImage", lang)}</label>
           <input id="bg-image-file" type="file" accept=".jpg,.jpeg,.png,image/jpeg,image/png" />
@@ -129,7 +130,7 @@ export function getSettingsView(): string {
         </div>
       </div>
 
-      <div class="settings-panel" id="settings-tab-shortcut">
+      <div class="settings-panel" id="settings-tab-shortcut" role="tabpanel">
         <div class="shortcut-guide-item">
           <div class="shortcut-key">Alt + Space</div>
           <div class="shortcut-desc">${t("shortcut.toggleLauncher", lang)}</div>
@@ -295,8 +296,10 @@ export function initSettingsLogic(
   tabButtons.forEach((btn) => {
     btn.addEventListener("click", () => {
       const tab = (btn as HTMLElement).dataset.tab;
-      tabButtons.forEach((b) => b.classList.remove("active"));
-      btn.classList.add("active");
+      tabButtons.forEach((b) => {
+        b.classList.toggle("active", b === btn);
+        b.setAttribute("aria-selected", String(b === btn));
+      });
 
       tabPanels.forEach((panel) => {
         panel.classList.toggle("active", panel.id === `settings-tab-${tab}`);
@@ -437,6 +440,7 @@ export function initSettingsLogic(
         },
       };
       await saveConfig(working);
+      showToast(t("settings.saved", working.advanced.language));
     });
 
   document

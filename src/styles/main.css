@@ -71,3 +71,31 @@ html {
   position: relative;
   z-index: 1;
 }
+
+/* Browser surfaces: themed from the palette */
+::selection {
+  background: var(--accent-tint);
+  color: var(--highlight-title-color);
+}
+
+input {
+  caret-color: var(--highlight-title-color);
+}
+
+* {
+  scrollbar-width: thin;
+  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+}
+
+:focus-visible {
+  outline: 2px solid var(--accent-line);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition-duration: 0.01ms !important;
+  }
+}

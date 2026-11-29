@@ -259,7 +259,6 @@ function applyTheme(theme: ThemeName) {
     root.style.setProperty("--border-color", "rgba(129, 200, 246, 0.82)");
     root.style.setProperty("--highlight-title-color", "#b9e6ff");
     root.style.setProperty("--text-muted", "#8db3cf");
-    root.style.setProperty("--accent-blue", "#4ab6ff");
     return;
   }
 
@@ -270,7 +269,6 @@ function applyTheme(theme: ThemeName) {
     root.style.setProperty("--border-color", "rgba(130, 255, 160, 0.78)");
     root.style.setProperty("--highlight-title-color", "#8cf6bf");
     root.style.setProperty("--text-muted", "#85bca0");
-    root.style.setProperty("--accent-blue", "#43d3ff");
     return;
   }
 
@@ -280,7 +278,6 @@ function applyTheme(theme: ThemeName) {
   root.style.removeProperty("--border-color");
   root.style.removeProperty("--highlight-title-color");
   root.style.removeProperty("--text-muted");
-  root.style.removeProperty("--accent-blue");
 }
 
 export function applyConfigToUI(config: AppConfig): void {

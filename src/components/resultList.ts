@@ -1,9 +1,11 @@
 // src/components/resultsList.ts
 import { AppInfo } from "../services/commands";
 import {
+  APP_ICON_DATA_URI,
   CLIPBOARD_ICON_DATA_URI,
   FOLDER_ICON_DATA_URI,
 } from "../utils/constants";
+import { escapeHtml } from "../utils/html";
 import { getCurrentLanguage, t } from "../services/i18n";
 
 function formatDisplayPath(fullPath: string): string {
@@ -30,6 +32,13 @@ function formatDisplayPath(fullPath: string): string {
   return `.../${parentParts.slice(-3).join("/")}`;
 }
 
+export function iconFor(app: AppInfo): string {
+  if (app.icon) return app.icon;
+  if (app.kind === "Folder") return FOLDER_ICON_DATA_URI;
+  if (app.kind === "Clipboard") return CLIPBOARD_ICON_DATA_URI;
+  return APP_ICON_DATA_URI;
+}
+
 export function renderResultsList(
   containerId: string,
   apps: AppInfo[],
@@ -39,37 +48,29 @@ export function renderResultsList(
   if (!container) return null;
 
   if (apps.length === 0) {
-    container.innerHTML = `<div class="preview-empty" style="padding: 15px;">${t("search.noResults", getCurrentLanguage())}</div>`;
+    container.innerHTML = `<div class="results-empty">${t("search.noResults", getCurrentLanguage())}</div>`;
     return null;
   }
 
   const html = apps
     .map((app, index) => {
-      const isActive = index === selectedIndex ? "active" : "";
-
-      const folderIcon = app.kind === "Folder" ? FOLDER_ICON_DATA_URI : null;
-      const clipboardIcon =
-        app.kind === "Clipboard" ? CLIPBOARD_ICON_DATA_URI : null;
-
-      const iconMarkup =
-        app.icon || folderIcon || clipboardIcon
-          ? `<img src="${app.icon || folderIcon || clipboardIcon}" class="result-icon" />`
-          : `<div class="result-icon" style="display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.08);border-radius:8px;">🧩</div>`;
+      const isActive = index === selectedIndex;
+      const kind = escapeHtml(app.kind);
 
       const metaMarkup =
         app.kind === "Folder"
           ? `<div class="result-meta">
-               <span class="result-kind">${app.kind}</span>
-               <span class="result-dot">•</span>
-               <span class="result-path">${formatDisplayPath(app.path)}</span>
+               <span class="result-kind">${kind}</span>
+               <span class="result-dot" aria-hidden="true">·</span>
+               <span class="result-path">${escapeHtml(formatDisplayPath(app.path))}</span>
              </div>`
-          : `<div class="result-kind">${app.kind}</div>`;
+          : `<div class="result-kind">${kind}</div>`;
 
       return `
-      <div class="result-item ${isActive}">
-        ${iconMarkup}
-        <div>
-          <div class="result-title">${app.name}</div>
+      <div class="result-item${isActive ? " active" : ""}" role="option" aria-selected="${isActive}" data-index="${index}">
+        <img src="${iconFor(app)}" class="result-icon" alt="" />
+        <div class="result-text">
+          <div class="result-title">${escapeHtml(app.name)}</div>
           ${metaMarkup}
         </div>
       </div>
