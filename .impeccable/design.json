@@ -1,0 +1,142 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-11-30T00:00:00Z",
+  "title": "Design System: Focux",
+  "extensions": {
+    "colorMeta": {
+      "phosphor-green": { "role": "primary", "displayName": "Phosphor Green", "tonalRamp": ["#24391b", "#406730", "#5d9445", "#7ac25a", "#8fe46a", "#b1ec97", "#cdf3bc", "#e9fae1"] },
+      "phosphor-frame": { "role": "primary", "displayName": "Phosphor Frame" },
+      "phosphor-wash": { "role": "primary", "displayName": "Phosphor Wash" },
+      "lamplight-amber": { "role": "secondary", "displayName": "Lamplight Amber", "tonalRamp": ["#352c1c", "#5f4e32", "#8a7148", "#b4945e", "#d4ae6f", "#e1c69a", "#ecdbbe", "#f6efe2"] },
+      "smoked-glass": { "role": "neutral", "displayName": "Smoked Glass" },
+      "lichen-text": { "role": "neutral", "displayName": "Lichen Text", "tonalRamp": ["#363a33", "#61685c", "#8c9785", "#b7c5ad", "#d7e8cc", "#e3efdb", "#edf5e8", "#f7faf5"] },
+      "sage-muted": { "role": "neutral", "displayName": "Sage Muted", "tonalRamp": ["#23291f", "#3e4a37", "#5a6b4f", "#758b68", "#8aa47a", "#adbfa2", "#cad6c3", "#e8ede4"] },
+      "glass-panel": { "role": "neutral", "displayName": "Glass Panel" },
+      "glass-panel-hover": { "role": "neutral", "displayName": "Glass Panel Hover" },
+      "hairline": { "role": "neutral", "displayName": "Hairline" },
+      "hairline-soft": { "role": "neutral", "displayName": "Hairline Soft" },
+      "ember-text": { "role": "error", "displayName": "Ember Text" },
+      "ember-fill": { "role": "error", "displayName": "Ember Fill" }
+    },
+    "typographyMeta": {
+      "headline": { "displayName": "Headline", "purpose": "Settings screen title only." },
+      "title": { "displayName": "Title", "purpose": "Preview pane item name, clamped to two lines." },
+      "body": { "displayName": "Body", "purpose": "Result row titles; 600 and green when selected." },
+      "label": { "displayName": "Label", "purpose": "Kinds, metadata, settings labels, footer hints." },
+      "badge": { "displayName": "Badge", "purpose": "Uppercase mode badge in the search bar." },
+      "mono": { "displayName": "Mono", "purpose": "Paths, file and clipboard previews, key caps." }
+    },
+    "shadows": [
+      { "name": "window-lift", "value": "0 16px 50px rgba(0, 0, 0, 0.58)", "purpose": "Lifts the whole console off the desktop. The only structural shadow." },
+      { "name": "toast", "value": "0 8px 20px rgba(0, 0, 0, 0.35)", "purpose": "The floating copy/saved toast; the one exception inside the window." }
+    ],
+    "motion": [
+      { "name": "state", "value": "0.12s ease", "purpose": "Hover and selection fills on rows, tabs and buttons." },
+      { "name": "focus", "value": "0.2s ease", "purpose": "Search input border and fill on focus." },
+      { "name": "toast-in", "value": "0.2s cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Toast fade and 6px rise; disabled under reduced motion." }
+    ],
+    "themes": [
+      { "name": "default", "glass": "rgba(0, 0, 0, 0.68)", "accent": "#8fe46a", "frame": "rgba(157, 255, 124, 0.71)", "muted": "#8aa47a" },
+      { "name": "sky", "glass": "rgba(7, 21, 44, 0.72)", "accent": "#b9e6ff", "frame": "rgba(129, 200, 246, 0.82)", "muted": "#8db3cf" },
+      { "name": "aurora", "glass": "rgba(10, 18, 22, 0.75)", "accent": "#8cf6bf", "frame": "rgba(130, 255, 160, 0.78)", "muted": "#85bca0" }
+    ]
+  },
+  "components": [
+    {
+      "name": "Search Input",
+      "kind": "input",
+      "refersTo": "search-input",
+      "description": "The single launcher input with the right-aligned mode badge.",
+      "html": "<div class=\"ds-search\"><input class=\"ds-search-input\" placeholder=\"Search apps...\" /><span class=\"ds-mode-badge\">NORMAL</span></div>",
+      "css": ".ds-search{position:relative;width:360px;font-family:\"Segoe UI\",-apple-system,Roboto,Helvetica,Arial,sans-serif}.ds-search-input{width:100%;height:34px;padding:0 88px 0 12px;font:inherit;font-size:1rem;color:#d7e8cc;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);border-radius:14px;outline:none;caret-color:#8fe46a;transition:border-color .2s ease,background-color .2s ease}.ds-search-input::placeholder{color:#8aa47a}.ds-search-input:focus{border-color:rgba(143,228,106,.45);background:rgba(255,255,255,.08)}.ds-mode-badge{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:10px;font-weight:600;letter-spacing:.06em;padding:2px 8px;border-radius:6px;background:rgba(143,228,106,.16);border:1px solid rgba(143,228,106,.45);color:#8fe46a}"
+    },
+    {
+      "name": "Result Row",
+      "kind": "custom",
+      "refersTo": "result-row",
+      "description": "Signature list row: icon, title, kind or amber path. The selected row glows.",
+      "html": "<div class=\"ds-rows\"><div class=\"ds-row\"><span class=\"ds-ico\"></span><div><div class=\"ds-row-title\">Downloads</div><div class=\"ds-row-meta\">Folder · <span class=\"ds-row-path\">C:/Users/me</span></div></div></div><div class=\"ds-row ds-row-active\"><span class=\"ds-ico\"></span><div><div class=\"ds-row-title\">Visual Studio Code</div><div class=\"ds-row-meta\">App</div></div></div></div>",
+      "css": ".ds-rows{width:280px;padding:6px;background:rgba(0,0,0,.68);border:1px solid rgba(255,255,255,.12);border-radius:14px;font-family:\"Segoe UI\",-apple-system,Roboto,Helvetica,Arial,sans-serif}.ds-row{display:flex;align-items:center;gap:12px;padding:7px 10px;border-radius:12px;border:1px solid transparent;transition:background-color .12s ease,border-color .12s ease}.ds-row+.ds-row{margin-top:2px}.ds-row:hover{background:rgba(255,255,255,.07)}.ds-row-active{background:rgba(180,255,120,.13);border-color:rgba(143,228,106,.45)}.ds-ico{width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.28)}.ds-row-title{font-size:.92rem;font-weight:500;color:#d7e8cc;line-height:1.3}.ds-row-active .ds-row-title{color:#8fe46a;font-weight:600}.ds-row-meta{font-size:.72rem;color:#8aa47a}.ds-row-path{color:#d4ae6f}"
+    },
+    {
+      "name": "Primary Button",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "The save action in settings.",
+      "html": "<button class=\"ds-btn-primary\">Save config</button>",
+      "css": ".ds-btn-primary{font-family:\"Segoe UI\",-apple-system,Roboto,Helvetica,Arial,sans-serif;font-size:.82rem;font-weight:600;padding:8px 12px;border-radius:9px;color:#8fe46a;background:rgba(143,228,106,.16);border:1px solid rgba(143,228,106,.45);cursor:pointer;transition:background-color .12s ease}.ds-btn-primary:hover{background:rgba(180,255,120,.22)}.ds-btn-primary:focus-visible{outline:2px solid rgba(143,228,106,.45);outline-offset:2px}"
+    },
+    {
+      "name": "Secondary Button",
+      "kind": "button",
+      "refersTo": "button-secondary",
+      "description": "Neutral actions: back, export, import.",
+      "html": "<button class=\"ds-btn\">Back to launcher</button>",
+      "css": ".ds-btn{font-family:\"Segoe UI\",-apple-system,Roboto,Helvetica,Arial,sans-serif;font-size:.82rem;padding:8px 12px;border-radius:9px;color:#d7e8cc;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.2);cursor:pointer;transition:background-color .12s ease,border-color .12s ease}.ds-btn:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3)}.ds-btn:focus-visible{outline:2px solid rgba(143,228,106,.45);outline-offset:2px}"
+    },
+    {
+      "name": "Danger Button",
+      "kind": "button",
+      "refersTo": "button-danger",
+      "description": "Deleting a clipboard item; the only destructive action.",
+      "html": "<button class=\"ds-btn-danger\">Delete</button>",
+      "css": ".ds-btn-danger{font-family:\"Segoe UI\",-apple-system,Roboto,Helvetica,Arial,sans-serif;font-size:12px;padding:5px 10px;border-radius:8px;color:#ffc7c7;background:rgba(120,10,10,.22);border:1px solid rgba(255,120,120,.4);cursor:pointer;transition:background-color .12s ease,border-color .12s ease}.ds-btn-danger:hover{background:rgba(150,20,20,.4);border-color:rgba(255,140,140,.6)}.ds-btn-danger:focus-visible{outline:2px solid rgba(143,228,106,.45);outline-offset:2px}"
+    },
+    {
+      "name": "Kind Pill",
+      "kind": "chip",
+      "refersTo": "kind-pill",
+      "description": "Item kind in the preview header.",
+      "html": "<span class=\"ds-pill\">Folder</span>",
+      "css": ".ds-pill{display:inline-flex;align-items:center;padding:1px 9px;border-radius:999px;font-family:\"Segoe UI\",-apple-system,Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:600;letter-spacing:.02em;color:#8fe46a;background:rgba(143,228,106,.16);border:1px solid rgba(143,228,106,.45)}"
+    },
+    {
+      "name": "Settings Tabs",
+      "kind": "nav",
+      "refersTo": "settings-tab",
+      "description": "Three equal-width tabs; the active one glows.",
+      "html": "<div class=\"ds-tabs\"><button class=\"ds-tab ds-tab-active\">Appearance</button><button class=\"ds-tab\">Advanced</button><button class=\"ds-tab\">Shortcut</button></div>",
+      "css": ".ds-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:420px}.ds-tab{font-family:\"Segoe UI\",-apple-system,Roboto,Helvetica,Arial,sans-serif;font-size:.85rem;padding:7px 12px;border-radius:10px;color:#d7e8cc;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.16);cursor:pointer;transition:background-color .12s ease,border-color .12s ease}.ds-tab:hover{background:rgba(255,255,255,.07)}.ds-tab-active{background:rgba(180,255,120,.13);border-color:rgba(143,228,106,.45);color:#8fe46a;font-weight:600}.ds-tab:focus-visible{outline:2px solid rgba(143,228,106,.45);outline-offset:2px}"
+    },
+    {
+      "name": "Key Cap",
+      "kind": "custom",
+      "refersTo": "key-cap",
+      "description": "A keyboard key in the shortcut guide.",
+      "html": "<kbd class=\"ds-key\">Alt + Space</kbd>",
+      "css": ".ds-key{display:inline-block;font-family:\"Cascadia Mono\",Consolas,monospace;font-size:.76rem;font-weight:600;color:#d4ae6f;padding:2px 8px;border:1px solid rgba(255,255,255,.12);border-bottom-width:2px;border-radius:6px;background:rgba(255,255,255,.04)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "The Glass Console",
+    "overview": "Focux is a smoked-glass instrument panel that appears over whatever the user is doing. The desktop shows faintly through it; the readout glows. One phosphor-green frame marks the edge of the console, and inside it everything is quiet: dark translucent panes, hairline borders and pale text, with colour reserved for the thing the user is about to act on.\n\nThe surface is dense and fixed-size (800×600 by default, frameless and transparent). It is an operating surface, not a showcase: one input on top, a result list and a preview pane below, a single line of key hints at the bottom. Hierarchy comes from tint and weight, never from size jumps or decoration. Every visual decision serves the summon, find, act, vanish loop.\n\nThe look is user-adjustable by design: three themes (default, sky, aurora), user text colour and opacity, a background image with blur and opacity, and a custom font. The system is built so those overrides re-skin it without breaking hierarchy, because every surface reads its colour from a small set of variables.",
+    "keyCharacteristics": [
+      "Dark, translucent, layered glass with a single bright frame",
+      "Colour means \"selected\" or \"act here\"; everything else is neutral",
+      "Hairline borders and tonal steps instead of shadows",
+      "Keyboard state (selection, focus) is always visible",
+      "Themeable through CSS variables, never hard-coded colours"
+    ],
+    "rules": [
+      { "name": "The One Glow Rule", "body": "Only the current selection, the active mode and the primary action glow green. If two unrelated things on screen are green, one of them is wrong.", "section": "colors" },
+      { "name": "The Variable-Only Rule", "body": "Components read colour from CSS variables, never from literal values, so themes and user overrides re-skin everything. A new colour is a new variable plus a value in every theme.", "section": "colors" },
+      { "name": "The Weight-Not-Size Rule", "body": "Selection is shown with weight and colour, never with a size change; rows never shift when the selection moves.", "section": "typography" },
+      { "name": "The Hairline Rule", "body": "A layer inside the window is separated by a tint step and a 1px hairline, never by a shadow or glow.", "section": "elevation" }
+    ],
+    "dos": [
+      "**Do** read every colour from a CSS variable and add new ones to all three themes.",
+      "**Do** keep the selected row and keyboard focus visible at all times.",
+      "**Do** separate layers with a tint step and a 1px hairline.",
+      "**Do** escape every user- or system-provided string before it reaches `innerHTML`.",
+      "**Do** use monospace only for paths, file and clipboard contents, and key names.",
+      "**Do** truncate or clamp long names instead of letting them resize rows."
+    ],
+    "donts": [
+      "**Don't** hard-code accent colours in components; the themes can't reach them.",
+      "**Don't** add shadows or glows inside the window (the toast is the only exception).",
+      "**Don't** use green for anything that isn't the selection, the active mode or the primary action.",
+      "**Don't** use emoji or Unicode glyphs as icons; draw SVG.",
+      "**Don't** hide scrollbars; keep them thin and theme-tinted."
+    ]
+  }
+}
