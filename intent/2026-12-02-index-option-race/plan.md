@@ -61,3 +61,22 @@ so they are adapted to the new options value with the same inputs and expected n
 1. `docs(intent): index option race spec` (with spec approval)
 2. `docs(intent): index option race plan` (with plan approval)
 3. `fix(index): discard scans started before an option change`
+
+## Results and departures
+
+- Red: 4 core tests failed on the old flag logic, then 2 per module without the safeguards.
+  Mutation: all 6 removed safeguards made at least one test fail.
+- Step order: the folder and file red runs came before both fixes, not one module at a time.
+- The module-level race test landed with the module moves, so it was never red on its own; the
+  `publish` and `reset` mutations make it fail.
+- Live run: options were changed through the Tauri command instead of the Settings screen, so the
+  user's config was never written. First run was inconclusive (the old build did not show the bug
+  either); the second one compared both builds. Depth 20 scan, changed to depth 1 mid-scan:
+
+  | | Old build | Fixed build |
+  |---|---|---|
+  | Folders: stale deep results | after 1.9 s | none in 60 s |
+  | Files: stale deep results | after 2.4 s | none in 60 s |
+  | Unchanged options | index dropped | index kept |
+
+  Full (`!`) indexes are covered by unit tests only.
