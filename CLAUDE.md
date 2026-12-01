@@ -14,11 +14,11 @@ npm run build && npm run tauri build
 # Fast check: tsc + cargo check (no linking needed)
 npm run check
 
-# Full: check + Rust unit tests (needs MSVC linker; run from a VS Developer shell, not Git Bash)
+# Full: check + frontend tests (Vitest, `npm run test:ui`) + Rust unit tests (needs MSVC linker; run from a VS Developer shell, not Git Bash)
 npm test
 ```
 
-Rust unit tests live in `#[cfg(test)]` modules (`system/clipboard.rs`, `system/folders.rs`). No frontend tests.
+Rust unit tests live in `#[cfg(test)]` modules next to the code. Frontend tests live in `src/tests/`; only the Tauri API is mocked.
 
 ## Verifying your work
 

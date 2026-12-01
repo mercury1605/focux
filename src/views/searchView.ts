@@ -5,6 +5,7 @@ import { setupSearchBar } from "../components/searchBar";
 import { debounce } from "../utils/debounce";
 import {
   AppInfo,
+  copyClipboardItem,
   deleteClipboardItemFromSystem,
   fetchAppsFromSystem,
   FilePreview,
@@ -72,30 +73,10 @@ function updateSearchModeUI(query: string) {
   if (input) input.placeholder = t(keys.placeholder, lang);
 }
 
-async function copySelectedClipboardPreview(item: AppInfo): Promise<boolean> {
-  if (item.kind !== "Clipboard") return false;
-
-  try {
-    if (item.clipboardType === "image" && item.clipboardImageDataUrl) {
-      if (
-        typeof ClipboardItem !== "undefined" &&
-        navigator.clipboard?.write != null
-      ) {
-        const response = await fetch(item.clipboardImageDataUrl);
-        const blob = await response.blob();
-        const data: Record<string, Blob> = { [blob.type || "image/png"]: blob };
-        await navigator.clipboard.write([new ClipboardItem(data)]);
-      } else {
-        await navigator.clipboard.writeText(item.clipboardImageDataUrl);
-      }
-      return true;
-    }
-
-    const text = item.clipboardText ?? "";
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
+// Copies the original entry held by the backend; the preview here may be truncated or a thumbnail.
+async function copyClipboardEntry(item: AppInfo): Promise<void> {
+  if (item.entryId && (await copyClipboardItem(item.entryId))) {
+    showToast(t("search.copySuccess", getCurrentLanguage()));
   }
 }
 
@@ -438,6 +419,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   allApps = await fetchAppsFromSystem();
   buildSearchIndex(allApps);
   filteredApps = allApps.slice(0, MAX_VISIBLE_RESULTS);
+  selectedIndex = 0;
   renderSearchResultsAndPreview();
 
   // --- THÊM HÀM RESET TRẠNG THÁI UI Ở ĐÂY ---
@@ -450,7 +432,11 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
 
   const openSelected = async () => {
     const selectedApp = filteredApps[selectedIndex];
-    if (!selectedApp || selectedApp.kind === "Clipboard") return;
+    if (!selectedApp) return;
+    if (selectedApp.kind === "Clipboard") {
+      await copyClipboardEntry(selectedApp);
+      return;
+    }
 
     await launchApp(selectedApp.path);
     resetSearchUI();
@@ -502,10 +488,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       selected?.kind === "Clipboard"
     ) {
       e.preventDefault();
-      const ok = await copySelectedClipboardPreview(selected);
-      if (ok) {
-        showToast(t("search.copySuccess", getCurrentLanguage()));
-      }
+      await copyClipboardEntry(selected);
       return;
     }
 
@@ -528,6 +511,12 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       return;
     }
 
+    if (e.key === "Escape") {
+      resetSearchUI();
+      await appWindow.hide();
+      return;
+    }
+
     const total = filteredApps.length;
     if (total === 0) return;
 
@@ -544,9 +533,6 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
     } else if (e.key === "Enter") {
       e.preventDefault();
       await openSelected();
-    } else if (e.key === "Escape") {
-      resetSearchUI();
-      await appWindow.hide();
     }
   });
 

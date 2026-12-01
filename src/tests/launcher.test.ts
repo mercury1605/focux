@@ -1,0 +1,157 @@
+// @vitest-environment jsdom
+import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { clip, hide, invoke, mockBackend } from "./setup";
+
+const apps = ["Alpha", "Beta", "Gamma"].map((name) => ({
+  name,
+  path: `C:\\${name}.exe`,
+  kind: "App",
+  icon: "data:,",
+}));
+const backend = {
+  fetch_apps: apps,
+  search_clipboard_cmd: [clip("clip-1", "first"), clip("clip-2", "second")],
+  delete_clipboard_item_cmd: true,
+  copy_clipboard_item_cmd: true,
+};
+
+document.body.innerHTML = '<div id="app-container"></div>';
+mockBackend(backend);
+const { navigateTo } = await import("../main");
+
+const input = () => document.getElementById("search-bar") as HTMLInputElement;
+const titles = () =>
+  [...document.querySelectorAll(".result-title")].map((e) => e.textContent);
+const active = () =>
+  document.querySelector(".result-item.active .result-title")?.textContent;
+const flush = () => vi.advanceTimersByTimeAsync(100);
+const argsOf = (cmd: string) =>
+  invoke.mock.calls.filter(([c]) => c === cmd).map(([, args]) => args);
+
+async function press(
+  key: string,
+  init: KeyboardEventInit = {},
+  target: EventTarget = input(),
+) {
+  target.dispatchEvent(
+    new KeyboardEvent("keydown", {
+      key,
+      bubbles: true,
+      cancelable: true,
+      ...init,
+    }),
+  );
+  await flush();
+}
+
+async function type(value: string) {
+  input().value = value;
+  input().dispatchEvent(new Event("input"));
+  await flush();
+}
+
+beforeEach(async () => {
+  vi.useFakeTimers();
+  mockBackend(backend);
+  document.getElementById("app-toast")?.remove();
+  navigateTo("search");
+  await flush();
+});
+
+afterEach(() => {
+  vi.useRealTimers();
+  vi.restoreAllMocks();
+});
+
+test("Enter in @c copies the original entry by id and shows the toast", async () => {
+  await type("@c");
+  await press("ArrowDown");
+  await press("Enter");
+  expect(argsOf("copy_clipboard_item_cmd")).toEqual([{ entryId: "clip-2" }]);
+  expect(document.getElementById("app-toast")?.textContent).toBe(
+    "Copied successfully",
+  );
+  expect(argsOf("launch_app")).toEqual([]);
+});
+
+test("Ctrl+C in @c copies the original entry by id", async () => {
+  await type("@c");
+  await press("c", { ctrlKey: true });
+  expect(argsOf("copy_clipboard_item_cmd")).toEqual([{ entryId: "clip-1" }]);
+});
+
+test("a failed copy shows no success toast", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  mockBackend({ ...backend, copy_clipboard_item_cmd: new Error("busy") });
+  await type("@c");
+  await press("Enter");
+  expect(argsOf("copy_clipboard_item_cmd")).toHaveLength(1);
+  expect(document.getElementById("app-toast")).toBeNull();
+});
+
+test("Esc with zero results hides the launcher and restores the list", async () => {
+  await type("zzzzzz");
+  expect(titles()).toEqual([]);
+  await press("Escape");
+  expect(hide).toHaveBeenCalledOnce();
+  expect(titles()).toEqual(["Alpha", "Beta", "Gamma"]);
+});
+
+test("Esc with results hides the launcher", async () => {
+  await press("Escape");
+  expect(hide).toHaveBeenCalledOnce();
+});
+
+test("Esc in settings returns to the launcher", async () => {
+  await press("s", { ctrlKey: true });
+  expect(input()).toBeNull();
+  await press("Escape", {}, document.body);
+  expect(input()).not.toBeNull();
+  expect(hide).not.toHaveBeenCalled();
+});
+
+test("arrows and Tab wrap around the list", async () => {
+  await press("ArrowUp");
+  expect(active()).toBe("Gamma");
+  await press("Tab");
+  expect(active()).toBe("Alpha");
+  await press("Tab", { shiftKey: true });
+  expect(active()).toBe("Gamma");
+});
+
+test("Enter launches the selected app and hides the window", async () => {
+  await press("ArrowDown");
+  await press("Enter");
+  expect(argsOf("launch_app")).toEqual([{ path: "C:\\Beta.exe" }]);
+  expect(hide).toHaveBeenCalledOnce();
+});
+
+test("Ctrl+D in @c removes the selected entry", async () => {
+  await type("@c");
+  await press("d", { ctrlKey: true });
+  expect(argsOf("delete_clipboard_item_cmd")).toEqual([{ entryId: "clip-1" }]);
+  expect(titles()).toEqual(["second"]);
+});
+
+test.each([
+  ["@c note", "search_clipboard_cmd", "note"],
+  ["@d src", "search_folders_cmd", "src"],
+  ["@f !log", "search_files_cmd", "!log"],
+])("%s is dispatched to %s", async (query, cmd, want) => {
+  mockBackend({ ...backend, search_folders_cmd: [], search_files_cmd: [] });
+  await type(query);
+  expect(argsOf(cmd)).toEqual([{ query: want }]);
+});
+
+test.each(["gamma", "gama", "g"])("app query %s finds Gamma", async (query) => {
+  await type(query);
+  expect(titles()).toContain("Gamma");
+});
+
+test("clipboard content is rendered as text, not HTML", async () => {
+  const name = '<b id="pwn">hi</b>';
+  mockBackend({ ...backend, search_clipboard_cmd: [clip("x", name)] });
+  await type("@c");
+  expect(document.getElementById("pwn")).toBeNull();
+  expect(titles()).toEqual([name]);
+});

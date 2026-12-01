@@ -65,13 +65,7 @@ pub fn save_config_json(app: &AppHandle, config_json: &str) -> Result<bool, Stri
 }
 
 pub fn load_config_json(app: &AppHandle) -> Result<Option<String>, String> {
-    let path = config_file_path(app)?;
-    if !Path::new(&path).exists() {
-        return Ok(None);
-    }
-
-    let content = fs::read_to_string(path).map_err(|e| e.to_string())?;
-    Ok(Some(content))
+    read_optional(&config_file_path(app)?)
 }
 
 pub fn save_background_image_asset(
@@ -79,19 +73,12 @@ pub fn save_background_image_asset(
     file_name: &str,
     data_base64: &str,
 ) -> Result<String, String> {
-    let bytes = STANDARD.decode(data_base64).map_err(|e| e.to_string())?;
-    let ext = safe_ext(file_name);
-
-    let now = SystemTime::now()
-        .duration_since(UNIX_EPOCH)
-        .map(|d| d.as_millis())
-        .unwrap_or(0);
-    let file_name = format!("bg_{}.{}", now, ext);
-
-    let path = assets_dir_path(app)?.join(file_name);
-    fs::write(&path, bytes).map_err(|e| e.to_string())?;
-
-    Ok(path.to_string_lossy().to_string())
+    write_asset(
+        &assets_dir_path(app)?,
+        "bg",
+        safe_ext(file_name),
+        data_base64,
+    )
 }
 
 pub fn save_font_asset(
@@ -99,17 +86,104 @@ pub fn save_font_asset(
     file_name: &str,
     data_base64: &str,
 ) -> Result<String, String> {
+    write_asset(
+        &font_assets_dir_path(app)?,
+        "font",
+        safe_font_ext(file_name),
+        data_base64,
+    )
+}
+
+/// The stored name is generated, so a user-supplied file name can never escape `dir`.
+fn write_asset(dir: &Path, prefix: &str, ext: &str, data_base64: &str) -> Result<String, String> {
     let bytes = STANDARD.decode(data_base64).map_err(|e| e.to_string())?;
-    let ext = safe_font_ext(file_name);
 
     let now = SystemTime::now()
         .duration_since(UNIX_EPOCH)
         .map(|d| d.as_millis())
         .unwrap_or(0);
-    let file_name = format!("font_{}.{}", now, ext);
 
-    let path = font_assets_dir_path(app)?.join(file_name);
+    let path = dir.join(format!("{prefix}_{now}.{ext}"));
     fs::write(&path, bytes).map_err(|e| e.to_string())?;
 
     Ok(path.to_string_lossy().to_string())
+}
+
+fn read_optional(path: &Path) -> Result<Option<String>, String> {
+    if !path.exists() {
+        return Ok(None);
+    }
+
+    fs::read_to_string(path)
+        .map(Some)
+        .map_err(|e| e.to_string())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    struct TempDir(std::path::PathBuf);
+
+    impl TempDir {
+        fn new(label: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!("focux_{label}_{}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(&dir).unwrap();
+            Self(dir)
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    #[test]
+    fn extensions_are_allow_listed() {
+        for (name, want) in [
+            ("a.PNG", "png"),
+            ("a.jpeg", "jpg"),
+            ("a.jpg", "jpg"),
+            ("../../evil.exe", "png"),
+        ] {
+            assert_eq!(safe_ext(name), want, "{name}");
+        }
+        for (name, want) in [
+            ("a.TTF", "ttf"),
+            ("a.otf", "otf"),
+            ("a.woff", "woff"),
+            ("a.woff2", "woff2"),
+            ("evil.exe", "ttf"),
+        ] {
+            assert_eq!(safe_font_ext(name), want, "{name}");
+        }
+    }
+
+    #[test]
+    fn write_asset_stores_decoded_bytes_inside_dir() {
+        let dir = TempDir::new("asset");
+        let path = write_asset(&dir.0, "bg", "png", "aGVsbG8=").unwrap();
+        assert_eq!(fs::read(&path).unwrap(), b"hello");
+        assert_eq!(Path::new(&path).parent(), Some(dir.0.as_path()));
+    }
+
+    #[test]
+    fn invalid_base64_writes_nothing() {
+        let dir = TempDir::new("asset_bad");
+        assert!(write_asset(&dir.0, "bg", "png", "***").is_err());
+        assert_eq!(fs::read_dir(&dir.0).unwrap().count(), 0);
+    }
+
+    #[test]
+    fn read_optional_distinguishes_missing_from_unreadable() {
+        let dir = TempDir::new("read");
+        let path = dir.0.join("config.json");
+        assert_eq!(read_optional(&path), Ok(None));
+        fs::write(&path, "{}").unwrap();
+        assert_eq!(read_optional(&path), Ok(Some("{}".to_string())));
+        fs::write(&path, [0xff, 0xfe]).unwrap();
+        assert!(read_optional(&path).is_err());
+    }
 }
