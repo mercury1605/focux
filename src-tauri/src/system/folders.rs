@@ -414,14 +414,53 @@ fn match_rank(entry: &FolderEntry, query_lower: &str, child_marker: &str) -> u8 
     5
 }
 
-pub fn search_folders(query: &str) -> Result<Vec<AppInfo>, String> {
+/// Splits the `!` full-scan marker from the lowercased search term.
+fn parse_query(query: &str) -> (bool, String) {
     let raw = query.trim();
-    let is_full_scan = raw.starts_with('!');
-    let q = if is_full_scan {
-        raw.trim_start_matches('!').trim().to_lowercase()
-    } else {
-        raw.to_lowercase()
-    };
+    let term = raw.trim_start_matches('!').trim().to_lowercase();
+    (raw.starts_with('!'), term)
+}
+
+fn rank_entries(entries: &[FolderEntry], q: &str) -> Vec<AppInfo> {
+    let mut matches: Vec<&FolderEntry> = entries
+        .iter()
+        .filter(|entry| {
+            q.is_empty() || entry.name_lower.contains(q) || entry.path_lower.contains(q)
+        })
+        .collect();
+
+    if !q.is_empty() {
+        let child_marker = format!("\\{}\\", q);
+        matches.sort_by(|a, b| {
+            let rank_a = match_rank(a, q, &child_marker);
+            let rank_b = match_rank(b, q, &child_marker);
+
+            rank_a
+                .cmp(&rank_b)
+                .then_with(|| b.modified_unix.cmp(&a.modified_unix))
+        });
+    }
+
+    matches
+        .into_iter()
+        .take(MAX_FOLDER_RESULTS)
+        .map(|entry| AppInfo {
+            name: entry.name.clone(),
+            path: entry.path.clone(),
+            kind: "Folder".to_string(),
+            icon: None,
+            size_bytes: None,
+            entry_id: None,
+            char_count: None,
+            clipboard_text: None,
+            clipboard_image_data_url: None,
+            clipboard_type: None,
+        })
+        .collect()
+}
+
+pub fn search_folders(query: &str) -> Result<Vec<AppInfo>, String> {
+    let (is_full_scan, q) = parse_query(query);
 
     if is_full_scan {
         ensure_full_background_indexing();
@@ -439,43 +478,7 @@ pub fn search_folders(query: &str) -> Result<Vec<AppInfo>, String> {
             .map_err(|_| "folder cache read lock poisoned")?
     };
 
-    let mut matches: Vec<&FolderEntry> = cache_guard
-        .iter()
-        .filter(|entry| {
-            q.is_empty() || entry.name_lower.contains(&q) || entry.path_lower.contains(&q)
-        })
-        .collect();
-
-    if !q.is_empty() {
-        let child_marker = format!("\\{}\\", q);
-        matches.sort_by(|a, b| {
-            let rank_a = match_rank(a, &q, &child_marker);
-            let rank_b = match_rank(b, &q, &child_marker);
-
-            rank_a
-                .cmp(&rank_b)
-                .then_with(|| b.modified_unix.cmp(&a.modified_unix))
-        });
-    }
-
-    let result = matches
-        .into_iter()
-        .take(MAX_FOLDER_RESULTS)
-        .map(|entry| AppInfo {
-            name: entry.name.clone(),
-            path: entry.path.clone(),
-            kind: "Folder".to_string(),
-            icon: None,
-            size_bytes: None,
-            entry_id: None,
-            char_count: None,
-            clipboard_text: None,
-            clipboard_image_data_url: None,
-            clipboard_type: None,
-        })
-        .collect();
-
-    Ok(result)
+    Ok(rank_entries(&cache_guard, &q))
 }
 
 #[cfg(test)]
@@ -568,5 +571,75 @@ mod tests {
         assert_eq!(limit_1.len(), 1);
 
         let _ = fs::remove_dir_all(root);
+    }
+
+    fn entry(path: &str, modified_unix: u64) -> FolderEntry {
+        let name = path.rsplit('\\').next().unwrap().to_string();
+        FolderEntry {
+            name_lower: name.to_lowercase(),
+            path_lower: path.to_lowercase(),
+            name,
+            path: path.to_string(),
+            modified_unix,
+        }
+    }
+
+    fn names(entries: &[FolderEntry], q: &str) -> Vec<String> {
+        rank_entries(entries, q)
+            .into_iter()
+            .map(|a| a.name)
+            .collect()
+    }
+
+    #[test]
+    fn parse_query_extracts_full_scan_marker() {
+        assert_eq!(parse_query("  Foo Bar "), (false, "foo bar".to_string()));
+        assert_eq!(parse_query("! Foo"), (true, "foo".to_string()));
+        assert_eq!(parse_query("!"), (true, String::new()));
+        assert_eq!(parse_query("a!"), (false, "a!".to_string()));
+    }
+
+    #[test]
+    fn rank_orders_by_match_quality_then_recency() {
+        let entries = [
+            entry("C:\\log\\other", 99),
+            entry("C:\\x\\my-log", 50),
+            entry("C:\\x\\log-old", 1),
+            entry("C:\\x\\log-new", 2),
+            entry("C:\\x\\LOG", 0),
+            entry("C:\\x\\unrelated", 100),
+        ];
+        assert_eq!(
+            names(&entries, "log"),
+            ["LOG", "log-new", "log-old", "my-log", "other"]
+        );
+    }
+
+    #[test]
+    fn empty_query_keeps_index_order_and_caps_results() {
+        let entries: Vec<_> = (0..250).map(|i| entry(&format!("C:\\e{i}"), 0)).collect();
+        let found = names(&entries, "");
+        assert_eq!(found.len(), 200);
+        assert_eq!(found[0], "e0");
+    }
+
+    #[test]
+    fn children_of_a_matching_folder_rank_below_other_path_matches() {
+        let entries = [entry("C:\\focux\\src", 9), entry("C:\\my-focux\\docs", 1)];
+        assert_eq!(names(&entries, "focux"), ["docs", "src"]);
+    }
+
+    #[test]
+    fn collect_skips_excluded_dirs_and_missing_roots() {
+        let root = temp_test_dir("focux_folders_skip");
+        fs::create_dir_all(Path::new(&root).join("node_modules").join("pkg")).unwrap();
+        fs::create_dir_all(Path::new(&root).join("kept")).unwrap();
+
+        let roots = [root.clone(), format!("{root}_missing"), root.clone()];
+        let found = collect_folder_entries(&roots, None, 100);
+        let _ = fs::remove_dir_all(&root);
+
+        let found: Vec<&str> = found.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(found, ["kept"]);
     }
 }

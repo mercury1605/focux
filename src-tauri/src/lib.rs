@@ -24,6 +24,7 @@ pub fn run() {
             app_cmd::save_background_image_asset_cmd,
             app_cmd::save_font_asset_cmd,
             app_cmd::search_clipboard_cmd,
+            app_cmd::copy_clipboard_item_cmd,
             app_cmd::delete_clipboard_item_cmd,
             app_cmd::launch_app
         ])

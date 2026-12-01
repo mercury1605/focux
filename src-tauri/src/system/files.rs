@@ -608,14 +608,52 @@ pub fn get_file_preview(path: &str) -> Result<FilePreview, String> {
     })
 }
 
-pub fn search_files(query: &str) -> Result<Vec<AppInfo>, String> {
+/// Splits the `!` full-scan marker from the lowercased search term.
+fn parse_query(query: &str) -> (bool, String) {
     let raw = query.trim();
-    let is_full_scan = raw.starts_with('!');
-    let q = if is_full_scan {
-        raw.trim_start_matches('!').trim().to_lowercase()
-    } else {
-        raw.to_lowercase()
-    };
+    let term = raw.trim_start_matches('!').trim().to_lowercase();
+    (raw.starts_with('!'), term)
+}
+
+fn rank_entries(entries: &[FileEntry], q: &str) -> Vec<AppInfo> {
+    let mut matches: Vec<&FileEntry> = entries
+        .iter()
+        .filter(|entry| {
+            q.is_empty() || entry.name_lower.contains(q) || entry.path_lower.contains(q)
+        })
+        .collect();
+
+    if !q.is_empty() {
+        matches.sort_by(|a, b| {
+            let rank_a = match_rank(a, q);
+            let rank_b = match_rank(b, q);
+
+            rank_a
+                .cmp(&rank_b)
+                .then_with(|| b.modified_unix.cmp(&a.modified_unix))
+        });
+    }
+
+    matches
+        .into_iter()
+        .take(MAX_FILE_RESULTS)
+        .map(|entry| AppInfo {
+            name: entry.name.clone(),
+            path: entry.path.clone(),
+            kind: "File".to_string(),
+            icon: None,
+            size_bytes: Some(entry.size_bytes),
+            entry_id: None,
+            char_count: None,
+            clipboard_text: None,
+            clipboard_image_data_url: None,
+            clipboard_type: None,
+        })
+        .collect()
+}
+
+pub fn search_files(query: &str) -> Result<Vec<AppInfo>, String> {
+    let (is_full_scan, q) = parse_query(query);
 
     if is_full_scan {
         ensure_full_background_indexing();
@@ -633,40 +671,204 @@ pub fn search_files(query: &str) -> Result<Vec<AppInfo>, String> {
             .map_err(|_| "file cache read lock poisoned")?
     };
 
-    let mut matches: Vec<&FileEntry> = cache_guard
-        .iter()
-        .filter(|entry| {
-            q.is_empty() || entry.name_lower.contains(&q) || entry.path_lower.contains(&q)
-        })
-        .collect();
+    Ok(rank_entries(&cache_guard, &q))
+}
 
-    if !q.is_empty() {
-        matches.sort_by(|a, b| {
-            let rank_a = match_rank(a, &q);
-            let rank_b = match_rank(b, &q);
+#[cfg(test)]
+mod tests {
+    use super::*;
 
-            rank_a
-                .cmp(&rank_b)
-                .then_with(|| b.modified_unix.cmp(&a.modified_unix))
-        });
+    struct TempDir(std::path::PathBuf);
+
+    impl TempDir {
+        fn new(label: &str) -> Self {
+            let dir = std::env::temp_dir().join(format!("focux_{label}_{}", std::process::id()));
+            let _ = fs::remove_dir_all(&dir);
+            fs::create_dir_all(&dir).unwrap();
+            Self(dir)
+        }
+
+        fn write(&self, rel: &str, bytes: &[u8]) -> String {
+            let path = self.0.join(rel);
+            fs::create_dir_all(path.parent().unwrap()).unwrap();
+            fs::write(&path, bytes).unwrap();
+            path.to_string_lossy().to_string()
+        }
     }
 
-    let result = matches
-        .into_iter()
-        .take(MAX_FILE_RESULTS)
-        .map(|entry| AppInfo {
-            name: entry.name.clone(),
-            path: entry.path.clone(),
-            kind: "File".to_string(),
-            icon: None,
-            size_bytes: Some(entry.size_bytes),
-            entry_id: None,
-            char_count: None,
-            clipboard_text: None,
-            clipboard_image_data_url: None,
-            clipboard_type: None,
-        })
-        .collect();
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
 
-    Ok(result)
+    fn entry(path: &str, modified_unix: u64) -> FileEntry {
+        let name = path.rsplit('\\').next().unwrap().to_string();
+        FileEntry {
+            name_lower: name.to_lowercase(),
+            path_lower: path.to_lowercase(),
+            name,
+            path: path.to_string(),
+            modified_unix,
+            size_bytes: 7,
+        }
+    }
+
+    fn names(entries: &[FileEntry], q: &str) -> Vec<String> {
+        rank_entries(entries, q)
+            .into_iter()
+            .map(|a| a.name)
+            .collect()
+    }
+
+    #[test]
+    fn parse_query_extracts_full_scan_marker() {
+        assert_eq!(parse_query("  Foo Bar "), (false, "foo bar".to_string()));
+        assert_eq!(parse_query("! Foo"), (true, "foo".to_string()));
+        assert_eq!(parse_query("!"), (true, String::new()));
+        assert_eq!(parse_query("a!"), (false, "a!".to_string()));
+    }
+
+    #[test]
+    fn rank_orders_by_match_quality_then_recency() {
+        let entries = [
+            entry("C:\\log\\other", 99),
+            entry("C:\\x\\my-log", 50),
+            entry("C:\\x\\log-old", 1),
+            entry("C:\\x\\log-new", 2),
+            entry("C:\\x\\LOG", 0),
+            entry("C:\\x\\unrelated", 100),
+        ];
+        assert_eq!(
+            names(&entries, "log"),
+            ["LOG", "log-new", "log-old", "my-log", "other"]
+        );
+    }
+
+    #[test]
+    fn empty_query_keeps_index_order_and_caps_results() {
+        let entries: Vec<_> = (0..250).map(|i| entry(&format!("C:\\e{i}"), 0)).collect();
+        let found = names(&entries, "");
+        assert_eq!(found.len(), 200);
+        assert_eq!(found[0], "e0");
+    }
+
+    #[test]
+    fn rank_maps_entry_to_file_result() {
+        let info = rank_entries(&[entry("C:\\a.txt", 0)], "a").remove(0);
+        assert_eq!(
+            (info.kind.as_str(), info.path.as_str()),
+            ("File", "C:\\a.txt")
+        );
+        assert_eq!(info.size_bytes, Some(7));
+    }
+
+    #[test]
+    fn collect_respects_depth_limit_exclusions_and_duplicate_roots() {
+        let dir = TempDir::new("files_collect");
+        dir.write("top.txt", b"abc");
+        dir.write("sub/deep.txt", b"");
+        dir.write("node_modules/skipped.js", b"");
+        let root = dir.0.to_string_lossy().to_string();
+        let roots = [root.clone(), root.clone(), format!("{root}_missing")];
+
+        let mut all: Vec<_> = collect_file_entries(&roots, None, 100)
+            .into_iter()
+            .map(|e| (e.name, e.size_bytes))
+            .collect();
+        all.sort();
+        assert_eq!(
+            all,
+            [("deep.txt".to_string(), 0), ("top.txt".to_string(), 3)]
+        );
+
+        let shallow = collect_file_entries(&roots, Some(1), 100);
+        assert_eq!(shallow.len(), 1);
+        assert_eq!(shallow[0].name, "top.txt");
+        assert_eq!(collect_file_entries(&roots, None, 1).len(), 1);
+    }
+
+    #[test]
+    fn set_file_index_options_clamps_values() {
+        set_file_index_options(0, 1).unwrap();
+        assert_eq!(*file_index_depth().read().unwrap(), 1);
+        assert_eq!(*file_index_limit().read().unwrap(), 2_000);
+
+        set_file_index_options(99, usize::MAX).unwrap();
+        assert_eq!(*file_index_depth().read().unwrap(), 20);
+        assert_eq!(*file_index_limit().read().unwrap(), 200_000);
+    }
+
+    #[test]
+    fn text_preview_flags_truncation_only_past_the_limit() {
+        let dir = TempDir::new("files_text");
+        let exact = get_file_preview(&dir.write("a.MD", &[b'x'; 16_384])).unwrap();
+        assert_eq!(exact.kind, "text");
+        assert_eq!(exact.truncated, Some(false));
+
+        let long = get_file_preview(&dir.write("b.log", &[b'x'; 16_385])).unwrap();
+        assert_eq!(long.text.unwrap().len(), 16_384);
+        assert_eq!(long.truncated, Some(true));
+    }
+
+    #[test]
+    fn invalid_utf8_text_is_previewed_lossily() {
+        let dir = TempDir::new("files_utf8");
+        let preview = get_file_preview(&dir.write("a.txt", &[b'a', 0xff])).unwrap();
+        assert_eq!(preview.text.as_deref(), Some("a\u{fffd}"));
+    }
+
+    #[test]
+    fn image_preview_is_scaled_and_refreshed_when_the_file_changes() {
+        let png = |w: u32, h: u32| {
+            let mut out = Cursor::new(Vec::new());
+            DynamicImage::new_rgba8(w, h)
+                .write_to(&mut out, ImageOutputFormat::Png)
+                .unwrap();
+            out.into_inner()
+        };
+        let size = |p: FilePreview| {
+            let url = p.data_url.unwrap();
+            let b64 = url.strip_prefix("data:image/png;base64,").unwrap();
+            let img = image::load_from_memory(&STANDARD.decode(b64).unwrap()).unwrap();
+            (img.width(), img.height())
+        };
+        let dir = TempDir::new("files_image");
+        let path = dir.write("a.png", &png(840, 420));
+        assert_eq!(size(get_file_preview(&path).unwrap()), (420, 210));
+        assert_eq!(size(get_file_preview(&path).unwrap()), (420, 210));
+
+        dir.write("a.png", &png(1680, 420));
+        assert_eq!(size(get_file_preview(&path).unwrap()), (420, 105));
+    }
+
+    #[test]
+    fn unpreviewable_paths() {
+        let dir = TempDir::new("files_none");
+        assert_eq!(
+            get_file_preview(&dir.write("a.bin", b"x")).unwrap().kind,
+            "none"
+        );
+        assert!(get_file_preview(&dir.write("bad.png", b"not a png")).is_err());
+
+        let root = dir.0.to_string_lossy().to_string();
+        assert_eq!(get_file_preview(&root).unwrap_err(), "not a regular file");
+        assert_eq!(
+            get_file_preview(&format!("{root}/missing.txt")).unwrap_err(),
+            "file not found"
+        );
+    }
+
+    #[test]
+    fn oversized_image_is_not_decoded() {
+        let dir = TempDir::new("files_big");
+        let path = dir.write("big.png", b"");
+        fs::File::options()
+            .write(true)
+            .open(&path)
+            .unwrap()
+            .set_len(MAX_IMAGE_PREVIEW_BYTES + 1)
+            .unwrap();
+        assert_eq!(get_file_preview(&path).unwrap().kind, "none");
+    }
 }
