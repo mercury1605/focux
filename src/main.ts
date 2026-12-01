@@ -67,6 +67,9 @@ document.addEventListener("keydown", (e) => {
     if (currentView !== "settings") {
       navigateTo("settings");
     }
+  } else if (e.key === "Escape" && currentView === "settings") {
+    e.preventDefault();
+    navigateTo("search");
   }
 });
 
