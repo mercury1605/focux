@@ -427,6 +427,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
     searchInput.value = ""; // Xóa chữ trên thanh search
     filteredApps = allApps.slice(0, MAX_VISIBLE_RESULTS); // Trả lại danh sách mặc định
     selectedIndex = 0; // Đưa highlight về mục trên cùng
+    updateSearchModeUI("");
     renderSearchResultsAndPreview();
   };
 
@@ -465,7 +466,8 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   const handleSearch = debounce(async (query: string) => {
     const requestId = ++searchRequestId;
     const results = await searchWithPrefix(query);
-    if (requestId !== searchRequestId) return;
+    // Drop results for text no longer in the box, e.g. cleared by a reset while searching.
+    if (requestId !== searchRequestId || searchInput.value.trim() !== query) return;
     filteredApps = results;
     selectedIndex = 0;
     renderSearchResultsAndPreview();
