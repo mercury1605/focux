@@ -148,7 +148,7 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "settings.theme.aurora": "Cực quang",
     "settings.bgImage": "Ảnh nền (jpg/png)",
     "settings.appFont": "Font chữ app (ttf/otf/woff/woff2)",
-    "settings.bgBlur": "Độ mờ ảnh nền",
+    "settings.bgBlur": "Độ nhòe ảnh nền",
     "settings.bgOpacity": "Độ mờ ảnh nền",
     "settings.indexDepth": "Độ sâu quét thư mục",
     "settings.indexLimit": "Giới hạn số mục quét",
