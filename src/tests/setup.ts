@@ -4,6 +4,7 @@ import type { AppInfo } from "../services/commands";
 // Only the Tauri boundary is mocked; everything above it is the real code.
 export const invoke = vi.fn();
 export const hide = vi.fn(async () => {});
+export const setSize = vi.fn(async () => {});
 
 export function clip(id: string, text: string): AppInfo {
   return {
@@ -32,7 +33,7 @@ vi.mock("@tauri-apps/api/window", () => ({
     hide,
     show: vi.fn(),
     setResizable: vi.fn(),
-    setSize: vi.fn(),
+    setSize,
     onFocusChanged: vi.fn(),
   }),
 }));

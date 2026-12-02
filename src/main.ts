@@ -15,7 +15,6 @@ import { getSearchView, initSearchLogic } from "./views/searchView";
 import { getSettingsView, initSettingsLogic } from "./views/settingsView";
 import {
   applyConfigToUI,
-  applyStartupResolution,
   eventMatchesShortcut,
   initConfigStorage,
   loadConfig,
@@ -95,12 +94,6 @@ async function bootstrap() {
   try {
     const cfg = await initConfigStorage();
     applyConfigToUI(cfg);
-
-    try {
-      await applyStartupResolution(cfg);
-    } catch (e) {
-      console.warn("Failed to apply startup resolution:", e);
-    }
 
     try {
       await setFolderIndexOptions(

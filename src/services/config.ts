@@ -1,6 +1,4 @@
-import { LogicalSize } from "@tauri-apps/api/dpi";
 import { invoke } from "@tauri-apps/api/core";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 
 export type ThemeName = "default" | "sky" | "aurora";
 export type LanguageCode = "en" | "vi";
@@ -350,16 +348,6 @@ export function applyConfigToUI(config: AppConfig): void {
       app.style.removeProperty("--app-bg-blur");
     }
   }
-}
-
-export async function applyStartupResolution(config: AppConfig): Promise<void> {
-  const [wRaw, hRaw] = config.appearance.startupResolution.split("x");
-  const width = Number(wRaw);
-  const height = Number(hRaw);
-  if (!Number.isFinite(width) || !Number.isFinite(height)) return;
-
-  const appWindow = getCurrentWindow();
-  await appWindow.setSize(new LogicalSize(width, height));
 }
 
 export function eventMatchesShortcut(
