@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { clip, hide, invoke, mockBackend } from "./setup";
+import { clip, hide, invoke, mockBackend, setSize } from "./setup";
 
 const apps = ["Alpha", "Beta", "Gamma"].map((name) => ({
   name,
@@ -18,6 +18,14 @@ const backend = {
 document.body.innerHTML = '<div id="app-container"></div>';
 mockBackend(backend);
 const { navigateTo } = await import("../main");
+// Startup ends by applying launch-with-windows; wait for it so the startup test sees all of it.
+await vi.waitFor(() =>
+  expect(invoke).toHaveBeenCalledWith("set_launch_with_windows_cmd", {
+    enabled: false,
+  }),
+);
+// Mock call history is cleared before each test, so record startup resizes now.
+const startupResizes = setSize.mock.calls.length;
 
 const input = () => document.getElementById("search-bar") as HTMLInputElement;
 const titles = () =>
@@ -61,6 +69,10 @@ beforeEach(async () => {
 afterEach(() => {
   vi.useRealTimers();
   vi.restoreAllMocks();
+});
+
+test("startup leaves the window size alone", () => {
+  expect(startupResizes).toBe(0);
 });
 
 test("Enter in @c copies the original entry by id and shows the toast", async () => {
