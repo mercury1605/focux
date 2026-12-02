@@ -40,7 +40,7 @@ Focux is a keyboard-first desktop launcher built with **Tauri 2**. It has two la
 
 - `lib.rs` — entry point; registers all Tauri commands and sets up the `Alt+Space` global shortcut and autostart plugin.
 - `commands/app_cmd.rs` — thin wrapper layer. Each `#[tauri::command]` function here delegates directly to a `system/` module. Adding a new command requires registering it in both this file and `lib.rs`'s `invoke_handler!`.
-- `system/` — six domain modules:
+- `system/` — six domain modules, plus `index` (shared background-scan state used by `folders` and `files`):
   - `apps` — enumerates installed Windows apps (Start Menu, Desktop, `.lnk` resolution)
   - `folders` — background-indexed folder search with configurable depth/limit
   - `files` — two-tier background file indexing (fast: user dirs at limited depth; full: all drives, triggered by `!` prefix in query)

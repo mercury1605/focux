@@ -1,4 +1,5 @@
 use super::apps::AppInfo;
+use super::index::{Index, IndexOptions};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use directories::UserDirs;
 use image::{DynamicImage, ImageOutputFormat};
@@ -8,15 +9,12 @@ use std::fs;
 use std::io::Cursor;
 use std::io::Read;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
 use std::sync::{Mutex, OnceLock, RwLock};
 use std::thread;
 use std::time::UNIX_EPOCH;
 use walkdir::WalkDir;
 
 const MAX_FILE_RESULTS: usize = 200;
-const DEFAULT_FAST_MAX_DEPTH: usize = 6;
-const DEFAULT_INDEX_LIMIT: usize = 25_000;
 const SEED_FILE_LIMIT: usize = 200;
 const MAX_TEXT_PREVIEW_BYTES: usize = 16 * 1024;
 const MAX_IMAGE_PREVIEW_BYTES: u64 = 12 * 1024 * 1024;
@@ -51,14 +49,6 @@ struct FileEntry {
     size_bytes: u64,
 }
 
-static FILE_CACHE: OnceLock<RwLock<Vec<FileEntry>>> = OnceLock::new();
-static FULL_FILE_CACHE: OnceLock<RwLock<Vec<FileEntry>>> = OnceLock::new();
-static FILE_INDEX_DEPTH: OnceLock<RwLock<usize>> = OnceLock::new();
-static FILE_INDEX_LIMIT: OnceLock<RwLock<usize>> = OnceLock::new();
-static FILE_INDEXING: AtomicBool = AtomicBool::new(false);
-static FILE_INDEX_READY: AtomicBool = AtomicBool::new(false);
-static FULL_FILE_INDEXING: AtomicBool = AtomicBool::new(false);
-static FULL_FILE_INDEX_READY: AtomicBool = AtomicBool::new(false);
 static IMAGE_PREVIEW_CACHE: OnceLock<Mutex<HashMap<String, ImagePreviewCacheEntry>>> =
     OnceLock::new();
 
@@ -78,22 +68,6 @@ pub struct FilePreview {
     pub text: Option<String>,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub truncated: Option<bool>,
-}
-
-fn file_cache() -> &'static RwLock<Vec<FileEntry>> {
-    FILE_CACHE.get_or_init(|| RwLock::new(Vec::new()))
-}
-
-fn full_file_cache() -> &'static RwLock<Vec<FileEntry>> {
-    FULL_FILE_CACHE.get_or_init(|| RwLock::new(Vec::new()))
-}
-
-fn file_index_depth() -> &'static RwLock<usize> {
-    FILE_INDEX_DEPTH.get_or_init(|| RwLock::new(DEFAULT_FAST_MAX_DEPTH))
-}
-
-fn file_index_limit() -> &'static RwLock<usize> {
-    FILE_INDEX_LIMIT.get_or_init(|| RwLock::new(DEFAULT_INDEX_LIMIT))
 }
 
 fn image_preview_cache() -> &'static Mutex<HashMap<String, ImagePreviewCacheEntry>> {
@@ -183,6 +157,7 @@ fn collect_file_entries(
     roots: &[String],
     max_depth: Option<usize>,
     max_entries: usize,
+    keep_going: impl Fn() -> bool,
 ) -> Vec<FileEntry> {
     let mut files = Vec::new();
     let mut seen = HashSet::<String>::new();
@@ -215,6 +190,10 @@ fn collect_file_entries(
             })
             .filter_map(|e| e.ok())
         {
+            if !keep_going() {
+                return files;
+            }
+
             if files.len() >= max_entries {
                 break;
             }
@@ -317,126 +296,99 @@ fn seed_common_files() -> Vec<FileEntry> {
     entries
 }
 
-fn build_file_cache() -> Vec<FileEntry> {
-    let max_entries = file_index_limit()
-        .read()
-        .map(|v| *v)
-        .unwrap_or(DEFAULT_INDEX_LIMIT);
-
-    collect_file_entries(&windows_drive_roots(), None, max_entries)
+struct FileIndex {
+    fast: Index<FileEntry>,
+    full: Index<FileEntry>,
+    options: RwLock<IndexOptions>,
 }
 
-fn build_fast_file_cache() -> Vec<FileEntry> {
-    let depth = file_index_depth()
-        .read()
-        .map(|v| *v)
-        .unwrap_or(DEFAULT_FAST_MAX_DEPTH);
+static FILES: FileIndex = FileIndex::new();
 
-    let max_entries = file_index_limit()
-        .read()
-        .map(|v| *v)
-        .unwrap_or(DEFAULT_INDEX_LIMIT);
+impl FileIndex {
+    const fn new() -> Self {
+        Self {
+            fast: Index::new(),
+            full: Index::new(),
+            options: RwLock::new(IndexOptions::DEFAULT),
+        }
+    }
 
-    collect_file_entries(&user_relevant_roots(), Some(depth), max_entries)
+    fn index(&self, full: bool) -> &Index<FileEntry> {
+        if full {
+            &self.full
+        } else {
+            &self.fast
+        }
+    }
+
+    fn set_options(&self, max_depth: usize, max_entries: usize) -> Result<(), String> {
+        let new = IndexOptions::clamped(max_depth, max_entries);
+        let mut options = self
+            .options
+            .write()
+            .map_err(|_| "file index options lock poisoned")?;
+
+        if *options == new {
+            return Ok(());
+        }
+
+        // Store before resetting: a scan that read the old options must hold an old generation.
+        *options = new;
+        self.fast.reset()?;
+        self.full.reset()
+    }
+
+    fn collect(&self, full: bool, generation: u64, roots: &[String]) -> Vec<FileEntry> {
+        let options = self
+            .options
+            .read()
+            .map(|o| *o)
+            .unwrap_or(IndexOptions::DEFAULT);
+        let depth = (!full).then_some(options.max_depth);
+
+        collect_file_entries(roots, depth, options.max_entries, || {
+            self.index(full).is_current(generation)
+        })
+    }
+
+    fn scan(&self, full: bool, generation: u64, roots: &[String]) {
+        let entries = self.collect(full, generation, roots);
+        self.index(full).publish(generation, entries);
+    }
+
+    fn ensure_indexing(&'static self, full: bool) {
+        // Seed quick results so the first query is responsive.
+        let generation = self.index(full).begin(|| {
+            let fast = if full {
+                self.fast
+                    .read(|entries| entries.to_vec())
+                    .unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+            if fast.is_empty() {
+                seed_common_files()
+            } else {
+                fast
+            }
+        });
+
+        if let Some(generation) = generation {
+            thread::spawn(move || {
+                let roots = if full {
+                    windows_drive_roots()
+                } else {
+                    user_relevant_roots()
+                };
+                self.scan(full, generation, &roots);
+            });
+        }
+    }
 }
 
 pub fn set_file_index_options(max_depth: usize, max_entries: usize) -> Result<bool, String> {
-    let safe_depth = max_depth.clamp(1, 20);
-    let safe_entries = max_entries.clamp(2_000, 200_000);
-
-    {
-        let mut d = file_index_depth()
-            .write()
-            .map_err(|_| "file index depth lock poisoned")?;
-        *d = safe_depth;
-    }
-
-    {
-        let mut l = file_index_limit()
-            .write()
-            .map_err(|_| "file index limit lock poisoned")?;
-        *l = safe_entries;
-    }
-
-    if let Ok(mut fast) = file_cache().write() {
-        fast.clear();
-    }
-
-    if let Ok(mut full) = full_file_cache().write() {
-        full.clear();
-    }
-
-    FILE_INDEX_READY.store(false, Ordering::Release);
-    FULL_FILE_INDEX_READY.store(false, Ordering::Release);
-    FILE_INDEXING.store(false, Ordering::Release);
-    FULL_FILE_INDEXING.store(false, Ordering::Release);
-
+    FILES.set_options(max_depth, max_entries)?;
     Ok(true)
-}
-
-fn ensure_background_indexing() {
-    if FILE_INDEX_READY.load(Ordering::Acquire) {
-        return;
-    }
-
-    if FILE_INDEXING
-        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-        .is_err()
-    {
-        return;
-    }
-
-    if let Ok(mut cache) = file_cache().write() {
-        if cache.is_empty() {
-            *cache = seed_common_files();
-        }
-    }
-
-    thread::spawn(|| {
-        let fast_index = build_fast_file_cache();
-
-        if let Ok(mut cache) = file_cache().write() {
-            *cache = fast_index;
-            FILE_INDEX_READY.store(true, Ordering::Release);
-        }
-
-        FILE_INDEXING.store(false, Ordering::Release);
-    });
-}
-
-fn ensure_full_background_indexing() {
-    if FULL_FILE_INDEX_READY.load(Ordering::Acquire) {
-        return;
-    }
-
-    if FULL_FILE_INDEXING
-        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-        .is_err()
-    {
-        return;
-    }
-
-    if let Ok(mut cache) = full_file_cache().write() {
-        if cache.is_empty() {
-            let seed = file_cache().read().map(|c| c.clone()).unwrap_or_default();
-            *cache = if seed.is_empty() {
-                seed_common_files()
-            } else {
-                seed
-            };
-        }
-    }
-
-    thread::spawn(|| {
-        let full_index = build_file_cache();
-
-        if let Ok(mut cache) = full_file_cache().write() {
-            *cache = full_index;
-            FULL_FILE_INDEX_READY.store(true, Ordering::Release);
-        }
-
-        FULL_FILE_INDEXING.store(false, Ordering::Release);
-    });
 }
 
 fn match_rank(entry: &FileEntry, query_lower: &str) -> u8 {
@@ -655,23 +607,10 @@ fn rank_entries(entries: &[FileEntry], q: &str) -> Vec<AppInfo> {
 pub fn search_files(query: &str) -> Result<Vec<AppInfo>, String> {
     let (is_full_scan, q) = parse_query(query);
 
-    if is_full_scan {
-        ensure_full_background_indexing();
-    } else {
-        ensure_background_indexing();
-    }
-
-    let cache_guard = if is_full_scan {
-        full_file_cache()
-            .read()
-            .map_err(|_| "full file cache read lock poisoned")?
-    } else {
-        file_cache()
-            .read()
-            .map_err(|_| "file cache read lock poisoned")?
-    };
-
-    Ok(rank_entries(&cache_guard, &q))
+    FILES.ensure_indexing(is_full_scan);
+    FILES
+        .index(is_full_scan)
+        .read(|entries| rank_entries(entries, &q))
 }
 
 #[cfg(test)]
@@ -772,7 +711,7 @@ mod tests {
         let root = dir.0.to_string_lossy().to_string();
         let roots = [root.clone(), root.clone(), format!("{root}_missing")];
 
-        let mut all: Vec<_> = collect_file_entries(&roots, None, 100)
+        let mut all: Vec<_> = collect_file_entries(&roots, None, 100, || true)
             .into_iter()
             .map(|e| (e.name, e.size_bytes))
             .collect();
@@ -782,21 +721,24 @@ mod tests {
             [("deep.txt".to_string(), 0), ("top.txt".to_string(), 3)]
         );
 
-        let shallow = collect_file_entries(&roots, Some(1), 100);
+        let shallow = collect_file_entries(&roots, Some(1), 100, || true);
         assert_eq!(shallow.len(), 1);
         assert_eq!(shallow[0].name, "top.txt");
-        assert_eq!(collect_file_entries(&roots, None, 1).len(), 1);
+        assert_eq!(collect_file_entries(&roots, None, 1, || true).len(), 1);
     }
 
     #[test]
     fn set_file_index_options_clamps_values() {
-        set_file_index_options(0, 1).unwrap();
-        assert_eq!(*file_index_depth().read().unwrap(), 1);
-        assert_eq!(*file_index_limit().read().unwrap(), 2_000);
+        let index = FileIndex::new();
+        index.set_options(0, 1).unwrap();
+        let options = *index.options.read().unwrap();
+        assert_eq!(options.max_depth, 1);
+        assert_eq!(options.max_entries, 2_000);
 
-        set_file_index_options(99, usize::MAX).unwrap();
-        assert_eq!(*file_index_depth().read().unwrap(), 20);
-        assert_eq!(*file_index_limit().read().unwrap(), 200_000);
+        index.set_options(99, usize::MAX).unwrap();
+        let options = *index.options.read().unwrap();
+        assert_eq!(options.max_depth, 20);
+        assert_eq!(options.max_entries, 200_000);
     }
 
     #[test]
@@ -870,5 +812,81 @@ mod tests {
             .set_len(MAX_IMAGE_PREVIEW_BYTES + 1)
             .unwrap();
         assert_eq!(get_file_preview(&path).unwrap().kind, "none");
+    }
+
+    fn test_index() -> (FileIndex, TempDir, Vec<String>) {
+        let dir = TempDir::new(&format!("files_race_{:?}", thread::current().id()));
+        dir.write("e-top", b"");
+        dir.write("sub/e-deep", b"");
+        let roots = vec![dir.0.to_string_lossy().to_string()];
+        (FileIndex::new(), dir, roots)
+    }
+
+    fn found(index: &FileIndex, full: bool) -> Vec<String> {
+        let mut names: Vec<String> = index
+            .index(full)
+            .read(|entries| names(entries, "e-"))
+            .unwrap();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn scan_finishing_after_an_option_change_is_discarded() {
+        for full in [false, true] {
+            let (index, _dir, roots) = test_index();
+            let old = index.index(full).begin(Vec::new).unwrap();
+            let stale = index.collect(full, old, &roots);
+            assert_eq!(stale.len(), 2);
+
+            index.set_options(1, 5_000).unwrap();
+            assert!(!index.index(full).publish(old, stale));
+            assert!(found(&index, full).is_empty());
+
+            let new = index.index(full).begin(Vec::new).unwrap();
+            index.scan(full, new, &roots);
+            let want: &[&str] = if full {
+                &["e-deep", "e-top"]
+            } else {
+                &["e-top"]
+            };
+            assert_eq!(found(&index, full), want);
+        }
+    }
+
+    #[test]
+    fn scan_stops_visiting_entries_once_outdated() {
+        for full in [false, true] {
+            let (index, _dir, roots) = test_index();
+            let old = index.index(full).begin(Vec::new).unwrap();
+            index.set_options(1, 5_000).unwrap();
+            assert!(index.collect(full, old, &roots).is_empty());
+        }
+    }
+
+    #[test]
+    fn unchanged_options_keep_index_and_running_scan() {
+        let (index, _dir, roots) = test_index();
+        index.set_options(20, 200_000).unwrap();
+        let fast = index.fast.begin(Vec::new).unwrap();
+        index.scan(false, fast, &roots);
+        let full = index.full.begin(Vec::new).unwrap();
+
+        index.set_options(20, 200_000).unwrap();
+        index.set_options(99, usize::MAX).unwrap();
+
+        assert_eq!(found(&index, false), ["e-deep", "e-top"]);
+        assert!(index.full.is_current(full));
+    }
+
+    #[test]
+    fn changing_only_depth_or_only_limit_resets() {
+        for (depth, limit) in [(7, 25_000), (6, 25_001)] {
+            let (index, _dir, roots) = test_index();
+            let generation = index.fast.begin(Vec::new).unwrap();
+            index.scan(false, generation, &roots);
+            index.set_options(depth, limit).unwrap();
+            assert!(found(&index, false).is_empty());
+        }
     }
 }
