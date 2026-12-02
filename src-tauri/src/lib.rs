@@ -53,6 +53,8 @@ pub fn run() {
                 .build(),
         )
         .setup(|app| {
+            system::clipboard::start_clipboard_watcher();
+
             #[cfg(desktop)]
             {
                 // Vị trí 2: Đổi chuỗi "Super+Space" thành "Alt+Space"

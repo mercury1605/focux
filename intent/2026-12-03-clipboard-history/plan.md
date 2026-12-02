@@ -54,3 +54,24 @@ None change. `push_history` and `push_image` keep their content dedup, which cov
 
 1. `docs(intent): reliable clipboard history plan` (with plan approval)
 2. `fix(clipboard): record from launch, skip deleted and marked entries`
+
+## Results and departures
+
+- Red: tests 1 and 4 failed on their assertions (`assertion failed: texts(&state).is_empty()`);
+  the other four passed, as expected.
+- Mutation: removing the unchanged-sequence return fails tests 1 and 4; storing the sequence on
+  `Busy` fails test 5; recording on `Excluded` fails test 4.
+- Not in the spec: a `CanIncludeInClipboardHistory` marker whose value cannot be read is treated as
+  "do not record". arboard's `ClipboardOccupied` also maps to `Busy`.
+- Live, debug build against the pre-fix build, same script:
+
+  | | Pre-fix | Fixed |
+  |---|---|---|
+  | A and B copied before the first `@c` | only B | B, A |
+  | Delete current B, 2 s later | B back | gone |
+  | Copy B again | (B) | B back |
+  | Exclude marker / CanInclude=0 | recorded | skipped |
+  | CanInclude=1 | recorded | recorded |
+
+  The user's clipboard text was saved and put back (verified equal); its extra browser URL format
+  was not restored.
