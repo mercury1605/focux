@@ -12,6 +12,13 @@ use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::Duration;
 use std::time::{SystemTime, UNIX_EPOCH};
+use windows::core::w;
+use windows::Win32::Foundation::{HGLOBAL, HWND};
+use windows::Win32::System::DataExchange::{
+    CloseClipboard, GetClipboardData, GetClipboardSequenceNumber, IsClipboardFormatAvailable,
+    OpenClipboard, RegisterClipboardFormatW,
+};
+use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
 
 const MAX_CLIPBOARD_HISTORY: usize = 100;
 const MAX_IMAGE_BYTES: usize = 64 * 1024 * 1024;
@@ -36,6 +43,8 @@ struct ClipboardState {
     entries: Vec<ClipboardEntry>,
     /// Full-resolution PNGs by entry id; `ClipboardPayload` only holds the thumbnail.
     images: HashMap<String, Vec<u8>>,
+    /// Clipboard sequence number of the last write handled, recorded or not.
+    last_sequence: Option<u32>,
 }
 
 static CLIPBOARD_STATE: OnceLock<Mutex<ClipboardState>> = OnceLock::new();
@@ -105,25 +114,135 @@ fn push_history(state: &mut ClipboardState, payload: ClipboardPayload, fingerpri
     enforce_limits(state, MAX_IMAGE_BYTES);
 }
 
-fn refresh_from_system_clipboard(state: &mut ClipboardState) {
-    let mut clipboard = match Clipboard::new() {
-        Ok(c) => c,
-        Err(_) => return,
-    };
+/// What one look at the system clipboard found.
+enum Read {
+    /// Held by another process; try the same write again on the next poll.
+    Busy,
+    /// Marked by its owner as not to be recorded.
+    Excluded,
+    Empty,
+    Text(String),
+    Image {
+        raw: Vec<u8>,
+        width: usize,
+        height: usize,
+    },
+}
 
-    if let Ok(text) = clipboard.get_text() {
-        let fingerprint = hash_text(&text);
-        push_history(state, ClipboardPayload::Text(text), fingerprint);
+/// Records the clipboard write numbered `sequence`, reading it through `read`.
+fn observe(state: &mut ClipboardState, sequence: u32, read: impl FnOnce() -> Read) {
+    if state.last_sequence == Some(sequence) {
         return;
     }
 
-    if let Ok(image) = clipboard.get_image() {
-        let raw = image.bytes.into_owned();
-        push_image(state, &raw, image.width, image.height);
+    match read() {
+        Read::Busy => return,
+        Read::Excluded | Read::Empty => {}
+        Read::Text(text) => {
+            let fingerprint = hash_text(&text);
+            push_history(state, ClipboardPayload::Text(text), fingerprint);
+        }
+        Read::Image { raw, width, height } => push_image(state, &raw, width, height),
+    }
+    state.last_sequence = Some(sequence);
+}
+
+/// Closes the clipboard when dropped, so no return path leaves it open for other apps.
+struct OpenClipboardGuard;
+
+impl Drop for OpenClipboardGuard {
+    fn drop(&mut self) {
+        // SAFETY: only created after `OpenClipboard` succeeded on this thread.
+        let _ = unsafe { CloseClipboard() };
     }
 }
 
-fn ensure_clipboard_watcher() {
+/// Windows' markers for content that clipboard monitors and history must skip:
+/// (`ExcludeClipboardContentFromMonitorProcessing`, `CanIncludeInClipboardHistory`).
+fn marker_formats() -> (u32, u32) {
+    static FORMATS: OnceLock<(u32, u32)> = OnceLock::new();
+    *FORMATS.get_or_init(|| {
+        // SAFETY: valid, null-terminated wide string literals.
+        unsafe {
+            (
+                RegisterClipboardFormatW(w!("ExcludeClipboardContentFromMonitorProcessing")),
+                RegisterClipboardFormatW(w!("CanIncludeInClipboardHistory")),
+            )
+        }
+    })
+}
+
+/// `Some(Excluded)` or `Some(Busy)` if the content must not be read now, `None` if it may.
+fn check_markers() -> Option<Read> {
+    let (exclude, can_include) = marker_formats();
+    // SAFETY: the clipboard is opened only here and closed by the guard on every path; the
+    // locked pointer is read only within the size `GlobalSize` reports, then unlocked.
+    unsafe {
+        if IsClipboardFormatAvailable(exclude).is_ok() {
+            return Some(Read::Excluded);
+        }
+        if IsClipboardFormatAvailable(can_include).is_err() {
+            return None;
+        }
+
+        if OpenClipboard(HWND(0)).is_err() {
+            return Some(Read::Busy);
+        }
+        let _guard = OpenClipboardGuard;
+
+        // A marker that cannot be read is treated as "do not record".
+        let Ok(handle) = GetClipboardData(can_include) else {
+            return Some(Read::Excluded);
+        };
+        let memory = HGLOBAL(handle.0 as *mut std::ffi::c_void);
+        if GlobalSize(memory) < 4 {
+            return Some(Read::Excluded);
+        }
+        let ptr = GlobalLock(memory) as *const u32;
+        if ptr.is_null() {
+            return Some(Read::Excluded);
+        }
+        let allowed = ptr.read_unaligned();
+        let _ = GlobalUnlock(memory);
+
+        (allowed == 0).then_some(Read::Excluded)
+    }
+}
+
+fn read_system() -> Read {
+    if let Some(read) = check_markers() {
+        return read;
+    }
+
+    let Ok(mut clipboard) = Clipboard::new() else {
+        return Read::Busy;
+    };
+
+    match clipboard.get_text() {
+        Ok(text) => return Read::Text(text),
+        Err(arboard::Error::ClipboardOccupied) => return Read::Busy,
+        Err(_) => {}
+    }
+
+    match clipboard.get_image() {
+        Ok(image) => Read::Image {
+            raw: image.bytes.into_owned(),
+            width: image.width,
+            height: image.height,
+        },
+        Err(arboard::Error::ClipboardOccupied) => Read::Busy,
+        Err(_) => Read::Empty,
+    }
+}
+
+fn refresh_from_system_clipboard(state: &mut ClipboardState) {
+    // SAFETY: no preconditions; only reads a counter.
+    let sequence = unsafe { GetClipboardSequenceNumber() };
+    observe(state, sequence, read_system);
+}
+
+/// Starts polling the system clipboard; later calls do nothing.
+pub fn start_clipboard_watcher() {
     if WATCHER_STARTED
         .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
         .is_err()
@@ -313,8 +432,6 @@ pub fn copy_clipboard_item(entry_id: &str) -> Result<bool, String> {
 }
 
 pub fn search_clipboard(query: &str) -> Result<Vec<AppInfo>, String> {
-    ensure_clipboard_watcher();
-
     let mut guard = clipboard_state()
         .lock()
         .map_err(|_| "clipboard state lock poisoned")?;
@@ -531,5 +648,91 @@ mod tests {
             push_text(&mut state, &format!("t{i}"));
         }
         assert!(state.images.is_empty());
+    }
+
+    fn read_text(text: &str) -> impl FnOnce() -> Read + '_ {
+        move || Read::Text(text.into())
+    }
+
+    fn texts(state: &ClipboardState) -> Vec<String> {
+        state
+            .entries
+            .iter()
+            .map(|e| match &e.payload {
+                ClipboardPayload::Text(t) => t.clone(),
+                ClipboardPayload::ImageDataUrl(_) => "<image>".into(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn deleted_entry_stays_deleted_until_the_next_write() {
+        let mut state = ClipboardState::default();
+        observe(&mut state, 1, read_text("secret"));
+        let id = state.entries[0].id.clone();
+        remove_entry(&mut state, &id);
+
+        let mut reads = 0;
+        observe(&mut state, 1, || {
+            reads += 1;
+            Read::Text("secret".into())
+        });
+        assert!(texts(&state).is_empty());
+        assert_eq!(reads, 0, "an unchanged sequence must not read the clipboard");
+    }
+
+    #[test]
+    fn same_content_copied_again_after_delete_is_recorded() {
+        let mut state = ClipboardState::default();
+        observe(&mut state, 1, read_text("a"));
+        let id = state.entries[0].id.clone();
+        remove_entry(&mut state, &id);
+
+        observe(&mut state, 2, read_text("a"));
+        assert_eq!(texts(&state), ["a"]);
+    }
+
+    #[test]
+    fn new_write_equal_to_newest_entry_adds_nothing() {
+        let mut state = ClipboardState::default();
+        observe(&mut state, 1, read_text("a"));
+        observe(&mut state, 2, read_text("a"));
+        assert_eq!(texts(&state), ["a"]);
+    }
+
+    #[test]
+    fn excluded_write_is_never_recorded_or_read_again() {
+        let mut state = ClipboardState::default();
+        observe(&mut state, 1, || Read::Excluded);
+
+        let mut reads = 0;
+        observe(&mut state, 1, || {
+            reads += 1;
+            Read::Text("secret".into())
+        });
+        assert!(texts(&state).is_empty());
+        assert_eq!(reads, 0);
+    }
+
+    #[test]
+    fn busy_clipboard_is_read_again_on_the_next_poll() {
+        let mut state = ClipboardState::default();
+        observe(&mut state, 1, || Read::Busy);
+        assert!(texts(&state).is_empty());
+
+        observe(&mut state, 1, read_text("a"));
+        assert_eq!(texts(&state), ["a"]);
+    }
+
+    #[test]
+    fn text_and_image_writes_are_recorded_newest_first() {
+        let mut state = ClipboardState::default();
+        observe(&mut state, 1, read_text("a"));
+        observe(&mut state, 2, || Read::Image {
+            raw: noise(4, 4, 1),
+            width: 4,
+            height: 4,
+        });
+        assert_eq!(texts(&state), ["<image>", "a"]);
     }
 }
