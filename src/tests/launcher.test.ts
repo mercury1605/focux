@@ -109,6 +109,42 @@ test("Esc with zero results hides the launcher and restores the list", async () 
   expect(titles()).toEqual(["Alpha", "Beta", "Gamma"]);
 });
 
+test("Esc resets the mode badge, tips and placeholder to app search", async () => {
+  const { t } = await import("../services/i18n");
+  await type("@c");
+  expect(document.getElementById("mode-badge")?.textContent).toBe(
+    t("search.mode.clipboard", "en"),
+  );
+  await press("Escape");
+  expect(document.getElementById("mode-badge")?.textContent).toBe(
+    t("search.mode.apps", "en"),
+  );
+  expect(document.getElementById("footer-tips")?.textContent).toBe(
+    t("search.tips.apps", "en"),
+  );
+  expect(input().placeholder).toBe(t("search.placeholder.apps", "en"));
+});
+
+test("a search still running when Esc is pressed does not replace the list", async () => {
+  let answer: (value: unknown) => void = () => {};
+  mockBackend({
+    ...backend,
+    search_clipboard_cmd: new Promise((resolve) => (answer = resolve)),
+  });
+  await type("@c");
+  await press("Escape");
+  answer([clip("clip-9", "late")]);
+  await flush();
+  expect(titles()).toEqual(["Alpha", "Beta", "Gamma"]);
+});
+
+test("a search not yet started when Esc is pressed does not replace the list", async () => {
+  input().value = "Gam";
+  input().dispatchEvent(new Event("input"));
+  await press("Escape");
+  expect(titles()).toEqual(["Alpha", "Beta", "Gamma"]);
+});
+
 test("Esc with results hides the launcher", async () => {
   await press("Escape");
   expect(hide).toHaveBeenCalledOnce();
