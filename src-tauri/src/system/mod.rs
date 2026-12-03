@@ -6,3 +6,4 @@ pub mod files;
 pub mod folders;
 pub mod icon;
 pub mod index;
+pub mod watch;

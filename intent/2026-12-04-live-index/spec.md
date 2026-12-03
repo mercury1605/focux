@@ -57,6 +57,9 @@ pub fn mark_stale(&self);
 - `publish` sets `scanned_at = Some(Instant::now())`. `reset` clears it.
 - `begin` is replaced by `begin_or_refresh` in both callers; existing tests move to the new name.
 - `update` runs only in `Ready`. During `Building` the coming publish replaces the entries anyway.
+- Shared by both modules (added during implementation, so the edit logic is written once):
+  `Entry` trait (key and modified time), `Change { path, created }`, `live_depth` (R3 checks) and
+  `merge_changes` (remove with children, replace, insert newest-first, cap).
 
 ### 2. `folders.rs` and `files.rs`
 - `ensure_indexing(full)` calls `begin_or_refresh(max_age, seed)` with
@@ -78,23 +81,27 @@ pub fn mark_stale(&self);
 ```rust
 pub fn start_index_watcher(); // called from lib.rs setup, next to start_clipboard_watcher()
 ```
-- Uses `notify-debouncer-mini` (`new_debouncer(Duration::from_secs(1), handler)`), which batches
-  changed paths per second and reports missed events as `DebouncedEventBatch::Rescan`. Each live
-  root is watched with `RecursiveMode::Recursive`; a root that fails to watch is logged and skipped.
-- Handler:
-  - `Events(events)`: dedupe paths; if more than 2 000 in one batch, call `mark_stale()` on both
+- Uses `notify` directly (`recommended_watcher`, `ReadDirectoryChangesW` on Windows) and batches
+  events itself: after the first event it collects for 1 second, then applies the batch. Each
+  live root is watched with `RecursiveMode::Recursive`; a root that fails to watch is logged and
+  skipped. Nested roots (Documents inside OneDrive) keep only the outer one.
+- *Changed during implementation:* the spec first named `notify-debouncer-mini`, which reports
+  only paths. Telling a new folder (walk its contents) from a modified one (do not walk) needs the
+  event kind: `Create`, or rename `To`/`Both` target, marks a path as created. Checked on Windows:
+  creating, renaming and deleting a folder yield `Create(Folder)`, `Modify(Name(From))` +
+  `Modify(Name(To))` and `Remove(Any)`; a folder whose child changes yields `Modify(Any)`.
+- Batch handling:
+  - Events: dedupe paths; if more than 2 000 in one batch, call `mark_stale()` on both
     modules instead of applying (a build or unzip; one rescan is cheaper than thousands of edits).
     Otherwise `folders::apply_changes` and `files::apply_changes`.
-  - `Rescan` or `Err`: `mark_stale()` on both modules, log the error.
-- The debouncer is kept alive for the app's lifetime (stored in a `OnceLock`/static or leaked
-  into the setup closure's managed state).
+  - An event with the rescan flag, or an error: `mark_stale()` on both modules, log the error.
+- The watcher is moved into the batching thread, which lives as long as the app.
 - Live roots come from a shared helper. Today `folders.rs` and `files.rs` each have their own
   `user_relevant_roots`; the live root list goes in `watch.rs` only, built from `UserDirs` the
   same way. No merge of the duplicated module code (out of scope).
 
 ### 4. Dependencies
-- `notify-debouncer-mini = "0.8"` (pulls `notify` 9; on Windows it uses `ReadDirectoryChangesW`).
-  Requires Rust 1.91; local is 1.94, CI uses stable.
+- `notify = "9"` (on Windows it uses `ReadDirectoryChangesW`).
 - No new `windows` crate features.
 
 ### 5. Docs
@@ -127,7 +134,10 @@ current).
   no-op while `Building`/`Idle`; `reset` still outdates a refresh in progress.
 - Rust unit tests (`folders.rs`, `files.rs`, temp dirs): `apply_changes` inserts a new file/folder,
   removes a deleted one with its children, picks up the contents of a folder moved in, ignores
-  excluded and too-deep paths, keeps newest-first order and the cap. Search hides a deleted path.
+  excluded and too-deep paths, keeps newest-first order and the cap. The R5 existence filter is a
+  one-line `retain` on the global index and is checked manually, not unit tested.
+- Rust unit tests (`watch.rs`): event kinds map to created/not created, rescan flag and errors
+  mark the batch missed, collection stops past the limit.
 - `npm run check` and `npm test` (Rust tests need the MSVC shell; otherwise CI).
 - Manual, `npm run tauri dev`: create, rename and delete a file and a folder on the Desktop and in
   Downloads; each shows in `@f`/`@d` within about 2 s. Delete a file on `D:\`: it disappears from

@@ -1,14 +1,16 @@
 use super::apps::AppInfo;
-use super::index::{Index, IndexOptions};
+use super::index::{live_depth, merge_changes, Change, Entry, Index, IndexOptions};
 use directories::UserDirs;
 use std::collections::HashSet;
 use std::path::Path;
 use std::sync::RwLock;
 use std::thread;
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, UNIX_EPOCH};
 use walkdir::WalkDir;
 
 const MAX_FOLDER_RESULTS: usize = 200;
+const FAST_MAX_AGE: Duration = Duration::from_secs(10 * 60);
+const FULL_MAX_AGE: Duration = Duration::from_secs(30 * 60);
 
 const EXCLUDED_DIR_NAMES: &[&str] = &[
     "windows",
@@ -35,6 +37,27 @@ struct FolderEntry {
     name_lower: String,
     path_lower: String,
     modified_unix: u64,
+}
+
+impl Entry for FolderEntry {
+    fn key(&self) -> &str {
+        &self.path_lower
+    }
+    fn modified_unix(&self) -> u64 {
+        self.modified_unix
+    }
+}
+
+fn folder_entry(path: &Path) -> Option<FolderEntry> {
+    let name = path.file_name()?.to_str()?.to_string();
+    let path_string = path.to_string_lossy().to_string();
+    Some(FolderEntry {
+        name_lower: name.to_lowercase(),
+        name,
+        path_lower: path_string.to_lowercase(),
+        path: path_string,
+        modified_unix: path_modified_unix(path),
+    })
 }
 
 fn windows_drive_roots() -> Vec<String> {
@@ -306,7 +329,8 @@ impl FolderIndex {
 
     fn ensure_indexing(&'static self, full: bool) {
         // Seed quick results so the first query is responsive.
-        let generation = self.index(full).begin(|| {
+        let max_age = if full { FULL_MAX_AGE } else { FAST_MAX_AGE };
+        let generation = self.index(full).begin_or_refresh(max_age, || {
             let fast = if full {
                 self.fast
                     .read(|entries| entries.to_vec())
@@ -332,6 +356,63 @@ impl FolderIndex {
             });
         }
     }
+
+    fn apply_changes(&self, root: &Path, changes: &[Change]) {
+        let options = self
+            .options
+            .read()
+            .map(|o| *o)
+            .unwrap_or(IndexOptions::DEFAULT);
+        let mut removed = Vec::new();
+        let mut added = Vec::new();
+
+        for change in changes {
+            let path = change.path.as_path();
+            let Some(depth) = live_depth(root, path, options.max_depth, should_skip_dir_name)
+            else {
+                continue;
+            };
+            if !path.exists() {
+                removed.push(path.to_string_lossy().to_lowercase());
+                continue;
+            }
+            if !path.is_dir() {
+                continue;
+            }
+            let Some(entry) = folder_entry(path) else {
+                continue;
+            };
+            if should_skip_dir_name(&entry.name) {
+                continue;
+            }
+            added.push(entry);
+            if change.created {
+                let dir = path.to_string_lossy().to_string();
+                let rest = options.max_depth - depth;
+                added.extend(collect_folder_entries(
+                    &[dir],
+                    Some(rest),
+                    options.max_entries,
+                    || true,
+                ));
+            }
+        }
+
+        if !removed.is_empty() || !added.is_empty() {
+            self.fast
+                .update(|entries| merge_changes(entries, &removed, added, options.max_entries));
+        }
+    }
+}
+
+/// Applies changes the file watcher saw under `root` to the fast index (see `watch.rs`).
+pub fn apply_changes(root: &Path, changes: &[Change]) {
+    FOLDERS.apply_changes(root, changes);
+}
+
+/// Makes the next fast search rescan, after the watcher missed changes.
+pub fn mark_stale() {
+    FOLDERS.fast.mark_stale();
 }
 
 pub fn set_folder_index_options(max_depth: usize, max_entries: usize) -> Result<bool, String> {
@@ -413,9 +494,12 @@ pub fn search_folders(query: &str) -> Result<Vec<AppInfo>, String> {
     let (is_full_scan, q) = parse_query(query);
 
     FOLDERS.ensure_indexing(is_full_scan);
-    FOLDERS
+    let mut results = FOLDERS
         .index(is_full_scan)
-        .read(|entries| rank_entries(entries, &q))
+        .read(|entries| rank_entries(entries, &q))?;
+    // The index may still list folders deleted since the last scan.
+    results.retain(|r| Path::new(&r.path).exists());
+    Ok(results)
 }
 
 #[cfg(test)]
@@ -614,7 +698,10 @@ mod tests {
     fn scan_finishing_after_an_option_change_is_discarded() {
         for full in [false, true] {
             let (index, _dir, roots) = test_index();
-            let old = index.index(full).begin(Vec::new).unwrap();
+            let old = index
+                .index(full)
+                .begin_or_refresh(FAST_MAX_AGE, Vec::new)
+                .unwrap();
             let stale = index.collect(full, old, &roots);
             assert_eq!(stale.len(), 2);
 
@@ -622,7 +709,10 @@ mod tests {
             assert!(!index.index(full).publish(old, stale));
             assert!(found(&index, full).is_empty());
 
-            let new = index.index(full).begin(Vec::new).unwrap();
+            let new = index
+                .index(full)
+                .begin_or_refresh(FAST_MAX_AGE, Vec::new)
+                .unwrap();
             index.scan(full, new, &roots);
             let want: &[&str] = if full {
                 &["e-deep", "e-top"]
@@ -637,7 +727,10 @@ mod tests {
     fn scan_stops_visiting_entries_once_outdated() {
         for full in [false, true] {
             let (index, _dir, roots) = test_index();
-            let old = index.index(full).begin(Vec::new).unwrap();
+            let old = index
+                .index(full)
+                .begin_or_refresh(FAST_MAX_AGE, Vec::new)
+                .unwrap();
             index.set_options(1, 5_000).unwrap();
             assert!(index.collect(full, old, &roots).is_empty());
         }
@@ -647,9 +740,9 @@ mod tests {
     fn unchanged_options_keep_index_and_running_scan() {
         let (index, _dir, roots) = test_index();
         index.set_options(20, 200_000).unwrap();
-        let fast = index.fast.begin(Vec::new).unwrap();
+        let fast = index.fast.begin_or_refresh(FAST_MAX_AGE, Vec::new).unwrap();
         index.scan(false, fast, &roots);
-        let full = index.full.begin(Vec::new).unwrap();
+        let full = index.full.begin_or_refresh(FAST_MAX_AGE, Vec::new).unwrap();
 
         index.set_options(20, 200_000).unwrap();
         index.set_options(99, usize::MAX).unwrap();
@@ -662,10 +755,65 @@ mod tests {
     fn changing_only_depth_or_only_limit_resets() {
         for (depth, limit) in [(7, 25_000), (6, 25_001)] {
             let (index, _dir, roots) = test_index();
-            let generation = index.fast.begin(Vec::new).unwrap();
+            let generation = index.fast.begin_or_refresh(FAST_MAX_AGE, Vec::new).unwrap();
             index.scan(false, generation, &roots);
             index.set_options(depth, limit).unwrap();
             assert!(found(&index, false).is_empty());
         }
+    }
+
+    fn change(path: std::path::PathBuf, created: bool) -> Change {
+        Change { path, created }
+    }
+
+    #[test]
+    fn live_changes_add_moved_in_folders_and_drop_deleted_ones() {
+        let (index, dir, roots) = test_index();
+        let generation = index.fast.begin_or_refresh(FAST_MAX_AGE, Vec::new).unwrap();
+        index.scan(false, generation, &roots);
+        let root = dir.0.as_path();
+
+        fs::create_dir_all(root.join("e-new").join("e-child")).unwrap();
+        fs::create_dir_all(root.join("node_modules").join("e-skip")).unwrap();
+        index.apply_changes(
+            root,
+            &[
+                change(root.join("e-new"), true),
+                change(root.join("node_modules"), true),
+                change(root.join("node_modules").join("e-skip"), true),
+            ],
+        );
+        assert_eq!(
+            found(&index, false),
+            ["e-child", "e-deep", "e-new", "e-top"]
+        );
+
+        fs::remove_dir_all(root.join("e-top")).unwrap();
+        index.apply_changes(root, &[change(root.join("e-top"), false)]);
+        assert_eq!(found(&index, false), ["e-child", "e-new"]);
+    }
+
+    #[test]
+    fn live_changes_respect_depth_and_wait_for_a_ready_index() {
+        let (index, dir, roots) = test_index();
+        let root = dir.0.as_path();
+        fs::create_dir_all(root.join("e-a").join("e-b")).unwrap();
+        let changes = [change(root.join("e-a"), true)];
+
+        index.apply_changes(root, &changes);
+        assert!(
+            found(&index, false).is_empty(),
+            "idle index is left to its scan"
+        );
+
+        index.set_options(1, 5_000).unwrap();
+        let generation = index.fast.begin_or_refresh(FAST_MAX_AGE, Vec::new).unwrap();
+        index.scan(false, generation, &roots);
+        index.apply_changes(root, &changes);
+        assert_eq!(
+            found(&index, false),
+            ["e-a", "e-top"],
+            "e-b is below max depth"
+        );
     }
 }

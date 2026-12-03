@@ -54,6 +54,7 @@ pub fn run() {
         )
         .setup(|app| {
             system::clipboard::start_clipboard_watcher();
+            system::watch::start_index_watcher();
 
             #[cfg(desktop)]
             {

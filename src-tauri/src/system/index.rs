@@ -1,5 +1,8 @@
+use std::collections::HashSet;
+use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::RwLock;
+use std::time::{Duration, Instant};
 
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub struct IndexOptions {
@@ -31,6 +34,15 @@ enum Status {
 struct State<T> {
     status: Status,
     entries: Vec<T>,
+    /// Set by `publish`; `None` makes a `Ready` index due for a rescan.
+    scanned_at: Option<Instant>,
+}
+
+/// An index entry that live changes can find by path and keep in newest-first order.
+pub trait Entry {
+    /// Lowercased full path.
+    fn key(&self) -> &str;
+    fn modified_unix(&self) -> u64;
 }
 
 /// Entries produced by a background scan. Each scan holds the generation it started with;
@@ -48,26 +60,42 @@ impl<T> Index<T> {
             state: RwLock::new(State {
                 status: Status::Idle,
                 entries: Vec::new(),
+                scanned_at: None,
             }),
         }
     }
 
-    /// Claims the next scan, or returns `None` if one is running or done. `seed` runs without
-    /// the lock held and provides the entries shown until the scan publishes.
-    pub fn begin(&self, seed: impl FnOnce() -> Vec<T>) -> Option<u64> {
-        if self.state.read().ok()?.status != Status::Idle {
-            return None;
-        }
-        let seed = seed();
+    /// Claims the next scan, or returns `None` if one is running or the index is fresh.
+    /// An `Idle` index gets a first scan: `seed` runs without the lock held and provides the
+    /// entries shown until it publishes. A `Ready` index older than `max_age` (or marked stale)
+    /// gets a rescan that keeps the current entries visible until it publishes.
+    pub fn begin_or_refresh(
+        &self,
+        max_age: Duration,
+        seed: impl FnOnce() -> Vec<T>,
+    ) -> Option<u64> {
+        let due = |state: &State<T>| match state.status {
+            Status::Idle => true,
+            Status::Building => false,
+            Status::Ready => state.scanned_at.is_none_or(|at| at.elapsed() >= max_age),
+        };
+        let first = {
+            let state = self.state.read().ok()?;
+            if !due(&state) {
+                return None;
+            }
+            state.status == Status::Idle
+        };
+        let seed = if first { seed() } else { Vec::new() };
 
         let mut state = self.state.write().ok()?;
-        if state.status != Status::Idle {
+        if !due(&state) {
             return None;
         }
-        state.status = Status::Building;
-        if state.entries.is_empty() {
+        if state.status == Status::Idle && state.entries.is_empty() {
             state.entries = seed;
         }
+        state.status = Status::Building;
         Some(self.generation.load(Ordering::Acquire))
     }
 
@@ -85,7 +113,28 @@ impl<T> Index<T> {
         }
         state.entries = entries;
         state.status = Status::Ready;
+        state.scanned_at = Some(Instant::now());
         true
+    }
+
+    /// Edits the entries of a `Ready` index. Does nothing while `Idle` or `Building`: the coming
+    /// scan publishes newer entries anyway. Returns whether `f` ran.
+    pub fn update(&self, f: impl FnOnce(&mut Vec<T>)) -> bool {
+        let Ok(mut state) = self.state.write() else {
+            return false;
+        };
+        if state.status != Status::Ready {
+            return false;
+        }
+        f(&mut state.entries);
+        true
+    }
+
+    /// Makes the next `begin_or_refresh` rescan a `Ready` index whatever its age.
+    pub fn mark_stale(&self) {
+        if let Ok(mut state) = self.state.write() {
+            state.scanned_at = None;
+        }
     }
 
     pub fn reset(&self) -> Result<(), String> {
@@ -93,6 +142,7 @@ impl<T> Index<T> {
         self.generation.fetch_add(1, Ordering::AcqRel);
         state.entries.clear();
         state.status = Status::Idle;
+        state.scanned_at = None;
         Ok(())
     }
 
@@ -103,12 +153,72 @@ impl<T> Index<T> {
     }
 }
 
+/// A path the file watcher reported. `created`: it was created or renamed into place, so the
+/// contents of a folder are new to the index as well.
+pub struct Change {
+    pub path: PathBuf,
+    pub created: bool,
+}
+
+/// Depth of `path` below the watched `root`, or `None` if it is outside `root`, deeper than
+/// `max_depth`, or inside a folder the scan skips. The last component is not checked: it may
+/// be a file, and scans only skip folders by name.
+pub fn live_depth(
+    root: &Path,
+    path: &Path,
+    max_depth: usize,
+    skip_dir: impl Fn(&str) -> bool,
+) -> Option<usize> {
+    let names = path
+        .strip_prefix(root)
+        .ok()?
+        .iter()
+        .map(|n| n.to_str())
+        .collect::<Option<Vec<_>>>()?;
+    let (_, parents) = names.split_last()?;
+    if names.len() > max_depth || parents.iter().any(|n| skip_dir(n)) {
+        return None;
+    }
+    Some(names.len())
+}
+
+/// Applies live changes to newest-first `entries`: drops every entry at or below a `removed`
+/// path, replaces entries that share a key with `added`, inserts `added` in order and keeps at
+/// most `max_entries`, dropping the oldest.
+pub fn merge_changes<T: Entry>(
+    entries: &mut Vec<T>,
+    removed: &[String],
+    added: Vec<T>,
+    max_entries: usize,
+) {
+    let mut added_keys = HashSet::new();
+    let added: Vec<T> = added
+        .into_iter()
+        .filter(|e| added_keys.insert(e.key().to_string()))
+        .collect();
+    let removed_dirs: Vec<String> = removed.iter().map(|k| format!("{k}\\")).collect();
+
+    entries.retain(|e| {
+        let key = e.key();
+        !added_keys.contains(key)
+            && !removed.iter().any(|k| k == key)
+            && !removed_dirs.iter().any(|dir| key.starts_with(dir.as_str()))
+    });
+    for entry in added {
+        let at = entries.partition_point(|e| e.modified_unix() >= entry.modified_unix());
+        entries.insert(at, entry);
+    }
+    entries.truncate(max_entries);
+}
+
 #[cfg(test)]
 mod tests {
     use super::*;
 
+    const AGE: Duration = Duration::from_secs(600);
+
     fn begin(index: &Index<u8>) -> Option<u64> {
-        index.begin(Vec::new)
+        index.begin_or_refresh(AGE, Vec::new)
     }
 
     fn entries(index: &Index<u8>) -> Vec<u8> {
@@ -162,7 +272,7 @@ mod tests {
     }
 
     #[test]
-    fn only_one_scan_until_reset() {
+    fn only_one_scan_while_fresh() {
         let index = Index::new();
         let generation = begin(&index).unwrap();
         assert_eq!(begin(&index), None);
@@ -175,7 +285,7 @@ mod tests {
     #[test]
     fn seed_is_readable_while_building() {
         let index = Index::new();
-        let generation = index.begin(|| vec![7]).unwrap();
+        let generation = index.begin_or_refresh(AGE, || vec![7]).unwrap();
         assert_eq!(entries(&index), [7]);
         index.publish(generation, vec![1, 2]);
         assert_eq!(entries(&index), [1, 2]);
@@ -184,11 +294,110 @@ mod tests {
     #[test]
     fn a_scan_claimed_during_seeding_wins() {
         let index = Index::new();
-        let outer = index.begin(|| {
-            index.begin(|| vec![1]).unwrap();
+        let outer = index.begin_or_refresh(AGE, || {
+            index.begin_or_refresh(AGE, || vec![1]).unwrap();
             vec![2]
         });
         assert_eq!(outer, None);
         assert_eq!(entries(&index), [1]);
+    }
+
+    fn ready(entries: Vec<u8>) -> Index<u8> {
+        let index = Index::new();
+        let generation = begin(&index).unwrap();
+        index.publish(generation, entries);
+        index
+    }
+
+    #[test]
+    fn stale_index_is_rescanned_and_keeps_entries_until_publish() {
+        let index = ready(vec![1]);
+        let generation = index
+            .begin_or_refresh(Duration::ZERO, || panic!("a rescan must not seed"))
+            .unwrap();
+        assert_eq!(entries(&index), [1], "old entries stay visible");
+        assert_eq!(begin(&index), None, "one scan at a time");
+        assert!(index.publish(generation, vec![2]));
+        assert_eq!(entries(&index), [2]);
+        assert_eq!(begin(&index), None, "fresh again");
+    }
+
+    #[test]
+    fn mark_stale_forces_a_rescan() {
+        let index = ready(vec![1]);
+        assert_eq!(begin(&index), None);
+        index.mark_stale();
+        assert!(begin(&index).is_some());
+        assert_eq!(entries(&index), [1]);
+    }
+
+    #[test]
+    fn reset_outdates_a_rescan() {
+        let index = ready(vec![1]);
+        index.mark_stale();
+        let rescan = begin(&index).unwrap();
+        index.reset().unwrap();
+        assert!(!index.publish(rescan, vec![2]));
+        assert!(entries(&index).is_empty());
+    }
+
+    #[test]
+    fn update_only_runs_on_a_ready_index() {
+        let index: Index<u8> = Index::new();
+        assert!(!index.update(|e| e.push(1)), "idle");
+        let generation = begin(&index).unwrap();
+        assert!(!index.update(|e| e.push(1)), "building");
+        index.publish(generation, vec![2]);
+        assert!(index.update(|e| e.push(3)));
+        assert_eq!(entries(&index), [2, 3]);
+    }
+
+    #[derive(Debug, PartialEq)]
+    struct E(&'static str, u64);
+
+    impl Entry for E {
+        fn key(&self) -> &str {
+            self.0
+        }
+        fn modified_unix(&self) -> u64 {
+            self.1
+        }
+    }
+
+    #[test]
+    fn live_depth_checks_root_depth_and_skipped_parents() {
+        let root = Path::new(r"C:\u\Desktop");
+        let skip = |n: &str| n == "node_modules";
+        let depth = |p: &str, max| live_depth(root, Path::new(p), max, skip);
+        assert_eq!(depth(r"C:\u\Desktop\a\b.txt", 6), Some(2));
+        assert_eq!(
+            depth(r"C:\u\Desktop\node_modules", 6),
+            Some(1),
+            "checked by caller"
+        );
+        assert_eq!(depth(r"C:\u\Desktop\node_modules\x.js", 6), None);
+        assert_eq!(depth(r"C:\u\Desktop\a\b.txt", 1), None, "too deep");
+        assert_eq!(depth(r"C:\u\Desktop", 6), None, "the root itself");
+        assert_eq!(depth(r"C:\u\Other\a", 6), None, "outside");
+    }
+
+    #[test]
+    fn merge_removes_paths_with_their_children_only() {
+        let mut entries = vec![
+            E("c:\\a\\x", 9),
+            E("c:\\a", 8),
+            E("c:\\ab", 7),
+            E("c:\\b", 6),
+        ];
+        merge_changes(&mut entries, &["c:\\a".to_string()], Vec::new(), 10);
+        assert_eq!(entries, [E("c:\\ab", 7), E("c:\\b", 6)]);
+    }
+
+    #[test]
+    fn merge_inserts_newest_first_replaces_and_caps() {
+        let mut entries = vec![E("c:\\new", 9), E("c:\\mid", 5), E("c:\\old", 1)];
+        let added = vec![E("c:\\mid", 7), E("c:\\add", 3), E("c:\\add", 3)];
+        merge_changes(&mut entries, &[], added, 3);
+        assert_eq!(entries, [E("c:\\new", 9), E("c:\\mid", 7), E("c:\\add", 3)]);
     }
 }

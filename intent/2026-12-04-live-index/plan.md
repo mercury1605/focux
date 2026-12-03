@@ -6,10 +6,11 @@ Source: `intent.md` and `spec.md` in this folder. Spec approved 2026-12-04.
 1. `src-tauri/src/system/index.rs`: `scanned_at`, `begin_or_refresh`, `update`, `mark_stale`; tests.
 2. `src-tauri/src/system/folders.rs`: max ages, `apply_changes`, `mark_stale`, existence filter; tests.
 3. `src-tauri/src/system/files.rs`: same as folders; tests.
-4. `src-tauri/src/system/watch.rs` (new): live roots, debouncer, batch handling.
+4. `src-tauri/src/system/watch.rs` (new): live roots, watcher, 1-second batching.
 5. `src-tauri/src/system/mod.rs`: `pub mod watch;`.
 6. `src-tauri/src/lib.rs`: call `system::watch::start_index_watcher()` in `setup`.
-7. `src-tauri/Cargo.toml`, `Cargo.lock`: `notify-debouncer-mini = "0.8"`.
+7. `src-tauri/Cargo.toml`, `Cargo.lock`: `notify = "9"` (changed from `notify-debouncer-mini`,
+   see spec section 3).
 8. `CLAUDE.md`: mention `watch` in the architecture list.
 
 ## Order of work
