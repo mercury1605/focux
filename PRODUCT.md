@@ -1,0 +1,61 @@
+# Product
+
+<!-- impeccable:product-schema 1 -->
+
+## Platform
+
+web
+
+(Tauri 2 webview on Windows. Windows-only by decision; the UI is HTML/CSS/TS, not native Windows controls.)
+
+## Users
+
+Developers and keyboard-heavy power users on Windows. They press `Alt + Space` many times a day in the middle of other work: to open an app, jump to a folder or file, or paste something they copied earlier. Every second the launcher takes, or every reach for the mouse, is a cost.
+
+## Product Purpose
+
+Focux is a keyboard-first launcher: one hotkey, one input, results immediately. Success means the user summons it, finds the thing and is back in their work without leaving the keyboard.
+
+## Positioning
+
+Against PowerToys Run, Flow Launcher and Windows Search, Focux competes on:
+
+- **Faster to summon:** the window appears and answers before the user finishes typing.
+- **Built-in clipboard history:** clipboard history (text and images), plus file preview, live in the same launcher, with no plugins.
+- **First-class Vietnamese UI:** English and Vietnamese are equal, complete languages.
+
+## Operating Context
+
+- Summoned with `Alt + Space`, hidden with `Esc` or after launching something. A frameless, transparent, fixed-size window (default 800×600) over whatever the user was doing.
+- Single input with prefix modes: none = apps, `@d` folders, `@f` files (`!` for a full drive scan), `@c` clipboard.
+- Two-pane result view: list on the left, preview on the right. Settings is a second screen (`Ctrl + S` by default).
+
+## Capabilities and Constraints
+
+- Fuzzy app search over Start Menu and Desktop entries (with `.lnk` resolution and extracted icons); background-indexed folder and file search; Windows clipboard history with text/image preview, copy and delete.
+- User personalisation: three themes (default, sky, aurora), text colour and opacity, a custom background image with blur and opacity, a custom app font. These are features to preserve, not the product's differentiator.
+- Config and uploaded assets live in the Tauri app data directory; config can be exported and imported as JSON.
+- Optional launch with Windows; configurable index depth and limit.
+- Windows-only: no macOS or Linux targets planned.
+- Undecided: distribution channel (no release or installer flow yet).
+
+## Brand Commitments
+
+- Name: Focux. Footer credit "made by mercury".
+- Language: every user-facing string exists in English and Vietnamese (`src/services/i18n.ts`).
+
+## Evidence on Hand
+
+None. No users, metrics, reviews or benchmarks exist yet; do not claim speed numbers or adoption.
+
+## Product Principles
+
+1. **Keyboard first, mouse second.** Every action has a key; the mouse works but is never required.
+2. **Speed is the feature.** Nothing may delay showing the window or the first results: hydrate icons and previews afterwards.
+3. **One input, many modes.** New capabilities arrive as prefix modes in the same search bar, not as new screens.
+4. **Two languages, both complete.** A feature isn't done until its strings exist in English and Vietnamese.
+5. **Local only.** User data (clipboard, files, config) never leaves the machine. *(Inferred from the code, which makes no network calls; not yet confirmed.)*
+
+## Accessibility & Inclusion
+
+Full keyboard operability with visible focus is a product requirement (see Principle 1). Respect the system's reduced-motion setting.

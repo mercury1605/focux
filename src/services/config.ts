@@ -1,6 +1,4 @@
-import { LogicalSize } from "@tauri-apps/api/dpi";
 import { invoke } from "@tauri-apps/api/core";
-import { getCurrentWindow } from "@tauri-apps/api/window";
 
 export type ThemeName = "default" | "sky" | "aurora";
 export type LanguageCode = "en" | "vi";
@@ -62,49 +60,64 @@ export const DEFAULT_CONFIG: AppConfig = {
   },
 };
 
-function clamp01(v: number): number {
-  if (Number.isNaN(v)) return 0;
-  return Math.max(0, Math.min(1, v));
+// Config files are user-editable and importable, so no field can be trusted to have its type.
+function num(v: unknown, fallback: number, min = 0, max = 1): number {
+  return typeof v === "number" && Number.isFinite(v)
+    ? Math.max(min, Math.min(max, v))
+    : fallback;
 }
 
-function clamp(v: number, min: number, max: number): number {
-  if (Number.isNaN(v)) return min;
-  return Math.max(min, Math.min(max, v));
+function str(v: unknown, fallback: string): string {
+  return typeof v === "string" ? v : fallback;
 }
 
-export function normalizeConfig(partial?: Partial<AppConfig>): AppConfig {
-  const merged: AppConfig = {
+function oneOf<T extends string>(v: unknown, allowed: T[], fallback: T): T {
+  return allowed.includes(v as T) ? (v as T) : fallback;
+}
+
+export function normalizeConfig(partial?: Partial<AppConfig> | null): AppConfig {
+  const { appearance: da, advanced: dv, shortcut: ds } = DEFAULT_CONFIG;
+  const a = { ...da, ...partial?.appearance };
+  const v = { ...dv, ...partial?.advanced };
+  const s = { ...ds, ...partial?.shortcut };
+
+  return {
     appearance: {
-      ...DEFAULT_CONFIG.appearance,
-      ...(partial?.appearance ?? {}),
+      startupResolution: /^[1-9]\d{2,4}x[1-9]\d{2,4}$/.test(
+        str(a.startupResolution, ""),
+      )
+        ? a.startupResolution
+        : da.startupResolution,
+      textRed: num(a.textRed, da.textRed),
+      textGreen: num(a.textGreen, da.textGreen),
+      textBlue: num(a.textBlue, da.textBlue),
+      textOpacity: num(a.textOpacity, da.textOpacity),
+      theme: oneOf(a.theme, ["default", "sky", "aurora"], da.theme),
     },
     advanced: {
-      ...DEFAULT_CONFIG.advanced,
-      ...(partial?.advanced ?? {}),
+      backgroundImageDataUrl: str(v.backgroundImageDataUrl, ""),
+      backgroundImageAsset: str(v.backgroundImageAsset, ""),
+      appFontDataUrl: str(v.appFontDataUrl, ""),
+      appFontAsset: str(v.appFontAsset, ""),
+      appFontFamily: str(v.appFontFamily, ""),
+      backgroundBlur: num(v.backgroundBlur, dv.backgroundBlur, 0, 40),
+      backgroundOpacity: num(v.backgroundOpacity, dv.backgroundOpacity),
+      indexDepth: Math.round(num(v.indexDepth, dv.indexDepth, 1, 20)),
+      indexLimit: Math.round(num(v.indexLimit, dv.indexLimit, 2000, 200000)),
+      launchWithWindows:
+        typeof v.launchWithWindows === "boolean"
+          ? v.launchWithWindows
+          : dv.launchWithWindows,
+      language: oneOf(v.language, ["en", "vi"], dv.language),
     },
     shortcut: {
-      ...DEFAULT_CONFIG.shortcut,
-      ...(partial?.shortcut ?? {}),
+      openSettingsShortcut: oneOf(
+        s.openSettingsShortcut,
+        ["Ctrl+S", "Alt+S", "Ctrl+,"],
+        ds.openSettingsShortcut,
+      ),
     },
   };
-
-  merged.appearance.textRed = clamp01(merged.appearance.textRed);
-  merged.appearance.textGreen = clamp01(merged.appearance.textGreen);
-  merged.appearance.textBlue = clamp01(merged.appearance.textBlue);
-  merged.appearance.textOpacity = clamp01(merged.appearance.textOpacity);
-
-  merged.advanced.backgroundOpacity = clamp01(
-    merged.advanced.backgroundOpacity,
-  );
-  merged.advanced.backgroundBlur = clamp(merged.advanced.backgroundBlur, 0, 40);
-  merged.advanced.indexDepth = Math.round(
-    clamp(merged.advanced.indexDepth, 1, 20),
-  );
-  merged.advanced.indexLimit = Math.round(
-    clamp(merged.advanced.indexLimit, 2000, 200000),
-  );
-
-  return merged;
 }
 
 function decodeBase64(input: string): string {
@@ -259,7 +272,6 @@ function applyTheme(theme: ThemeName) {
     root.style.setProperty("--border-color", "rgba(129, 200, 246, 0.82)");
     root.style.setProperty("--highlight-title-color", "#b9e6ff");
     root.style.setProperty("--text-muted", "#8db3cf");
-    root.style.setProperty("--accent-blue", "#4ab6ff");
     return;
   }
 
@@ -270,7 +282,6 @@ function applyTheme(theme: ThemeName) {
     root.style.setProperty("--border-color", "rgba(130, 255, 160, 0.78)");
     root.style.setProperty("--highlight-title-color", "#8cf6bf");
     root.style.setProperty("--text-muted", "#85bca0");
-    root.style.setProperty("--accent-blue", "#43d3ff");
     return;
   }
 
@@ -280,7 +291,6 @@ function applyTheme(theme: ThemeName) {
   root.style.removeProperty("--border-color");
   root.style.removeProperty("--highlight-title-color");
   root.style.removeProperty("--text-muted");
-  root.style.removeProperty("--accent-blue");
 }
 
 export function applyConfigToUI(config: AppConfig): void {
@@ -338,16 +348,6 @@ export function applyConfigToUI(config: AppConfig): void {
       app.style.removeProperty("--app-bg-blur");
     }
   }
-}
-
-export async function applyStartupResolution(config: AppConfig): Promise<void> {
-  const [wRaw, hRaw] = config.appearance.startupResolution.split("x");
-  const width = Number(wRaw);
-  const height = Number(hRaw);
-  if (!Number.isFinite(width) || !Number.isFinite(height)) return;
-
-  const appWindow = getCurrentWindow();
-  await appWindow.setSize(new LogicalSize(width, height));
 }
 
 export function eventMatchesShortcut(

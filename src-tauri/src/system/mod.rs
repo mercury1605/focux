@@ -5,3 +5,4 @@ pub mod config_store;
 pub mod files;
 pub mod folders;
 pub mod icon;
+pub mod index;

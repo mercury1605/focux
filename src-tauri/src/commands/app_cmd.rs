@@ -1,6 +1,6 @@
 // src-tauri/src/commands/app_cmd.rs
 use crate::system::apps::{get_installed_apps, AppInfo};
-use crate::system::clipboard::{delete_clipboard_item, search_clipboard};
+use crate::system::clipboard::{copy_clipboard_item, delete_clipboard_item, search_clipboard};
 use crate::system::config_store::{
     load_config_json, save_background_image_asset, save_config_json, save_font_asset,
 };
@@ -97,6 +97,11 @@ pub fn search_clipboard_cmd(query: String) -> Result<Vec<AppInfo>, String> {
 }
 
 #[tauri::command]
+pub fn copy_clipboard_item_cmd(entry_id: String) -> Result<bool, String> {
+    copy_clipboard_item(&entry_id)
+}
+
+#[tauri::command]
 pub fn delete_clipboard_item_cmd(entry_id: String) -> Result<bool, String> {
     delete_clipboard_item(&entry_id)
 }
@@ -111,4 +116,17 @@ pub fn launch_app(path: String) -> Result<(), String> {
         .spawn()
         .map_err(|e| e.to_string())?;
     Ok(())
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn launch_app_rejects_relative_paths() {
+        assert_eq!(
+            launch_app("notepad.exe".to_string()),
+            Err("path must be absolute".to_string())
+        );
+    }
 }

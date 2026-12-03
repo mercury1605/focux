@@ -35,7 +35,7 @@ It focuses on fast local search, modern glass-style UI, and practical daily work
 
 Prerequisites:
 
-- Node.js 18+
+- Node.js 22.12+
 - Rust stable
 - Tauri prerequisites for your OS
 

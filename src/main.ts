@@ -15,7 +15,6 @@ import { getSearchView, initSearchLogic } from "./views/searchView";
 import { getSettingsView, initSettingsLogic } from "./views/settingsView";
 import {
   applyConfigToUI,
-  applyStartupResolution,
   eventMatchesShortcut,
   initConfigStorage,
   loadConfig,
@@ -67,6 +66,9 @@ document.addEventListener("keydown", (e) => {
     if (currentView !== "settings") {
       navigateTo("settings");
     }
+  } else if (e.key === "Escape" && currentView === "settings") {
+    e.preventDefault();
+    navigateTo("search");
   }
 });
 
@@ -92,12 +94,6 @@ async function bootstrap() {
   try {
     const cfg = await initConfigStorage();
     applyConfigToUI(cfg);
-
-    try {
-      await applyStartupResolution(cfg);
-    } catch (e) {
-      console.warn("Failed to apply startup resolution:", e);
-    }
 
     try {
       await setFolderIndexOptions(

@@ -1,0 +1,106 @@
+// @vitest-environment jsdom
+import { beforeEach, expect, test } from "vitest";
+import { invoke, mockBackend } from "./setup";
+
+const {
+  DEFAULT_CONFIG,
+  eventMatchesShortcut,
+  importConfigJson,
+  initConfigStorage,
+  loadConfig,
+  normalizeConfig,
+} = await import("../services/config");
+const { getCurrentLanguage, t } = await import("../services/i18n");
+
+type Sections = Record<string, Record<string, unknown>>;
+const normalize = (value: unknown) =>
+  normalizeConfig(value as never) as unknown as Sections;
+
+beforeEach(() => {
+  localStorage.clear();
+  mockBackend({ save_config_json_cmd: true });
+});
+
+test.each([
+  ["advanced", "language", "fr", "en"],
+  ["advanced", "language", "toString", "en"],
+  ["appearance", "theme", "neon", "default"],
+  ["appearance", "startupResolution", 5, "800x600"],
+  ["appearance", "startupResolution", "0x0", "800x600"],
+  ["appearance", "textRed", "abc", 0.84],
+  ["appearance", "textOpacity", null, 1],
+  ["advanced", "indexDepth", "abc", 6],
+  ["advanced", "indexLimit", null, 25000],
+  ["advanced", "launchWithWindows", "yes", false],
+  ["advanced", "backgroundImageDataUrl", 7, ""],
+  ["shortcut", "openSettingsShortcut", "<img src=x>", "Ctrl+S"],
+])("invalid %s.%s = %j falls back to default", (section, key, bad, want) => {
+  expect(normalize({ [section]: { [key]: bad } })[section][key]).toBe(want);
+});
+
+test.each([
+  ["appearance", "textRed", 5, 1],
+  ["appearance", "textRed", -5, 0],
+  ["advanced", "backgroundBlur", 99, 40],
+  ["advanced", "indexDepth", 0, 1],
+  ["advanced", "indexDepth", 2.6, 3],
+  ["advanced", "indexLimit", 1, 2000],
+  ["advanced", "indexLimit", 1e9, 200000],
+])("out of range %s.%s = %j is clamped", (section, key, value, want) => {
+  expect(normalize({ [section]: { [key]: value } })[section][key]).toBe(want);
+});
+
+test.each([
+  ["appearance", "theme", "aurora"],
+  ["appearance", "startupResolution", "1024x768"],
+  ["advanced", "language", "vi"],
+  ["advanced", "launchWithWindows", true],
+  ["shortcut", "openSettingsShortcut", "Ctrl+,"],
+])("valid %s.%s = %j is kept", (section, key, value) => {
+  expect(normalize({ [section]: { [key]: value } })[section][key]).toBe(value);
+});
+
+test.each([[null], ["text"], [5], [{ advanced: null }]])(
+  "non-config JSON %j gives defaults",
+  (value) => {
+    expect(normalize(value)).toEqual(DEFAULT_CONFIG);
+  },
+);
+
+test("importing an unknown language keeps the UI translatable", async () => {
+  await importConfigJson('{"advanced":{"language":"fr"}}');
+  expect(t("settings.title", getCurrentLanguage())).toBe("Settings");
+  const saved = invoke.mock.calls.find(([c]) => c === "save_config_json_cmd")!;
+  expect(JSON.parse(saved[1].configJson).advanced.language).toBe("en");
+});
+
+test("malformed import rejects without saving", async () => {
+  await expect(importConfigJson("{")).rejects.toThrow(SyntaxError);
+  expect(invoke).not.toHaveBeenCalled();
+});
+
+test("startup prefers the config file", async () => {
+  localStorage.setItem("focux_config_v1", '{"advanced":{"indexDepth":4}}');
+  mockBackend({ load_config_json_cmd: '{"advanced":{"indexDepth":9}}' });
+  await initConfigStorage();
+  expect(loadConfig().advanced.indexDepth).toBe(9);
+});
+
+test("startup falls back to localStorage when the file is corrupt", async () => {
+  localStorage.setItem("focux_config_v1", '{"advanced":{"indexDepth":4}}');
+  mockBackend({ load_config_json_cmd: "{oops" });
+  await initConfigStorage();
+  expect(loadConfig().advanced.indexDepth).toBe(4);
+});
+
+test.each<[string, KeyboardEventInit, boolean]>([
+  ["Ctrl+S", { ctrlKey: true, key: "S" }, true],
+  ["Ctrl+S", { ctrlKey: true, altKey: true, key: "s" }, false],
+  ["Alt+S", { altKey: true, key: "s" }, true],
+  ["Alt+S", { ctrlKey: true, key: "s" }, false],
+  ["Ctrl+,", { ctrlKey: true, key: "," }, true],
+  ["Ctrl+X", { ctrlKey: true, key: "x" }, false],
+])("shortcut %s vs %j matches: %s", (shortcut, init, want) => {
+  const event = new KeyboardEvent("keydown", init);
+  expect(eventMatchesShortcut(event, shortcut)).toBe(want);
+});

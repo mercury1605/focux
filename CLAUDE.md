@@ -11,11 +11,26 @@ npm run tauri dev
 # Production build
 npm run build && npm run tauri build
 
-# TypeScript type-check only
-npx tsc --noEmit
+# Fast check: tsc + cargo check (no linking needed)
+npm run check
+
+# Full: check + frontend tests (Vitest, `npm run test:ui`) + Rust unit tests (needs MSVC linker; run from a VS Developer shell, not Git Bash)
+npm test
 ```
 
-There is no test suite. Type-checking (`tsc`) is the primary static verification step.
+Rust unit tests live in `#[cfg(test)]` modules next to the code. Frontend tests live in `src/tests/`; only the Tauri API is mocked.
+
+## Verifying your work
+
+- Run `npm run check` before reporting any task done, and paste the result. It must exit 0.
+- Run `npm test` when Rust logic changed; if the linker is unavailable, say so — CI runs it on `windows-latest`.
+- UI change: launch with `npm run tauri dev` and confirm the behavior, or state it was not checked.
+- If a test fails, fix the code, not the test.
+
+## Workflow
+
+Non-trivial changes follow `intent/README.md`: `intent.md` → `spec.md` → `plan.md` (plan mode) → code → PR.
+PR review rules: `REVIEW.md`. A hook (`.claude/hooks/protect-paths.mjs`) blocks edits to `src-tauri/gen/`, `target/`, `dist/`, `.env*`.
 
 ## Architecture
 
@@ -25,7 +40,7 @@ Focux is a keyboard-first desktop launcher built with **Tauri 2**. It has two la
 
 - `lib.rs` — entry point; registers all Tauri commands and sets up the `Alt+Space` global shortcut and autostart plugin.
 - `commands/app_cmd.rs` — thin wrapper layer. Each `#[tauri::command]` function here delegates directly to a `system/` module. Adding a new command requires registering it in both this file and `lib.rs`'s `invoke_handler!`.
-- `system/` — six domain modules:
+- `system/` — six domain modules, plus `index` (shared background-scan state used by `folders` and `files`):
   - `apps` — enumerates installed Windows apps (Start Menu, Desktop, `.lnk` resolution)
   - `folders` — background-indexed folder search with configurable depth/limit
   - `files` — two-tier background file indexing (fast: user dirs at limited depth; full: all drives, triggered by `!` prefix in query)

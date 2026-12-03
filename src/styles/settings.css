@@ -42,11 +42,21 @@
     font-size: 0.85rem;
     width: 100%;
     text-align: center;
+    font-family: inherit;
+    cursor: pointer;
+    box-shadow: none;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.settings-tab:hover {
+    background: var(--panel-hover);
 }
 
 .settings-tab.active {
     background: var(--highlight-selection-bg);
-    border-color: rgba(190, 255, 130, 0.4);
+    border-color: var(--accent-line);
+    color: var(--highlight-title-color);
+    font-weight: 600;
 }
 
 .settings-panel {
@@ -57,12 +67,6 @@
     border: 1px solid rgba(255, 255, 255, 0.12);
     border-radius: 12px;
     background: rgba(255, 255, 255, 0.02);
-    -ms-overflow-style: none;
-    scrollbar-width: none;
-}
-
-.settings-panel::-webkit-scrollbar {
-    display: none;
 }
 
 .settings-panel.active {
@@ -122,7 +126,7 @@
 
 .settings-row input[type="file"]::file-selector-button:hover,
 .settings-row input[type="file"]::-webkit-file-upload-button:hover {
-    border-color: rgba(143, 228, 106, 0.55);
+    border-color: var(--accent-line);
     background: rgba(255, 255, 255, 0.14);
 }
 
@@ -144,7 +148,7 @@
 
 .settings-row select:focus {
     outline: none;
-    border-color: rgba(143, 228, 106, 0.55);
+    border-color: var(--accent-line);
     background-color: rgba(255, 255, 255, 0.09);
 }
 
@@ -226,13 +230,25 @@
     grid-template-columns: 160px 1fr;
     gap: 10px;
     padding: 8px 0;
-    border-bottom: 1px solid rgba(255, 255, 255, 0.08);
+    align-items: center;
+    border-bottom: 1px solid var(--line-soft);
+}
+
+.shortcut-guide-item:last-child {
+    border-bottom: 0;
 }
 
 .shortcut-key {
-    color: #d4ae6f;
-    font-size: 0.82rem;
+    justify-self: start;
+    color: var(--path-color);
+    font-family: "Cascadia Mono", Consolas, monospace;
+    font-size: 0.76rem;
     font-weight: 600;
+    padding: 2px 8px;
+    border: 1px solid var(--line);
+    border-bottom-width: 2px;
+    border-radius: 6px;
+    background: rgba(255, 255, 255, 0.04);
 }
 
 .shortcut-desc {
@@ -253,12 +269,41 @@
     color: var(--text-color);
     border-radius: 9px;
     padding: 8px 12px;
+    font-family: inherit;
     font-size: 0.82rem;
     cursor: pointer;
     box-shadow: none;
+    transition: background-color 0.12s ease, border-color 0.12s ease;
+}
+
+.settings-action-btn:hover {
+    background: var(--panel-hover);
+    border-color: rgba(255, 255, 255, 0.3);
 }
 
 .settings-action-btn.primary {
-    border-color: rgba(159, 255, 126, 0.45);
-    background: rgba(120, 255, 120, 0.12);
+    border-color: var(--accent-line);
+    background: var(--accent-tint);
+    color: var(--highlight-title-color);
+    font-weight: 600;
+}
+
+.settings-action-btn.primary:hover {
+    background: var(--highlight-selection-bg);
+}
+
+.settings-row input[type="number"]:focus {
+    outline: none;
+    border-color: var(--accent-line);
+    background-color: rgba(255, 255, 255, 0.09);
+}
+
+.settings-row input[type="checkbox"] {
+    accent-color: var(--highlight-title-color);
+    justify-self: start;
+}
+/* "Import config" is a <label> styled as a button; keep it out of the muted label style. */
+.settings-row label.settings-action-btn {
+    color: var(--text-color);
+    font-size: 0.82rem;
 }

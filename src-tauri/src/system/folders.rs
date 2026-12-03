@@ -1,16 +1,14 @@
 use super::apps::AppInfo;
+use super::index::{Index, IndexOptions};
 use directories::UserDirs;
 use std::collections::HashSet;
 use std::path::Path;
-use std::sync::atomic::{AtomicBool, Ordering};
-use std::sync::{OnceLock, RwLock};
+use std::sync::RwLock;
 use std::thread;
 use std::time::UNIX_EPOCH;
 use walkdir::WalkDir;
 
 const MAX_FOLDER_RESULTS: usize = 200;
-const DEFAULT_FAST_MAX_DEPTH: usize = 6;
-const DEFAULT_INDEX_LIMIT: usize = 25_000;
 
 const EXCLUDED_DIR_NAMES: &[&str] = &[
     "windows",
@@ -37,31 +35,6 @@ struct FolderEntry {
     name_lower: String,
     path_lower: String,
     modified_unix: u64,
-}
-
-static FOLDER_CACHE: OnceLock<RwLock<Vec<FolderEntry>>> = OnceLock::new();
-static FULL_FOLDER_CACHE: OnceLock<RwLock<Vec<FolderEntry>>> = OnceLock::new();
-static FOLDER_INDEX_DEPTH: OnceLock<RwLock<usize>> = OnceLock::new();
-static FOLDER_INDEX_LIMIT: OnceLock<RwLock<usize>> = OnceLock::new();
-static FOLDER_INDEXING: AtomicBool = AtomicBool::new(false);
-static FOLDER_INDEX_READY: AtomicBool = AtomicBool::new(false);
-static FULL_FOLDER_INDEXING: AtomicBool = AtomicBool::new(false);
-static FULL_FOLDER_INDEX_READY: AtomicBool = AtomicBool::new(false);
-
-fn folder_cache() -> &'static RwLock<Vec<FolderEntry>> {
-    FOLDER_CACHE.get_or_init(|| RwLock::new(Vec::new()))
-}
-
-fn full_folder_cache() -> &'static RwLock<Vec<FolderEntry>> {
-    FULL_FOLDER_CACHE.get_or_init(|| RwLock::new(Vec::new()))
-}
-
-fn folder_index_depth() -> &'static RwLock<usize> {
-    FOLDER_INDEX_DEPTH.get_or_init(|| RwLock::new(DEFAULT_FAST_MAX_DEPTH))
-}
-
-fn folder_index_limit() -> &'static RwLock<usize> {
-    FOLDER_INDEX_LIMIT.get_or_init(|| RwLock::new(DEFAULT_INDEX_LIMIT))
 }
 
 fn windows_drive_roots() -> Vec<String> {
@@ -149,6 +122,7 @@ fn collect_folder_entries(
     roots: &[String],
     max_depth: Option<usize>,
     max_entries: usize,
+    keep_going: impl Fn() -> bool,
 ) -> Vec<FolderEntry> {
     let mut folders = Vec::new();
     let mut seen = HashSet::<String>::new();
@@ -181,6 +155,10 @@ fn collect_folder_entries(
             })
             .filter_map(|e| e.ok())
         {
+            if !keep_going() {
+                return folders;
+            }
+
             if folders.len() >= max_entries {
                 break;
             }
@@ -266,127 +244,99 @@ fn seed_common_folders() -> Vec<FolderEntry> {
     entries
 }
 
-fn build_folder_cache() -> Vec<FolderEntry> {
-    let max_entries = folder_index_limit()
-        .read()
-        .map(|v| *v)
-        .unwrap_or(DEFAULT_INDEX_LIMIT);
-
-    collect_folder_entries(&windows_drive_roots(), None, max_entries)
+struct FolderIndex {
+    fast: Index<FolderEntry>,
+    full: Index<FolderEntry>,
+    options: RwLock<IndexOptions>,
 }
 
-fn build_fast_folder_cache() -> Vec<FolderEntry> {
-    let depth = folder_index_depth()
-        .read()
-        .map(|v| *v)
-        .unwrap_or(DEFAULT_FAST_MAX_DEPTH);
+static FOLDERS: FolderIndex = FolderIndex::new();
 
-    let max_entries = folder_index_limit()
-        .read()
-        .map(|v| *v)
-        .unwrap_or(DEFAULT_INDEX_LIMIT);
+impl FolderIndex {
+    const fn new() -> Self {
+        Self {
+            fast: Index::new(),
+            full: Index::new(),
+            options: RwLock::new(IndexOptions::DEFAULT),
+        }
+    }
 
-    collect_folder_entries(&user_relevant_roots(), Some(depth), max_entries)
+    fn index(&self, full: bool) -> &Index<FolderEntry> {
+        if full {
+            &self.full
+        } else {
+            &self.fast
+        }
+    }
+
+    fn set_options(&self, max_depth: usize, max_entries: usize) -> Result<(), String> {
+        let new = IndexOptions::clamped(max_depth, max_entries);
+        let mut options = self
+            .options
+            .write()
+            .map_err(|_| "folder index options lock poisoned")?;
+
+        if *options == new {
+            return Ok(());
+        }
+
+        // Store before resetting: a scan that read the old options must hold an old generation.
+        *options = new;
+        self.fast.reset()?;
+        self.full.reset()
+    }
+
+    fn collect(&self, full: bool, generation: u64, roots: &[String]) -> Vec<FolderEntry> {
+        let options = self
+            .options
+            .read()
+            .map(|o| *o)
+            .unwrap_or(IndexOptions::DEFAULT);
+        let depth = (!full).then_some(options.max_depth);
+
+        collect_folder_entries(roots, depth, options.max_entries, || {
+            self.index(full).is_current(generation)
+        })
+    }
+
+    fn scan(&self, full: bool, generation: u64, roots: &[String]) {
+        let entries = self.collect(full, generation, roots);
+        self.index(full).publish(generation, entries);
+    }
+
+    fn ensure_indexing(&'static self, full: bool) {
+        // Seed quick results so the first query is responsive.
+        let generation = self.index(full).begin(|| {
+            let fast = if full {
+                self.fast
+                    .read(|entries| entries.to_vec())
+                    .unwrap_or_default()
+            } else {
+                Vec::new()
+            };
+            if fast.is_empty() {
+                seed_common_folders()
+            } else {
+                fast
+            }
+        });
+
+        if let Some(generation) = generation {
+            thread::spawn(move || {
+                let roots = if full {
+                    windows_drive_roots()
+                } else {
+                    user_relevant_roots()
+                };
+                self.scan(full, generation, &roots);
+            });
+        }
+    }
 }
 
 pub fn set_folder_index_options(max_depth: usize, max_entries: usize) -> Result<bool, String> {
-    let safe_depth = max_depth.clamp(1, 20);
-    let safe_entries = max_entries.clamp(2_000, 200_000);
-
-    {
-        let mut d = folder_index_depth()
-            .write()
-            .map_err(|_| "folder index depth lock poisoned")?;
-        *d = safe_depth;
-    }
-
-    {
-        let mut l = folder_index_limit()
-            .write()
-            .map_err(|_| "folder index limit lock poisoned")?;
-        *l = safe_entries;
-    }
-
-    if let Ok(mut fast) = folder_cache().write() {
-        fast.clear();
-    }
-
-    if let Ok(mut full) = full_folder_cache().write() {
-        full.clear();
-    }
-
-    FOLDER_INDEX_READY.store(false, Ordering::Release);
-    FULL_FOLDER_INDEX_READY.store(false, Ordering::Release);
-    FOLDER_INDEXING.store(false, Ordering::Release);
-    FULL_FOLDER_INDEXING.store(false, Ordering::Release);
-
+    FOLDERS.set_options(max_depth, max_entries)?;
     Ok(true)
-}
-
-fn ensure_background_indexing() {
-    if FOLDER_INDEX_READY.load(Ordering::Acquire) {
-        return;
-    }
-
-    if FOLDER_INDEXING
-        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-        .is_err()
-    {
-        return;
-    }
-
-    // Seed quick results immediately so first @d query is responsive.
-    if let Ok(mut cache) = folder_cache().write() {
-        if cache.is_empty() {
-            *cache = seed_common_folders();
-        }
-    }
-
-    thread::spawn(|| {
-        let fast_index = build_fast_folder_cache();
-
-        if let Ok(mut cache) = folder_cache().write() {
-            *cache = fast_index;
-            FOLDER_INDEX_READY.store(true, Ordering::Release);
-        }
-
-        FOLDER_INDEXING.store(false, Ordering::Release);
-    });
-}
-
-fn ensure_full_background_indexing() {
-    if FULL_FOLDER_INDEX_READY.load(Ordering::Acquire) {
-        return;
-    }
-
-    if FULL_FOLDER_INDEXING
-        .compare_exchange(false, true, Ordering::AcqRel, Ordering::Acquire)
-        .is_err()
-    {
-        return;
-    }
-
-    if let Ok(mut cache) = full_folder_cache().write() {
-        if cache.is_empty() {
-            let seed = folder_cache().read().map(|c| c.clone()).unwrap_or_default();
-            *cache = if seed.is_empty() {
-                seed_common_folders()
-            } else {
-                seed
-            };
-        }
-    }
-
-    thread::spawn(|| {
-        let full_index = build_folder_cache();
-
-        if let Ok(mut cache) = full_folder_cache().write() {
-            *cache = full_index;
-            FULL_FOLDER_INDEX_READY.store(true, Ordering::Release);
-        }
-
-        FULL_FOLDER_INDEXING.store(false, Ordering::Release);
-    });
 }
 
 fn match_rank(entry: &FolderEntry, query_lower: &str, child_marker: &str) -> u8 {
@@ -414,43 +364,26 @@ fn match_rank(entry: &FolderEntry, query_lower: &str, child_marker: &str) -> u8 
     5
 }
 
-pub fn search_folders(query: &str) -> Result<Vec<AppInfo>, String> {
+/// Splits the `!` full-scan marker from the lowercased search term.
+fn parse_query(query: &str) -> (bool, String) {
     let raw = query.trim();
-    let is_full_scan = raw.starts_with('!');
-    let q = if is_full_scan {
-        raw.trim_start_matches('!').trim().to_lowercase()
-    } else {
-        raw.to_lowercase()
-    };
+    let term = raw.trim_start_matches('!').trim().to_lowercase();
+    (raw.starts_with('!'), term)
+}
 
-    if is_full_scan {
-        ensure_full_background_indexing();
-    } else {
-        ensure_background_indexing();
-    }
-
-    let cache_guard = if is_full_scan {
-        full_folder_cache()
-            .read()
-            .map_err(|_| "full folder cache read lock poisoned")?
-    } else {
-        folder_cache()
-            .read()
-            .map_err(|_| "folder cache read lock poisoned")?
-    };
-
-    let mut matches: Vec<&FolderEntry> = cache_guard
+fn rank_entries(entries: &[FolderEntry], q: &str) -> Vec<AppInfo> {
+    let mut matches: Vec<&FolderEntry> = entries
         .iter()
         .filter(|entry| {
-            q.is_empty() || entry.name_lower.contains(&q) || entry.path_lower.contains(&q)
+            q.is_empty() || entry.name_lower.contains(q) || entry.path_lower.contains(q)
         })
         .collect();
 
     if !q.is_empty() {
         let child_marker = format!("\\{}\\", q);
         matches.sort_by(|a, b| {
-            let rank_a = match_rank(a, &q, &child_marker);
-            let rank_b = match_rank(b, &q, &child_marker);
+            let rank_a = match_rank(a, q, &child_marker);
+            let rank_b = match_rank(b, q, &child_marker);
 
             rank_a
                 .cmp(&rank_b)
@@ -458,7 +391,7 @@ pub fn search_folders(query: &str) -> Result<Vec<AppInfo>, String> {
         });
     }
 
-    let result = matches
+    matches
         .into_iter()
         .take(MAX_FOLDER_RESULTS)
         .map(|entry| AppInfo {
@@ -473,9 +406,16 @@ pub fn search_folders(query: &str) -> Result<Vec<AppInfo>, String> {
             clipboard_image_data_url: None,
             clipboard_type: None,
         })
-        .collect();
+        .collect()
+}
 
-    Ok(result)
+pub fn search_folders(query: &str) -> Result<Vec<AppInfo>, String> {
+    let (is_full_scan, q) = parse_query(query);
+
+    FOLDERS.ensure_indexing(is_full_scan);
+    FOLDERS
+        .index(is_full_scan)
+        .read(|entries| rank_entries(entries, &q))
 }
 
 #[cfg(test)]
@@ -504,18 +444,18 @@ mod tests {
 
     #[test]
     fn set_folder_index_options_clamps_values() {
-        set_folder_index_options(0, 100).expect("set options should work");
+        let index = FolderIndex::new();
+        index.set_options(0, 100).expect("set options should work");
+        let options = *index.options.read().expect("options lock");
+        assert_eq!(options.max_depth, 1);
+        assert_eq!(options.max_entries, 2_000);
 
-        let depth = *folder_index_depth().read().expect("depth lock");
-        let limit = *folder_index_limit().read().expect("limit lock");
-        assert_eq!(depth, 1);
-        assert_eq!(limit, 2_000);
-
-        set_folder_index_options(999, 9_999_999).expect("set options should work");
-        let depth = *folder_index_depth().read().expect("depth lock");
-        let limit = *folder_index_limit().read().expect("limit lock");
-        assert_eq!(depth, 20);
-        assert_eq!(limit, 200_000);
+        index
+            .set_options(999, 9_999_999)
+            .expect("set options should work");
+        let options = *index.options.read().expect("options lock");
+        assert_eq!(options.max_depth, 20);
+        assert_eq!(options.max_entries, 200_000);
     }
 
     #[test]
@@ -560,13 +500,172 @@ mod tests {
 
         let roots = vec![root.clone()];
 
-        let depth_1 = collect_folder_entries(&roots, Some(1), 100);
+        let depth_1 = collect_folder_entries(&roots, Some(1), 100, || true);
         assert!(depth_1.iter().any(|e| e.name == "alpha"));
         assert!(!depth_1.iter().any(|e| e.name == "beta"));
 
-        let limit_1 = collect_folder_entries(&roots, None, 1);
+        let limit_1 = collect_folder_entries(&roots, None, 1, || true);
         assert_eq!(limit_1.len(), 1);
 
         let _ = fs::remove_dir_all(root);
+    }
+
+    fn entry(path: &str, modified_unix: u64) -> FolderEntry {
+        let name = path.rsplit('\\').next().unwrap().to_string();
+        FolderEntry {
+            name_lower: name.to_lowercase(),
+            path_lower: path.to_lowercase(),
+            name,
+            path: path.to_string(),
+            modified_unix,
+        }
+    }
+
+    fn names(entries: &[FolderEntry], q: &str) -> Vec<String> {
+        rank_entries(entries, q)
+            .into_iter()
+            .map(|a| a.name)
+            .collect()
+    }
+
+    #[test]
+    fn parse_query_extracts_full_scan_marker() {
+        assert_eq!(parse_query("  Foo Bar "), (false, "foo bar".to_string()));
+        assert_eq!(parse_query("! Foo"), (true, "foo".to_string()));
+        assert_eq!(parse_query("!"), (true, String::new()));
+        assert_eq!(parse_query("a!"), (false, "a!".to_string()));
+    }
+
+    #[test]
+    fn rank_orders_by_match_quality_then_recency() {
+        let entries = [
+            entry("C:\\log\\other", 99),
+            entry("C:\\x\\my-log", 50),
+            entry("C:\\x\\log-old", 1),
+            entry("C:\\x\\log-new", 2),
+            entry("C:\\x\\LOG", 0),
+            entry("C:\\x\\unrelated", 100),
+        ];
+        assert_eq!(
+            names(&entries, "log"),
+            ["LOG", "log-new", "log-old", "my-log", "other"]
+        );
+    }
+
+    #[test]
+    fn empty_query_keeps_index_order_and_caps_results() {
+        let entries: Vec<_> = (0..250).map(|i| entry(&format!("C:\\e{i}"), 0)).collect();
+        let found = names(&entries, "");
+        assert_eq!(found.len(), 200);
+        assert_eq!(found[0], "e0");
+    }
+
+    #[test]
+    fn children_of_a_matching_folder_rank_below_other_path_matches() {
+        let entries = [entry("C:\\focux\\src", 9), entry("C:\\my-focux\\docs", 1)];
+        assert_eq!(names(&entries, "focux"), ["docs", "src"]);
+    }
+
+    #[test]
+    fn collect_skips_excluded_dirs_and_missing_roots() {
+        let root = temp_test_dir("focux_folders_skip");
+        fs::create_dir_all(Path::new(&root).join("node_modules").join("pkg")).unwrap();
+        fs::create_dir_all(Path::new(&root).join("kept")).unwrap();
+
+        let roots = [root.clone(), format!("{root}_missing"), root.clone()];
+        let found = collect_folder_entries(&roots, None, 100, || true);
+        let _ = fs::remove_dir_all(&root);
+
+        let found: Vec<&str> = found.iter().map(|e| e.name.as_str()).collect();
+        assert_eq!(found, ["kept"]);
+    }
+
+    struct TempDir(std::path::PathBuf);
+
+    impl TempDir {
+        fn new(label: &str) -> Self {
+            Self(temp_test_dir(&format!("focux_{label}")).into())
+        }
+    }
+
+    impl Drop for TempDir {
+        fn drop(&mut self) {
+            let _ = fs::remove_dir_all(&self.0);
+        }
+    }
+
+    fn test_index() -> (FolderIndex, TempDir, Vec<String>) {
+        let dir = TempDir::new(&format!("folders_race_{:?}", thread::current().id()));
+        fs::create_dir_all(dir.0.join("e-top").join("e-deep")).unwrap();
+        let roots = vec![dir.0.to_string_lossy().to_string()];
+        (FolderIndex::new(), dir, roots)
+    }
+
+    fn found(index: &FolderIndex, full: bool) -> Vec<String> {
+        let mut names: Vec<String> = index
+            .index(full)
+            .read(|entries| names(entries, "e-"))
+            .unwrap();
+        names.sort();
+        names
+    }
+
+    #[test]
+    fn scan_finishing_after_an_option_change_is_discarded() {
+        for full in [false, true] {
+            let (index, _dir, roots) = test_index();
+            let old = index.index(full).begin(Vec::new).unwrap();
+            let stale = index.collect(full, old, &roots);
+            assert_eq!(stale.len(), 2);
+
+            index.set_options(1, 5_000).unwrap();
+            assert!(!index.index(full).publish(old, stale));
+            assert!(found(&index, full).is_empty());
+
+            let new = index.index(full).begin(Vec::new).unwrap();
+            index.scan(full, new, &roots);
+            let want: &[&str] = if full {
+                &["e-deep", "e-top"]
+            } else {
+                &["e-top"]
+            };
+            assert_eq!(found(&index, full), want);
+        }
+    }
+
+    #[test]
+    fn scan_stops_visiting_entries_once_outdated() {
+        for full in [false, true] {
+            let (index, _dir, roots) = test_index();
+            let old = index.index(full).begin(Vec::new).unwrap();
+            index.set_options(1, 5_000).unwrap();
+            assert!(index.collect(full, old, &roots).is_empty());
+        }
+    }
+
+    #[test]
+    fn unchanged_options_keep_index_and_running_scan() {
+        let (index, _dir, roots) = test_index();
+        index.set_options(20, 200_000).unwrap();
+        let fast = index.fast.begin(Vec::new).unwrap();
+        index.scan(false, fast, &roots);
+        let full = index.full.begin(Vec::new).unwrap();
+
+        index.set_options(20, 200_000).unwrap();
+        index.set_options(99, usize::MAX).unwrap();
+
+        assert_eq!(found(&index, false), ["e-deep", "e-top"]);
+        assert!(index.full.is_current(full));
+    }
+
+    #[test]
+    fn changing_only_depth_or_only_limit_resets() {
+        for (depth, limit) in [(7, 25_000), (6, 25_001)] {
+            let (index, _dir, roots) = test_index();
+            let generation = index.fast.begin(Vec::new).unwrap();
+            index.scan(false, generation, &roots);
+            index.set_options(depth, limit).unwrap();
+            assert!(found(&index, false).is_empty());
+        }
     }
 }

@@ -8,7 +8,11 @@
   --text-muted: #8aa47a;
   --highlight-title-color: #8fe46a;
   --highlight-selection-bg: rgba(180, 255, 120, 0.13);
-  --accent-blue: #3e9dff;
+  --path-color: #d4ae6f;
+  --line: rgba(255, 255, 255, 0.12);
+  --line-soft: rgba(255, 255, 255, 0.07);
+  --accent-tint: color-mix(in srgb, var(--highlight-title-color) 16%, transparent);
+  --accent-line: color-mix(in srgb, var(--highlight-title-color) 45%, transparent);
 
   --border-radius-main: 15px;
   --border-radius-search: 14px;
@@ -16,6 +20,7 @@
 
   --spacing-default: 15px;
   --spacing-small: 10px;
+  --footer-height: 34px;
 
   --font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol";
   --font-size-default: 1rem;

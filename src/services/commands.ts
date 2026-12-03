@@ -129,6 +129,15 @@ export async function deleteClipboardItemFromSystem(
   }
 }
 
+export async function copyClipboardItem(entryId: string): Promise<boolean> {
+  try {
+    return await invoke<boolean>("copy_clipboard_item_cmd", { entryId });
+  } catch (error) {
+    console.error("Failed to copy clipboard item:", error);
+    return false;
+  }
+}
+
 export async function launchApp(path: string): Promise<void> {
   try {
     await invoke("launch_app", { path });

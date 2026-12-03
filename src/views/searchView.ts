@@ -5,6 +5,7 @@ import { setupSearchBar } from "../components/searchBar";
 import { debounce } from "../utils/debounce";
 import {
   AppInfo,
+  copyClipboardItem,
   deleteClipboardItemFromSystem,
   fetchAppsFromSystem,
   FilePreview,
@@ -15,14 +16,13 @@ import {
   searchFilesFromSystem,
   searchFoldersFromSystem,
 } from "../services/commands";
-import { renderResultsList } from "../components/resultList";
+import { iconFor, renderResultsList } from "../components/resultList";
 import {
-  CLIPBOARD_ICON_DATA_URI,
   CLIPBOARD_SEARCH_PREFIX,
   FILE_SEARCH_PREFIX,
-  FOLDER_ICON_DATA_URI,
   FOLDER_SEARCH_PREFIX,
 } from "../utils/constants";
+import { escapeHtml, showToast } from "../utils/html";
 import { getCurrentLanguage, t } from "../services/i18n";
 
 const appWindow = getCurrentWindow();
@@ -42,51 +42,41 @@ const MAX_VISIBLE_RESULTS = 40;
 const MAX_ICON_CACHE_SIZE = 500;
 const MAX_FILE_PREVIEW_CACHE_SIZE = 100;
 
-function showCopyToast() {
-  const existing = document.getElementById("copy-toast");
-  existing?.remove();
+type SearchMode = "apps" | "clipboard" | "folders" | "files";
 
-  const toast = document.createElement("div");
-  toast.id = "copy-toast";
-  toast.className = "app-toast";
-  toast.innerHTML = `
-    <span class="app-toast-icon">✓</span>
-    <span>${t("search.copySuccess", getCurrentLanguage())}</span>
-  `;
-
-  document.body.appendChild(toast);
-  requestAnimationFrame(() => toast.classList.add("show"));
-
-  setTimeout(() => {
-    toast.classList.remove("show");
-    setTimeout(() => toast.remove(), 220);
-  }, 1600);
+function detectMode(query: string): SearchMode {
+  const q = query.trim();
+  if (q.startsWith(CLIPBOARD_SEARCH_PREFIX)) return "clipboard";
+  if (q.startsWith(FOLDER_SEARCH_PREFIX)) return "folders";
+  if (q.startsWith(FILE_SEARCH_PREFIX)) return "files";
+  return "apps";
 }
 
-async function copySelectedClipboardPreview(item: AppInfo): Promise<boolean> {
-  if (item.kind !== "Clipboard") return false;
+const MODE_KEYS: Record<SearchMode, { placeholder: Parameters<typeof t>[0]; tips: Parameters<typeof t>[0]; badge: Parameters<typeof t>[0] }> = {
+  apps:      { placeholder: "search.placeholder.apps",      tips: "search.tips.apps",      badge: "search.mode.apps" },
+  clipboard: { placeholder: "search.placeholder.clipboard", tips: "search.tips.clipboard", badge: "search.mode.clipboard" },
+  folders:   { placeholder: "search.placeholder.folders",   tips: "search.tips.folders",   badge: "search.mode.folders" },
+  files:     { placeholder: "search.placeholder.files",     tips: "search.tips.files",     badge: "search.mode.files" },
+};
 
-  try {
-    if (item.clipboardType === "image" && item.clipboardImageDataUrl) {
-      if (
-        typeof ClipboardItem !== "undefined" &&
-        navigator.clipboard?.write != null
-      ) {
-        const response = await fetch(item.clipboardImageDataUrl);
-        const blob = await response.blob();
-        const data: Record<string, Blob> = { [blob.type || "image/png"]: blob };
-        await navigator.clipboard.write([new ClipboardItem(data)]);
-      } else {
-        await navigator.clipboard.writeText(item.clipboardImageDataUrl);
-      }
-      return true;
-    }
+function updateSearchModeUI(query: string) {
+  const mode = detectMode(query);
+  const lang = getCurrentLanguage();
+  const keys = MODE_KEYS[mode];
 
-    const text = item.clipboardText ?? "";
-    await navigator.clipboard.writeText(text);
-    return true;
-  } catch {
-    return false;
+  const badge = document.getElementById("mode-badge");
+  const tips  = document.getElementById("footer-tips");
+  const input = document.getElementById("search-bar") as HTMLInputElement | null;
+
+  if (badge) badge.textContent = t(keys.badge, lang);
+  if (tips)  tips.textContent  = t(keys.tips, lang);
+  if (input) input.placeholder = t(keys.placeholder, lang);
+}
+
+// Copies the original entry held by the backend; the preview here may be truncated or a thumbnail.
+async function copyClipboardEntry(item: AppInfo): Promise<void> {
+  if (item.entryId && (await copyClipboardItem(item.entryId))) {
+    showToast(t("search.copySuccess", getCurrentLanguage()));
   }
 }
 
@@ -116,15 +106,6 @@ function formatResultSize(sizeBytes?: number): string {
 function formatCharCount(charCount?: number): string {
   const safe = Math.max(0, charCount ?? 0);
   return `${safe.toLocaleString()} ${t("search.chars", getCurrentLanguage())}`;
-}
-
-function escapeHtml(input: string): string {
-  return input
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/\"/g, "&quot;")
-    .replace(/'/g, "&#39;");
 }
 
 function buildSearchIndex(apps: AppInfo[]) {
@@ -291,32 +272,32 @@ async function hydrateVisibleFilePreviews() {
 
 function buildFilePreviewMarkup(preview: FilePreview | null): string {
   if (!preview) {
-    return `<div class="file-preview-box file-preview-empty">${t(
+    return `<div class="preview-box preview-muted">${t(
       "search.previewLoading",
       getCurrentLanguage(),
     )}</div>`;
   }
 
   if (preview.kind === "image" && preview.dataUrl) {
-    return `<div class="file-preview-box"><img src="${preview.dataUrl}" class="file-preview-image" /></div>`;
+    return `<div class="preview-box"><img src="${preview.dataUrl}" class="preview-image" alt="" /></div>`;
   }
 
   if (preview.kind === "text" && preview.text != null) {
     const truncated = preview.truncated
-      ? ` <span>${t("search.previewTruncated", getCurrentLanguage())}</span>`
+      ? `<div class="preview-note">${t("search.previewTruncated", getCurrentLanguage())}</div>`
       : "";
-    return `<div class="file-preview-box"><div class="file-preview-text">${escapeHtml(
+    return `<div class="preview-box"><div class="preview-text">${escapeHtml(
       preview.text,
     )}</div>${truncated}</div>`;
   }
 
   if (preview.text) {
-    return `<div class="file-preview-box file-preview-empty">${escapeHtml(
+    return `<div class="preview-box preview-muted">${escapeHtml(
       preview.text,
     )}</div>`;
   }
 
-  return `<div class="file-preview-box file-preview-empty">${t(
+  return `<div class="preview-box preview-muted">${t(
     "search.previewUnavailable",
     getCurrentLanguage(),
   )}</div>`;
@@ -328,22 +309,11 @@ function renderPreviewPane(app: AppInfo | null) {
 
   if (!app) {
     activeFilePreviewPath = null;
-    preview.innerHTML = `<div class="preview-empty"></div>`;
+    preview.innerHTML = "";
     return;
   }
 
-  const previewIcon =
-    app.icon ||
-    (app.kind === "Folder"
-      ? FOLDER_ICON_DATA_URI
-      : app.kind === "Clipboard"
-        ? CLIPBOARD_ICON_DATA_URI
-        : null);
-
-  const iconMarkup = previewIcon
-    ? `<img src="${previewIcon}" class="preview-icon" />`
-    : `<div class="preview-icon" style="display:flex;align-items:center;justify-content:center;background:rgba(255,255,255,.08);border-radius:10px;">🧩</div>`;
-
+  const lang = getCurrentLanguage();
   const metric =
     app.kind === "Clipboard"
       ? formatCharCount(app.charCount)
@@ -353,8 +323,8 @@ function renderPreviewPane(app: AppInfo | null) {
     app.kind !== "Clipboard"
       ? ""
       : app.clipboardType === "image" && app.clipboardImageDataUrl
-        ? `<div class="clipboard-preview-box"><img src="${app.clipboardImageDataUrl}" class="clipboard-preview-image" /></div>`
-        : `<div class="clipboard-preview-box clipboard-preview-text">${escapeHtml(app.clipboardText || "")}</div>`;
+        ? `<div class="preview-box"><img src="${app.clipboardImageDataUrl}" class="preview-image" alt="" /></div>`
+        : `<div class="preview-box preview-text">${escapeHtml(app.clipboardText || "")}</div>`;
 
   let filePreview = "";
   if (app.kind === "File") {
@@ -370,30 +340,27 @@ function renderPreviewPane(app: AppInfo | null) {
 
   const clipboardActions =
     app.kind === "Clipboard"
-      ? `<button id="clipboard-delete-btn" class="clipboard-delete-btn" type="button" title="Delete clipboard item (Ctrl+D)">${t("search.deleteClipboard", getCurrentLanguage())}</button>`
+      ? `<button id="clipboard-delete-btn" class="clipboard-delete-btn" type="button" title="${t("search.deleteClipboard", lang)} (Ctrl+D)">${t("search.deleteClipboard", lang)}</button>`
       : "";
+
+  const pathRow = app.path
+    ? `<div class="preview-label">${t("search.path", lang)}</div>
+       <div class="preview-value preview-path">${escapeHtml(app.path)}</div>`
+    : "";
 
   preview.innerHTML = `
     <div class="preview-header">
-      ${iconMarkup}
-      <div>
-        <div class="preview-title">${app.name}</div>
+      <img src="${iconFor(app)}" class="preview-icon" alt="" />
+      <div class="preview-heading">
+        <div class="preview-title">${escapeHtml(app.name)}</div>
         <div class="preview-meta">
-          <span class="preview-pill">${app.kind}</span>
+          <span class="preview-pill">${escapeHtml(app.kind)}</span>
           <span class="preview-bytes">${metric}</span>
         </div>
       </div>
       ${clipboardActions}
     </div>
-
-    <div class="preview-grid">
-      <div class="preview-label">${t("search.kind", getCurrentLanguage())}</div>
-      <div class="preview-value">${app.kind}</div>
-
-      <div class="preview-label">${t("search.path", getCurrentLanguage())}</div>
-      <div class="preview-value">${app.path}</div>
-    </div>
-
+    ${pathRow ? `<div class="preview-grid">${pathRow}</div>` : ""}
     ${clipboardPreview}
     ${filePreview}
   `;
@@ -417,17 +384,23 @@ export function getSearchView(): string {
   const lang = getCurrentLanguage();
 
   return `
-    <div id="app"> <div class="search-container">
-          <input type="text" id="search-bar" placeholder="${t("search.placeholder", lang)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" autofocus />
+    <div id="app">
+      <div class="search-container">
+        <div class="search-input-wrapper">
+          <input type="text" id="search-bar" aria-label="${t("search.placeholder.apps", lang)}" placeholder="${t("search.placeholder.apps", lang)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" autofocus />
+          <span id="mode-badge" class="mode-badge">${t("search.mode.apps", lang)}</span>
+        </div>
       </div>
       <div class="content-container">
-          <div id="results-list" class="results-list"></div>
-          <div id="preview-pane" class="preview-pane"></div>
+        <div id="results-list" class="results-list" role="listbox" aria-labelledby="search-bar">
+          <div class="results-empty">${t("search.loading", lang)}</div>
+        </div>
+        <div id="preview-pane" class="preview-pane" aria-live="polite"></div>
       </div>
       <div class="footer">
-          <div>${t("search.footerGuide", lang)}</div>
+        <div id="footer-tips" class="footer-tips">${t("search.tips.apps", lang)}</div>
+        <div class="footer-credit">made by mercury</div>
       </div>
-      <div class="footer-credit">made by mercury</div>
     </div>
   `;
 }
@@ -443,10 +416,10 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   searchInput.setAttribute("name", "focux-search");
 
   // 1. Tải dữ liệu ngầm từ Rust ngay khi màn hình khởi tạo
-  console.log("Scanning system apps...");
   allApps = await fetchAppsFromSystem();
   buildSearchIndex(allApps);
   filteredApps = allApps.slice(0, MAX_VISIBLE_RESULTS);
+  selectedIndex = 0;
   renderSearchResultsAndPreview();
 
   // --- THÊM HÀM RESET TRẠNG THÁI UI Ở ĐÂY ---
@@ -454,21 +427,58 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
     searchInput.value = ""; // Xóa chữ trên thanh search
     filteredApps = allApps.slice(0, MAX_VISIBLE_RESULTS); // Trả lại danh sách mặc định
     selectedIndex = 0; // Đưa highlight về mục trên cùng
+    updateSearchModeUI("");
     renderSearchResultsAndPreview();
   };
+
+  const openSelected = async () => {
+    const selectedApp = filteredApps[selectedIndex];
+    if (!selectedApp) return;
+    if (selectedApp.kind === "Clipboard") {
+      await copyClipboardEntry(selectedApp);
+      return;
+    }
+
+    await launchApp(selectedApp.path);
+    resetSearchUI();
+    await appWindow.hide();
+  };
+
+  // Mouse: click selects, double-click opens. Focus stays in the search bar.
+  const resultsList = document.getElementById("results-list");
+  const indexFromEvent = (e: MouseEvent): number | null => {
+    const item = (e.target as HTMLElement).closest<HTMLElement>(".result-item");
+    return item ? Number(item.dataset.index) : null;
+  };
+  resultsList?.addEventListener("mousedown", (e) => e.preventDefault());
+  resultsList?.addEventListener("click", (e) => {
+    const index = indexFromEvent(e);
+    if (index == null || index === selectedIndex) return;
+    selectedIndex = index;
+    renderSearchResultsAndPreview();
+  });
+  resultsList?.addEventListener("dblclick", (e) => {
+    if (indexFromEvent(e) != null) void openSelected();
+  });
 
   // 2. Xử lý gõ phím tìm kiếm
   // H7: removed redundant requestAnimationFrame wrapper; debounce already batches input
   const handleSearch = debounce(async (query: string) => {
     const requestId = ++searchRequestId;
     const results = await searchWithPrefix(query);
-    if (requestId !== searchRequestId) return;
+    // Drop results for text no longer in the box, e.g. cleared by a reset while searching.
+    if (requestId !== searchRequestId || searchInput.value.trim() !== query) return;
     filteredApps = results;
     selectedIndex = 0;
     renderSearchResultsAndPreview();
   }, 35);
 
   setupSearchBar(searchInput, handleSearch);
+
+  searchInput.addEventListener("input", () => {
+    updateSearchModeUI(searchInput.value);
+  });
+  updateSearchModeUI("");
 
   // LẮNG NGHE ĐIỀU HƯỚNG BÀN PHÍM
   searchInput.addEventListener("keydown", async (e) => {
@@ -480,10 +490,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       selected?.kind === "Clipboard"
     ) {
       e.preventDefault();
-      const ok = await copySelectedClipboardPreview(selected);
-      if (ok) {
-        showCopyToast();
-      }
+      await copyClipboardEntry(selected);
       return;
     }
 
@@ -506,6 +513,12 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       return;
     }
 
+    if (e.key === "Escape") {
+      resetSearchUI();
+      await appWindow.hide();
+      return;
+    }
+
     const total = filteredApps.length;
     if (total === 0) return;
 
@@ -521,20 +534,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       renderSearchResultsAndPreview();
     } else if (e.key === "Enter") {
       e.preventDefault();
-      const selectedApp = filteredApps[selectedIndex];
-      if (selectedApp) {
-        if (selectedApp.kind === "Clipboard") {
-          return;
-        }
-
-        await launchApp(selectedApp.path);
-        searchInput.value = "";
-        resetSearchUI();
-        await appWindow.hide();
-      }
-    } else if (e.key === "Escape") {
-      resetSearchUI();
-      await appWindow.hide();
+      await openSelected();
     }
   });
 

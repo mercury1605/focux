@@ -104,3 +104,53 @@ fn scan_directory(dir: &Path, apps: &mut Vec<AppInfo>) {
         }
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn scan_finds_nested_launchables_only() {
+        let root = std::env::temp_dir().join(format!("focux_apps_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("sub")).unwrap();
+        for file in ["One.lnk", "sub/Two.EXE", "readme.txt"] {
+            std::fs::write(root.join(file), "abc").unwrap();
+        }
+
+        let mut apps = Vec::new();
+        scan_directory(&root, &mut apps);
+        scan_directory(&root.join("missing"), &mut apps);
+        let _ = std::fs::remove_dir_all(&root);
+
+        apps.sort_by(|a, b| a.name.cmp(&b.name));
+        let names: Vec<&str> = apps.iter().map(|a| a.name.as_str()).collect();
+        assert_eq!(names, ["One", "Two"]);
+        assert_eq!(apps[0].kind, "App");
+        assert_eq!(apps[0].size_bytes, Some(3));
+    }
+
+    #[test]
+    fn serialized_field_names_match_the_typescript_interface() {
+        let info = AppInfo {
+            name: "n".into(),
+            path: "p".into(),
+            kind: "Clipboard".into(),
+            icon: None,
+            size_bytes: Some(1),
+            entry_id: Some("id".into()),
+            char_count: Some(2),
+            clipboard_text: Some("t".into()),
+            clipboard_image_data_url: None,
+            clipboard_type: Some("text".into()),
+        };
+        assert_eq!(
+            serde_json::to_value(info).unwrap(),
+            serde_json::json!({
+                "name": "n", "path": "p", "kind": "Clipboard", "icon": null,
+                "sizeBytes": 1, "entryId": "id", "charCount": 2,
+                "clipboardText": "t", "clipboardType": "text"
+            })
+        );
+    }
+}

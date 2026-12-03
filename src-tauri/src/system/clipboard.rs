@@ -1,8 +1,9 @@
 use super::apps::AppInfo;
-use arboard::Clipboard;
+use arboard::{Clipboard, ImageData};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
-use image::{DynamicImage, ImageOutputFormat, RgbaImage};
+use image::{DynamicImage, ImageFormat, ImageOutputFormat, RgbaImage};
 use std::collections::hash_map::DefaultHasher;
+use std::collections::HashMap;
 use std::hash::{Hash, Hasher};
 use std::io::Cursor;
 use std::sync::atomic::AtomicBool;
@@ -11,8 +12,16 @@ use std::sync::{Mutex, OnceLock};
 use std::thread;
 use std::time::Duration;
 use std::time::{SystemTime, UNIX_EPOCH};
+use windows::core::w;
+use windows::Win32::Foundation::{HGLOBAL, HWND};
+use windows::Win32::System::DataExchange::{
+    CloseClipboard, GetClipboardData, GetClipboardSequenceNumber, IsClipboardFormatAvailable,
+    OpenClipboard, RegisterClipboardFormatW,
+};
+use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
 
 const MAX_CLIPBOARD_HISTORY: usize = 100;
+const MAX_IMAGE_BYTES: usize = 64 * 1024 * 1024;
 const MAX_TEXT_PREVIEW_CHARS: usize = 4000;
 
 #[derive(Clone, Debug)]
@@ -32,6 +41,10 @@ struct ClipboardEntry {
 #[derive(Default)]
 struct ClipboardState {
     entries: Vec<ClipboardEntry>,
+    /// Full-resolution PNGs by entry id; `ClipboardPayload` only holds the thumbnail.
+    images: HashMap<String, Vec<u8>>,
+    /// Clipboard sequence number of the last write handled, recorded or not.
+    last_sequence: Option<u32>,
 }
 
 static CLIPBOARD_STATE: OnceLock<Mutex<ClipboardState>> = OnceLock::new();
@@ -78,13 +91,15 @@ fn image_to_data_url(bytes: &[u8], width: usize, height: usize) -> Option<String
     Some(format!("data:image/png;base64,{}", b64))
 }
 
-fn push_history(state: &mut ClipboardState, payload: ClipboardPayload, fingerprint: u64) {
-    if state
+fn is_latest(state: &ClipboardState, fingerprint: u64) -> bool {
+    state
         .entries
         .first()
-        .map(|e| e.fingerprint == fingerprint)
-        .unwrap_or(false)
-    {
+        .is_some_and(|e| e.fingerprint == fingerprint)
+}
+
+fn push_history(state: &mut ClipboardState, payload: ClipboardPayload, fingerprint: u64) {
+    if is_latest(state, fingerprint) {
         return;
     }
 
@@ -96,33 +111,138 @@ fn push_history(state: &mut ClipboardState, payload: ClipboardPayload, fingerpri
     };
 
     state.entries.insert(0, entry);
-    if state.entries.len() > MAX_CLIPBOARD_HISTORY {
-        state.entries.truncate(MAX_CLIPBOARD_HISTORY);
+    enforce_limits(state, MAX_IMAGE_BYTES);
+}
+
+/// What one look at the system clipboard found.
+enum Read {
+    /// Held by another process; try the same write again on the next poll.
+    Busy,
+    /// Marked by its owner as not to be recorded.
+    Excluded,
+    Empty,
+    Text(String),
+    Image {
+        raw: Vec<u8>,
+        width: usize,
+        height: usize,
+    },
+}
+
+/// Records the clipboard write numbered `sequence`, reading it through `read`.
+fn observe(state: &mut ClipboardState, sequence: u32, read: impl FnOnce() -> Read) {
+    if state.last_sequence == Some(sequence) {
+        return;
+    }
+
+    match read() {
+        Read::Busy => return,
+        Read::Excluded | Read::Empty => {}
+        Read::Text(text) => {
+            let fingerprint = hash_text(&text);
+            push_history(state, ClipboardPayload::Text(text), fingerprint);
+        }
+        Read::Image { raw, width, height } => push_image(state, &raw, width, height),
+    }
+    state.last_sequence = Some(sequence);
+}
+
+/// Closes the clipboard when dropped, so no return path leaves it open for other apps.
+struct OpenClipboardGuard;
+
+impl Drop for OpenClipboardGuard {
+    fn drop(&mut self) {
+        // SAFETY: only created after `OpenClipboard` succeeded on this thread.
+        let _ = unsafe { CloseClipboard() };
+    }
+}
+
+/// Windows' markers for content that clipboard monitors and history must skip:
+/// (`ExcludeClipboardContentFromMonitorProcessing`, `CanIncludeInClipboardHistory`).
+fn marker_formats() -> (u32, u32) {
+    static FORMATS: OnceLock<(u32, u32)> = OnceLock::new();
+    *FORMATS.get_or_init(|| {
+        // SAFETY: valid, null-terminated wide string literals.
+        unsafe {
+            (
+                RegisterClipboardFormatW(w!("ExcludeClipboardContentFromMonitorProcessing")),
+                RegisterClipboardFormatW(w!("CanIncludeInClipboardHistory")),
+            )
+        }
+    })
+}
+
+/// `Some(Excluded)` or `Some(Busy)` if the content must not be read now, `None` if it may.
+fn check_markers() -> Option<Read> {
+    let (exclude, can_include) = marker_formats();
+    // SAFETY: the clipboard is opened only here and closed by the guard on every path; the
+    // locked pointer is read only within the size `GlobalSize` reports, then unlocked.
+    unsafe {
+        if IsClipboardFormatAvailable(exclude).is_ok() {
+            return Some(Read::Excluded);
+        }
+        if IsClipboardFormatAvailable(can_include).is_err() {
+            return None;
+        }
+
+        if OpenClipboard(HWND(0)).is_err() {
+            return Some(Read::Busy);
+        }
+        let _guard = OpenClipboardGuard;
+
+        // A marker that cannot be read is treated as "do not record".
+        let Ok(handle) = GetClipboardData(can_include) else {
+            return Some(Read::Excluded);
+        };
+        let memory = HGLOBAL(handle.0 as *mut std::ffi::c_void);
+        if GlobalSize(memory) < 4 {
+            return Some(Read::Excluded);
+        }
+        let ptr = GlobalLock(memory) as *const u32;
+        if ptr.is_null() {
+            return Some(Read::Excluded);
+        }
+        let allowed = ptr.read_unaligned();
+        let _ = GlobalUnlock(memory);
+
+        (allowed == 0).then_some(Read::Excluded)
+    }
+}
+
+fn read_system() -> Read {
+    if let Some(read) = check_markers() {
+        return read;
+    }
+
+    let Ok(mut clipboard) = Clipboard::new() else {
+        return Read::Busy;
+    };
+
+    match clipboard.get_text() {
+        Ok(text) => return Read::Text(text),
+        Err(arboard::Error::ClipboardOccupied) => return Read::Busy,
+        Err(_) => {}
+    }
+
+    match clipboard.get_image() {
+        Ok(image) => Read::Image {
+            raw: image.bytes.into_owned(),
+            width: image.width,
+            height: image.height,
+        },
+        Err(arboard::Error::ClipboardOccupied) => Read::Busy,
+        Err(_) => Read::Empty,
     }
 }
 
 fn refresh_from_system_clipboard(state: &mut ClipboardState) {
-    let mut clipboard = match Clipboard::new() {
-        Ok(c) => c,
-        Err(_) => return,
-    };
-
-    if let Ok(text) = clipboard.get_text() {
-        let fingerprint = hash_text(&text);
-        push_history(state, ClipboardPayload::Text(text), fingerprint);
-        return;
-    }
-
-    if let Ok(image) = clipboard.get_image() {
-        let raw = image.bytes.into_owned();
-        let fingerprint = hash_image(&raw, image.width, image.height);
-        if let Some(data_url) = image_to_data_url(&raw, image.width, image.height) {
-            push_history(state, ClipboardPayload::ImageDataUrl(data_url), fingerprint);
-        }
-    }
+    // SAFETY: no preconditions; only reads a counter.
+    let sequence = unsafe { GetClipboardSequenceNumber() };
+    observe(state, sequence, read_system);
 }
 
-fn ensure_clipboard_watcher() {
+/// Starts polling the system clipboard; later calls do nothing.
+pub fn start_clipboard_watcher() {
     if WATCHER_STARTED
         .compare_exchange(false, true, Ordering::SeqCst, Ordering::SeqCst)
         .is_err()
@@ -175,9 +295,143 @@ fn payload_char_count(payload: &ClipboardPayload) -> u64 {
     }
 }
 
-pub fn search_clipboard(query: &str) -> Result<Vec<AppInfo>, String> {
-    ensure_clipboard_watcher();
+fn entry_to_app_info(entry: &ClipboardEntry) -> AppInfo {
+    let (clip_type, clip_text, clip_image) = match &entry.payload {
+        ClipboardPayload::Text(t) => {
+            let preview: String = t.chars().take(MAX_TEXT_PREVIEW_CHARS).collect();
+            ("text", Some(preview), None)
+        }
+        ClipboardPayload::ImageDataUrl(url) => ("image", None, Some(url.clone())),
+    };
 
+    AppInfo {
+        name: build_name(&entry.payload),
+        path: String::new(),
+        kind: "Clipboard".to_string(),
+        icon: None,
+        size_bytes: None,
+        entry_id: Some(entry.id.clone()),
+        char_count: Some(payload_char_count(&entry.payload)),
+        clipboard_text: clip_text,
+        clipboard_image_data_url: clip_image,
+        clipboard_type: Some(clip_type.to_string()),
+    }
+}
+
+#[derive(Debug, PartialEq)]
+enum CopyContent {
+    Text(String),
+    Png(Vec<u8>),
+}
+
+fn copy_content(state: &ClipboardState, entry_id: &str) -> Result<CopyContent, String> {
+    let entry = state
+        .entries
+        .iter()
+        .find(|e| e.id == entry_id)
+        .ok_or("clipboard entry not found")?;
+
+    match &entry.payload {
+        ClipboardPayload::Text(text) => Ok(CopyContent::Text(text.clone())),
+        ClipboardPayload::ImageDataUrl(_) => state
+            .images
+            .get(entry_id)
+            .map(|png| CopyContent::Png(png.clone()))
+            .ok_or_else(|| "clipboard image not available".to_string()),
+    }
+}
+
+fn decode_rgba(png: &[u8]) -> Result<RgbaImage, String> {
+    image::load_from_memory_with_format(png, ImageFormat::Png)
+        .map(|img| img.into_rgba8())
+        .map_err(|e| e.to_string())
+}
+
+fn encode_png(raw: &[u8], width: usize, height: usize) -> Option<Vec<u8>> {
+    let mut cursor = Cursor::new(Vec::new());
+    RgbaImage::from_raw(width as u32, height as u32, raw.to_vec())?
+        .write_to(&mut cursor, ImageOutputFormat::Png)
+        .ok()?;
+    Some(cursor.into_inner())
+}
+
+fn push_image(state: &mut ClipboardState, raw: &[u8], width: usize, height: usize) {
+    let fingerprint = hash_image(raw, width, height);
+    // The watcher polls, so skip re-encoding an image that is already the latest entry.
+    if is_latest(state, fingerprint) {
+        return;
+    }
+
+    let (Some(thumb), Some(png)) = (
+        image_to_data_url(raw, width, height),
+        encode_png(raw, width, height),
+    ) else {
+        return;
+    };
+
+    push_history(state, ClipboardPayload::ImageDataUrl(thumb), fingerprint);
+    let id = state.entries[0].id.clone();
+    state.images.insert(id, png);
+    enforce_limits(state, MAX_IMAGE_BYTES);
+}
+
+fn remove_entry(state: &mut ClipboardState, entry_id: &str) -> bool {
+    let before = state.entries.len();
+    state.entries.retain(|e| e.id != entry_id);
+    state.images.remove(entry_id);
+    state.entries.len() != before
+}
+
+/// Caps history length and image memory, dropping the oldest entries but never the newest.
+fn enforce_limits(state: &mut ClipboardState, max_image_bytes: usize) {
+    while state.entries.len() > MAX_CLIPBOARD_HISTORY {
+        if let Some(entry) = state.entries.pop() {
+            state.images.remove(&entry.id);
+        }
+    }
+
+    while state.images.values().map(Vec::len).sum::<usize>() > max_image_bytes {
+        let oldest = state
+            .entries
+            .iter()
+            .skip(1)
+            .rev()
+            .find(|e| state.images.contains_key(&e.id))
+            .map(|e| e.id.clone());
+
+        match oldest {
+            Some(id) => remove_entry(state, &id),
+            None => break,
+        };
+    }
+}
+
+/// Puts the original text or full-resolution image back on the system clipboard.
+pub fn copy_clipboard_item(entry_id: &str) -> Result<bool, String> {
+    // Held until the write finishes: the watcher polls under this lock, and a concurrent
+    // open/close from another thread of this process closes the clipboard mid-write.
+    let guard = clipboard_state()
+        .lock()
+        .map_err(|_| "clipboard state lock poisoned")?;
+
+    match copy_content(&guard, entry_id)? {
+        CopyContent::Text(text) => Clipboard::new().and_then(|mut c| c.set_text(text)),
+        CopyContent::Png(png) => {
+            let rgba = decode_rgba(&png)?;
+            let image = ImageData {
+                width: rgba.width() as usize,
+                height: rgba.height() as usize,
+                bytes: rgba.into_raw().into(),
+            };
+            Clipboard::new().and_then(|mut c| c.set_image(image))
+        }
+    }
+    .map_err(|e| e.to_string())?;
+
+    Ok(true)
+}
+
+pub fn search_clipboard(query: &str) -> Result<Vec<AppInfo>, String> {
     let mut guard = clipboard_state()
         .lock()
         .map_err(|_| "clipboard state lock poisoned")?;
@@ -193,38 +447,7 @@ pub fn search_clipboard(query: &str) -> Result<Vec<AppInfo>, String> {
         .into_iter()
         .filter(|entry| entry_matches_query(entry, q))
         .take(80)
-        .map(|entry| {
-            let (clip_type, clip_text, clip_image) = match entry.payload.clone() {
-                ClipboardPayload::Text(t) => {
-                    let trimmed = if t.chars().count() > MAX_TEXT_PREVIEW_CHARS {
-                        t.chars().take(MAX_TEXT_PREVIEW_CHARS).collect::<String>()
-                    } else {
-                        t
-                    };
-                    ("text".to_string(), Some(trimmed), None)
-                }
-                ClipboardPayload::ImageDataUrl(url) => ("image".to_string(), None, Some(url)),
-            };
-
-            let payload_ref = match (&clip_text, &clip_image) {
-                (Some(t), _) => ClipboardPayload::Text(t.clone()),
-                (_, Some(u)) => ClipboardPayload::ImageDataUrl(u.clone()),
-                _ => ClipboardPayload::Text(String::new()),
-            };
-
-            AppInfo {
-                name: build_name(&payload_ref),
-                path: String::new(),
-                kind: "Clipboard".to_string(),
-                icon: None,
-                size_bytes: None,
-                entry_id: Some(entry.id),
-                char_count: Some(payload_char_count(&payload_ref)),
-                clipboard_text: clip_text,
-                clipboard_image_data_url: clip_image,
-                clipboard_type: Some(clip_type),
-            }
-        })
+        .map(|entry| entry_to_app_info(&entry))
         .collect();
 
     Ok(result)
@@ -235,9 +458,7 @@ pub fn delete_clipboard_item(entry_id: &str) -> Result<bool, String> {
         .lock()
         .map_err(|_| "clipboard state lock poisoned")?;
 
-    let before = guard.entries.len();
-    guard.entries.retain(|e| e.id != entry_id);
-    Ok(guard.entries.len() != before)
+    Ok(remove_entry(&mut guard, entry_id))
 }
 
 #[cfg(test)]
@@ -314,5 +535,204 @@ mod tests {
         let bytes = vec![255_u8, 0, 0, 255];
         let out = image_to_data_url(&bytes, 1, 1).expect("data url");
         assert!(out.starts_with("data:image/png;base64,"));
+    }
+
+    fn push_text(state: &mut ClipboardState, text: &str) -> String {
+        push_history(state, ClipboardPayload::Text(text.into()), hash_text(text));
+        state.entries[0].id.clone()
+    }
+
+    fn noise(width: usize, height: usize, seed: u8) -> Vec<u8> {
+        (0..width * height)
+            .flat_map(|i| [i as u8, (i / 7) as u8, seed, 255])
+            .collect()
+    }
+
+    #[test]
+    fn copy_returns_full_text_beyond_preview_limit() {
+        let mut state = ClipboardState::default();
+        let text = "ế".repeat(5_000);
+        let id = push_text(&mut state, &text);
+
+        assert_eq!(
+            copy_content(&state, &id),
+            Ok(CopyContent::Text("ế".repeat(5_000)))
+        );
+    }
+
+    #[test]
+    fn copy_unknown_id_is_an_error() {
+        let state = ClipboardState::default();
+        assert_eq!(
+            copy_content(&state, "clip-none"),
+            Err("clipboard entry not found".to_string())
+        );
+    }
+
+    #[test]
+    fn preview_is_truncated_but_char_count_is_not() {
+        let mut state = ClipboardState::default();
+        push_text(&mut state, &"a".repeat(5_000));
+
+        let info = entry_to_app_info(&state.entries[0]);
+        assert_eq!(info.clipboard_text.unwrap().len(), 4_000);
+        assert_eq!(info.char_count, Some(5_000));
+    }
+
+    #[test]
+    fn image_copy_round_trips_every_pixel_at_full_size() {
+        let mut state = ClipboardState::default();
+        let raw = noise(800, 500, 9);
+        push_image(&mut state, &raw, 800, 500);
+
+        let id = state.entries.first().expect("entry").id.clone();
+        let png = match copy_content(&state, &id).expect("content") {
+            CopyContent::Png(png) => png,
+            other => panic!("expected image, got {other:?}"),
+        };
+        let rgba = decode_rgba(&png).expect("decode");
+        assert_eq!(rgba.dimensions(), (800, 500));
+        assert!(rgba.into_raw() == raw);
+    }
+
+    #[test]
+    fn repeated_image_is_stored_once() {
+        let mut state = ClipboardState::default();
+        let raw = noise(4, 4, 1);
+        push_image(&mut state, &raw, 4, 4);
+        push_image(&mut state, &raw, 4, 4);
+        assert_eq!((state.entries.len(), state.images.len()), (1, 1));
+    }
+
+    #[test]
+    fn malformed_image_is_ignored() {
+        let mut state = ClipboardState::default();
+        push_image(&mut state, &[1, 2, 3], 4, 4);
+        assert_eq!((state.entries.len(), state.images.len()), (0, 0));
+    }
+
+    #[test]
+    fn image_budget_drops_oldest_image_but_keeps_text_and_newest() {
+        let mut state = ClipboardState::default();
+        push_image(&mut state, &noise(8, 8, 1), 8, 8);
+        let oldest = state.entries.first().expect("entry").id.clone();
+        let text = push_text(&mut state, "keep me");
+        push_image(&mut state, &noise(8, 8, 2), 8, 8);
+        let newest = state.entries[0].id.clone();
+
+        enforce_limits(&mut state, 1);
+
+        let ids: Vec<&str> = state.entries.iter().map(|e| e.id.as_str()).collect();
+        assert_eq!(ids, [newest.as_str(), text.as_str()]);
+        assert!(!state.images.contains_key(&oldest));
+        assert!(state.images.contains_key(&newest));
+    }
+
+    #[test]
+    fn deleting_an_entry_frees_its_image() {
+        let mut state = ClipboardState::default();
+        push_image(&mut state, &noise(4, 4, 1), 4, 4);
+        let id = state.entries.first().expect("entry").id.clone();
+
+        assert!(remove_entry(&mut state, &id));
+        assert!(state.images.is_empty());
+        assert!(!remove_entry(&mut state, &id));
+    }
+
+    #[test]
+    fn ageing_out_of_history_frees_the_image() {
+        let mut state = ClipboardState::default();
+        push_image(&mut state, &noise(4, 4, 1), 4, 4);
+        assert_eq!(state.images.len(), 1);
+        for i in 0..MAX_CLIPBOARD_HISTORY {
+            push_text(&mut state, &format!("t{i}"));
+        }
+        assert!(state.images.is_empty());
+    }
+
+    fn read_text(text: &str) -> impl FnOnce() -> Read + '_ {
+        move || Read::Text(text.into())
+    }
+
+    fn texts(state: &ClipboardState) -> Vec<String> {
+        state
+            .entries
+            .iter()
+            .map(|e| match &e.payload {
+                ClipboardPayload::Text(t) => t.clone(),
+                ClipboardPayload::ImageDataUrl(_) => "<image>".into(),
+            })
+            .collect()
+    }
+
+    #[test]
+    fn deleted_entry_stays_deleted_until_the_next_write() {
+        let mut state = ClipboardState::default();
+        observe(&mut state, 1, read_text("secret"));
+        let id = state.entries[0].id.clone();
+        remove_entry(&mut state, &id);
+
+        let mut reads = 0;
+        observe(&mut state, 1, || {
+            reads += 1;
+            Read::Text("secret".into())
+        });
+        assert!(texts(&state).is_empty());
+        assert_eq!(reads, 0, "an unchanged sequence must not read the clipboard");
+    }
+
+    #[test]
+    fn same_content_copied_again_after_delete_is_recorded() {
+        let mut state = ClipboardState::default();
+        observe(&mut state, 1, read_text("a"));
+        let id = state.entries[0].id.clone();
+        remove_entry(&mut state, &id);
+
+        observe(&mut state, 2, read_text("a"));
+        assert_eq!(texts(&state), ["a"]);
+    }
+
+    #[test]
+    fn new_write_equal_to_newest_entry_adds_nothing() {
+        let mut state = ClipboardState::default();
+        observe(&mut state, 1, read_text("a"));
+        observe(&mut state, 2, read_text("a"));
+        assert_eq!(texts(&state), ["a"]);
+    }
+
+    #[test]
+    fn excluded_write_is_never_recorded_or_read_again() {
+        let mut state = ClipboardState::default();
+        observe(&mut state, 1, || Read::Excluded);
+
+        let mut reads = 0;
+        observe(&mut state, 1, || {
+            reads += 1;
+            Read::Text("secret".into())
+        });
+        assert!(texts(&state).is_empty());
+        assert_eq!(reads, 0);
+    }
+
+    #[test]
+    fn busy_clipboard_is_read_again_on_the_next_poll() {
+        let mut state = ClipboardState::default();
+        observe(&mut state, 1, || Read::Busy);
+        assert!(texts(&state).is_empty());
+
+        observe(&mut state, 1, read_text("a"));
+        assert_eq!(texts(&state), ["a"]);
+    }
+
+    #[test]
+    fn text_and_image_writes_are_recorded_newest_first() {
+        let mut state = ClipboardState::default();
+        observe(&mut state, 1, read_text("a"));
+        observe(&mut state, 2, || Read::Image {
+            raw: noise(4, 4, 1),
+            width: 4,
+            height: 4,
+        });
+        assert_eq!(texts(&state), ["<image>", "a"]);
     }
 }
