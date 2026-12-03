@@ -37,7 +37,7 @@ Against PowerToys Run, Flow Launcher and Windows Search, Focux competes on:
 - Config and uploaded assets live in the Tauri app data directory; config can be exported and imported as JSON.
 - Optional launch with Windows; configurable index depth and limit.
 - Windows-only: no macOS or Linux targets planned.
-- Undecided: distribution channel (no release or installer flow yet).
+- Distribution: GitHub Releases. CI builds unsigned NSIS and MSI installers on version tags (`v*`) into a draft release that the maintainer publishes by hand.
 
 ## Brand Commitments
 
