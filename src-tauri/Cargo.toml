@@ -30,6 +30,7 @@ base64 = "0.22.1"
 # THÊM MỚI:
 image = "0.24"
 arboard = "3.4.1"
+notify = "9"
 
 [dependencies.windows]
 version = "0.52"
