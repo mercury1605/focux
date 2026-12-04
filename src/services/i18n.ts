@@ -51,6 +51,10 @@ type MessageKey =
   | "search.mode.clipboard"
   | "search.mode.folders"
   | "search.mode.files"
+  | "search.placeholder.calc"
+  | "search.tips.calc"
+  | "search.mode.calc"
+  | "search.copyFailed"
   | "search.deleteClipboard"
   | "search.noResults"
   | "search.kind"
@@ -108,7 +112,7 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.placeholder.clipboard": "Search clipboard history...",
     "search.placeholder.folders": "Search folders...",
     "search.placeholder.files": "Search files...  (! for full scan)",
-    "search.tips.apps": "↑↓ navigate  •  Enter open  •  @c clipboard  •  @d folders  •  @f files",
+    "search.tips.apps": "↑↓ navigate  •  Enter open  •  @c clipboard  •  @d folders  •  @f files  •  = calculate",
     "search.tips.clipboard": "↑↓ navigate  •  Enter / Ctrl+C copy  •  Ctrl+D delete",
     "search.tips.folders": "↑↓ navigate  •  Enter open folder",
     "search.tips.files": "↑↓ navigate  •  Enter open  •  ! prefix for full drive scan",
@@ -116,6 +120,10 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.mode.clipboard": "CLIPBOARD",
     "search.mode.folders": "FOLDERS",
     "search.mode.files": "FILES",
+    "search.placeholder.calc": "Calculate...  (+ - * / % ^ and parentheses)",
+    "search.tips.calc": "Enter copy result  •  % remainder  •  ^ power",
+    "search.mode.calc": "CALC",
+    "search.copyFailed": "Could not copy",
     "search.deleteClipboard": "Delete",
     "search.noResults": "No results found",
     "search.kind": "Kind",
@@ -172,7 +180,7 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.placeholder.clipboard": "Tìm trong lịch sử clipboard...",
     "search.placeholder.folders": "Tìm kiếm thư mục...",
     "search.placeholder.files": "Tìm kiếm tệp...  (! để quét toàn bộ)",
-    "search.tips.apps": "↑↓ điều hướng  •  Enter mở  •  @c clipboard  •  @d thư mục  •  @f tệp",
+    "search.tips.apps": "↑↓ điều hướng  •  Enter mở  •  @c clipboard  •  @d thư mục  •  @f tệp  •  = tính toán",
     "search.tips.clipboard": "↑↓ điều hướng  •  Enter / Ctrl+C sao chép  •  Ctrl+D xóa",
     "search.tips.folders": "↑↓ điều hướng  •  Enter mở thư mục",
     "search.tips.files": "↑↓ điều hướng  •  Enter mở  •  ! để quét toàn bộ ổ đĩa",
@@ -180,6 +188,10 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.mode.clipboard": "CLIPBOARD",
     "search.mode.folders": "THƯ MỤC",
     "search.mode.files": "TỆP",
+    "search.placeholder.calc": "Tính toán...  (+ - * / % ^ và dấu ngoặc)",
+    "search.tips.calc": "Enter sao chép kết quả  •  % chia lấy dư  •  ^ lũy thừa",
+    "search.mode.calc": "TÍNH",
+    "search.copyFailed": "Không sao chép được",
     "search.deleteClipboard": "Xóa",
     "search.noResults": "Không có kết quả",
     "search.kind": "Loại",

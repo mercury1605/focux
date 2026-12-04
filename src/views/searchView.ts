@@ -18,12 +18,14 @@ import {
 } from "../services/commands";
 import { iconFor, renderResultsList } from "../components/resultList";
 import {
+  CALC_PREFIX,
   CLIPBOARD_SEARCH_PREFIX,
   FILE_SEARCH_PREFIX,
   FOLDER_SEARCH_PREFIX,
 } from "../utils/constants";
 import { escapeHtml, showToast } from "../utils/html";
 import { getCurrentLanguage, t } from "../services/i18n";
+import { evaluate, formatResult } from "../utils/calc";
 
 const appWindow = getCurrentWindow();
 
@@ -42,13 +44,14 @@ const MAX_VISIBLE_RESULTS = 40;
 const MAX_ICON_CACHE_SIZE = 500;
 const MAX_FILE_PREVIEW_CACHE_SIZE = 100;
 
-type SearchMode = "apps" | "clipboard" | "folders" | "files";
+type SearchMode = "apps" | "clipboard" | "folders" | "files" | "calc";
 
 function detectMode(query: string): SearchMode {
   const q = query.trim();
   if (q.startsWith(CLIPBOARD_SEARCH_PREFIX)) return "clipboard";
   if (q.startsWith(FOLDER_SEARCH_PREFIX)) return "folders";
   if (q.startsWith(FILE_SEARCH_PREFIX)) return "files";
+  if (q.startsWith(CALC_PREFIX)) return "calc";
   return "apps";
 }
 
@@ -57,6 +60,7 @@ const MODE_KEYS: Record<SearchMode, { placeholder: Parameters<typeof t>[0]; tips
   clipboard: { placeholder: "search.placeholder.clipboard", tips: "search.tips.clipboard", badge: "search.mode.clipboard" },
   folders:   { placeholder: "search.placeholder.folders",   tips: "search.tips.folders",   badge: "search.mode.folders" },
   files:     { placeholder: "search.placeholder.files",     tips: "search.tips.files",     badge: "search.mode.files" },
+  calc:      { placeholder: "search.placeholder.calc",      tips: "search.tips.calc",      badge: "search.mode.calc" },
 };
 
 function updateSearchModeUI(query: string) {
@@ -71,6 +75,17 @@ function updateSearchModeUI(query: string) {
   if (badge) badge.textContent = t(keys.badge, lang);
   if (tips)  tips.textContent  = t(keys.tips, lang);
   if (input) input.placeholder = t(keys.placeholder, lang);
+}
+
+async function copyCalcResult(item: AppInfo): Promise<void> {
+  const lang = getCurrentLanguage();
+  try {
+    await navigator.clipboard.writeText(item.name);
+    showToast(t("search.copySuccess", lang));
+  } catch (error) {
+    console.error("Could not copy the result:", error);
+    showToast(t("search.copyFailed", lang));
+  }
 }
 
 // Copies the original entry held by the backend; the preview here may be truncated or a thumbnail.
@@ -161,6 +176,11 @@ async function searchWithPrefix(query: string): Promise<AppInfo[]> {
   if (q.startsWith(FILE_SEARCH_PREFIX)) {
     const fileQuery = q.slice(FILE_SEARCH_PREFIX.length).trim();
     return searchFilesFromSystem(fileQuery);
+  }
+
+  if (q.startsWith(CALC_PREFIX)) {
+    const value = evaluate(q.slice(CALC_PREFIX.length));
+    return value === null ? [] : [{ name: formatResult(value), path: "", kind: "Calc" }];
   }
 
   return searchApps(q);
@@ -317,7 +337,9 @@ function renderPreviewPane(app: AppInfo | null) {
   const metric =
     app.kind === "Clipboard"
       ? formatCharCount(app.charCount)
-      : formatResultSize(app.sizeBytes);
+      : app.kind === "Calc"
+        ? ""
+        : formatResultSize(app.sizeBytes);
 
   const clipboardPreview =
     app.kind !== "Clipboard"
@@ -436,6 +458,10 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
     if (!selectedApp) return;
     if (selectedApp.kind === "Clipboard") {
       await copyClipboardEntry(selectedApp);
+      return;
+    }
+    if (selectedApp.kind === "Calc") {
+      await copyCalcResult(selectedApp);
       return;
     }
 

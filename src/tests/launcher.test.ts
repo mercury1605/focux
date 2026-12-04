@@ -174,6 +174,24 @@ test("Enter launches the selected app and hides the window", async () => {
   expect(hide).toHaveBeenCalledOnce();
 });
 
+test("= shows the result and Enter copies it without hiding the window", async () => {
+  const writeText = vi.fn(async () => {});
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  await type("=2+3*4");
+  expect(titles()).toEqual(["14"]);
+  expect(document.getElementById("mode-badge")?.textContent).toBe("CALC");
+  await press("Enter");
+  expect(writeText).toHaveBeenCalledWith("14");
+  expect(document.getElementById("app-toast")?.textContent).toBe("Copied successfully");
+  expect(argsOf("launch_app")).toEqual([]);
+  expect(hide).not.toHaveBeenCalled();
+});
+
+test("an incomplete calculation shows no result", async () => {
+  await type("=2+");
+  expect(titles()).toEqual([]);
+});
+
 test("Ctrl+D in @c removes the selected entry", async () => {
   await type("@c");
   await press("d", { ctrlKey: true });

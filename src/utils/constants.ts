@@ -5,6 +5,7 @@ export const WINDOW_RESIZABLE = false;
 export const FOLDER_SEARCH_PREFIX = "@d";
 export const CLIPBOARD_SEARCH_PREFIX = "@c";
 export const FILE_SEARCH_PREFIX = "@f";
+export const CALC_PREFIX = "=";
 
 // Lightweight 2D folder icon (SVG data URI) for high performance rendering.
 export const FOLDER_ICON_DATA_URI =
