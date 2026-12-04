@@ -7,6 +7,7 @@ use crate::system::config_store::{
 use crate::system::files::{get_file_preview, search_files, set_file_index_options, FilePreview};
 use crate::system::folders::{search_folders, set_folder_index_options};
 use crate::system::icon::get_icon_base64_cached;
+use crate::system::power::run_system_command;
 use std::path::Path;
 use std::process::Command;
 use tauri::AppHandle;
@@ -17,6 +18,11 @@ pub fn fetch_apps() -> Result<Vec<AppInfo>, String> {
     // Gọi hàm từ tầng system
     let apps = get_installed_apps();
     Ok(apps)
+}
+
+#[tauri::command]
+pub fn run_system_command_cmd(id: String) -> Result<(), String> {
+    run_system_command(&id)
 }
 
 #[tauri::command]
