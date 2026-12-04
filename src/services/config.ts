@@ -5,7 +5,6 @@ export type LanguageCode = "en" | "vi";
 
 export interface AppConfig {
   appearance: {
-    startupResolution: string;
     textRed: number;
     textGreen: number;
     textBlue: number;
@@ -35,7 +34,6 @@ let currentConfig: AppConfig;
 
 export const DEFAULT_CONFIG: AppConfig = {
   appearance: {
-    startupResolution: "800x600",
     textRed: 0.84,
     textGreen: 0.91,
     textBlue: 0.8,
@@ -83,11 +81,6 @@ export function normalizeConfig(partial?: Partial<AppConfig> | null): AppConfig 
 
   return {
     appearance: {
-      startupResolution: /^[1-9]\d{2,4}x[1-9]\d{2,4}$/.test(
-        str(a.startupResolution, ""),
-      )
-        ? a.startupResolution
-        : da.startupResolution,
       textRed: num(a.textRed, da.textRed),
       textGreen: num(a.textGreen, da.textGreen),
       textBlue: num(a.textBlue, da.textBlue),

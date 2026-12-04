@@ -213,7 +213,6 @@ function collectConfigFromForm(previous: AppConfig): AppConfig {
 
   return {
     appearance: {
-      startupResolution: previous.appearance.startupResolution,
       textRed: getRangeInputValue("text-red", previous.appearance.textRed),
       textGreen: getRangeInputValue(
         "text-green",

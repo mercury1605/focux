@@ -8,7 +8,6 @@ type MessageKey =
   | "settings.tab.shortcut"
   | "settings.save"
   | "settings.back"
-  | "settings.startupResolution"
   | "settings.textRed"
   | "settings.textGreen"
   | "settings.textBlue"
@@ -73,7 +72,6 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "settings.tab.shortcut": "Shortcut",
     "settings.save": "Save config",
     "settings.back": "Back to launcher",
-    "settings.startupResolution": "Startup resolution",
     "settings.textRed": "Text Red",
     "settings.textGreen": "Text Green",
     "settings.textBlue": "Text Blue",
@@ -137,7 +135,6 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "settings.tab.shortcut": "Phím tắt",
     "settings.save": "Lưu cấu hình",
     "settings.back": "Quay lại launcher",
-    "settings.startupResolution": "Kích thước khi khởi động",
     "settings.textRed": "Màu chữ - Đỏ",
     "settings.textGreen": "Màu chữ - Xanh lá",
     "settings.textBlue": "Màu chữ - Xanh dương",
