@@ -91,15 +91,20 @@ fn image_to_data_url(bytes: &[u8], width: usize, height: usize) -> Option<String
     Some(format!("data:image/png;base64,{}", b64))
 }
 
-fn is_latest(state: &ClipboardState, fingerprint: u64) -> bool {
-    state
-        .entries
-        .first()
-        .is_some_and(|e| e.fingerprint == fingerprint)
+/// Moves the entry holding `fingerprint` to the top with a fresh time, keeping its id and image.
+/// Returns whether the history had one.
+fn bring_to_front(state: &mut ClipboardState, fingerprint: u64) -> bool {
+    let Some(index) = state.entries.iter().position(|e| e.fingerprint == fingerprint) else {
+        return false;
+    };
+    let mut entry = state.entries.remove(index);
+    entry.modified_unix = now_unix_secs();
+    state.entries.insert(0, entry);
+    true
 }
 
 fn push_history(state: &mut ClipboardState, payload: ClipboardPayload, fingerprint: u64) {
-    if is_latest(state, fingerprint) {
+    if bring_to_front(state, fingerprint) {
         return;
     }
 
@@ -357,8 +362,8 @@ fn encode_png(raw: &[u8], width: usize, height: usize) -> Option<Vec<u8>> {
 
 fn push_image(state: &mut ClipboardState, raw: &[u8], width: usize, height: usize) {
     let fingerprint = hash_image(raw, width, height);
-    // The watcher polls, so skip re-encoding an image that is already the latest entry.
-    if is_latest(state, fingerprint) {
+    // An image already in the history moves up without being encoded again.
+    if bring_to_front(state, fingerprint) {
         return;
     }
 
@@ -734,5 +739,31 @@ mod tests {
             height: 4,
         });
         assert_eq!(texts(&state), ["<image>", "a"]);
+    }
+
+    #[test]
+    fn content_already_in_history_moves_to_the_top() {
+        let mut state = ClipboardState::default();
+        observe(&mut state, 1, read_text("a"));
+        observe(&mut state, 2, read_text("b"));
+        let id = state.entries[1].id.clone();
+
+        observe(&mut state, 3, read_text("a"));
+        assert_eq!(texts(&state), ["a", "b"]);
+        assert_eq!(state.entries[0].id, id, "same entry, not a copy");
+    }
+
+    #[test]
+    fn image_already_in_history_moves_to_the_top_with_its_full_image() {
+        let mut state = ClipboardState::default();
+        let raw = noise(4, 4, 1);
+        push_image(&mut state, &raw, 4, 4);
+        let id = state.entries[0].id.clone();
+        push_text(&mut state, "a");
+
+        push_image(&mut state, &raw, 4, 4);
+        assert_eq!(texts(&state), ["<image>", "a"]);
+        assert_eq!(state.entries[0].id, id);
+        assert!(state.images.contains_key(&id));
     }
 }
