@@ -12,6 +12,7 @@ import {
   getAppIconFromSystem,
   getFilePreviewFromSystem,
   launchApp,
+  runSystemCommand,
   searchClipboardFromSystem,
   searchFilesFromSystem,
   searchFoldersFromSystem,
@@ -22,10 +23,12 @@ import {
   CLIPBOARD_SEARCH_PREFIX,
   FILE_SEARCH_PREFIX,
   FOLDER_SEARCH_PREFIX,
+  SYSTEM_SEARCH_PREFIX,
 } from "../utils/constants";
 import { escapeHtml, showToast } from "../utils/html";
 import { getCurrentLanguage, t } from "../services/i18n";
 import { evaluate, formatResult } from "../utils/calc";
+import { needsConfirmation, searchSystemCommands } from "../services/systemCommands";
 
 const appWindow = getCurrentWindow();
 
@@ -44,13 +47,19 @@ const MAX_VISIBLE_RESULTS = 40;
 const MAX_ICON_CACHE_SIZE = 500;
 const MAX_FILE_PREVIEW_CACHE_SIZE = 100;
 
-type SearchMode = "apps" | "clipboard" | "folders" | "files" | "calc";
+type SearchMode = "apps" | "clipboard" | "folders" | "files" | "calc" | "system";
+
+// A system command waiting for its confirming Enter. Any other key, typing, a click or a reset
+// clears it; it also expires after CONFIRM_WINDOW_MS.
+let armedCommand: { id: string; at: number } | null = null;
+const CONFIRM_WINDOW_MS = 3000;
 
 function detectMode(query: string): SearchMode {
   const q = query.trim();
   if (q.startsWith(CLIPBOARD_SEARCH_PREFIX)) return "clipboard";
   if (q.startsWith(FOLDER_SEARCH_PREFIX)) return "folders";
   if (q.startsWith(FILE_SEARCH_PREFIX)) return "files";
+  if (q.startsWith(SYSTEM_SEARCH_PREFIX)) return "system";
   if (q.startsWith(CALC_PREFIX)) return "calc";
   return "apps";
 }
@@ -61,6 +70,7 @@ const MODE_KEYS: Record<SearchMode, { placeholder: Parameters<typeof t>[0]; tips
   folders:   { placeholder: "search.placeholder.folders",   tips: "search.tips.folders",   badge: "search.mode.folders" },
   files:     { placeholder: "search.placeholder.files",     tips: "search.tips.files",     badge: "search.mode.files" },
   calc:      { placeholder: "search.placeholder.calc",      tips: "search.tips.calc",      badge: "search.mode.calc" },
+  system:    { placeholder: "search.placeholder.system",    tips: "search.tips.system",    badge: "search.mode.system" },
 };
 
 function updateSearchModeUI(query: string) {
@@ -176,6 +186,11 @@ async function searchWithPrefix(query: string): Promise<AppInfo[]> {
   if (q.startsWith(FILE_SEARCH_PREFIX)) {
     const fileQuery = q.slice(FILE_SEARCH_PREFIX.length).trim();
     return searchFilesFromSystem(fileQuery);
+  }
+
+  if (q.startsWith(SYSTEM_SEARCH_PREFIX)) {
+    const commandQuery = q.slice(SYSTEM_SEARCH_PREFIX.length);
+    return searchSystemCommands(commandQuery, getCurrentLanguage());
   }
 
   if (q.startsWith(CALC_PREFIX)) {
@@ -337,7 +352,7 @@ function renderPreviewPane(app: AppInfo | null) {
   const metric =
     app.kind === "Clipboard"
       ? formatCharCount(app.charCount)
-      : app.kind === "Calc"
+      : app.kind === "Calc" || app.kind === "System"
         ? ""
         : formatResultSize(app.sizeBytes);
 
@@ -446,6 +461,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
 
   // --- THÊM HÀM RESET TRẠNG THÁI UI Ở ĐÂY ---
   const resetSearchUI = () => {
+    armedCommand = null;
     searchInput.value = ""; // Xóa chữ trên thanh search
     filteredApps = allApps.slice(0, MAX_VISIBLE_RESULTS); // Trả lại danh sách mặc định
     selectedIndex = 0; // Đưa highlight về mục trên cùng
@@ -464,10 +480,45 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       await copyCalcResult(selectedApp);
       return;
     }
+    if (selectedApp.kind === "System" && selectedApp.entryId) {
+      await runSystemEntry(selectedApp.entryId);
+      return;
+    }
 
     await launchApp(selectedApp.path);
     resetSearchUI();
     await appWindow.hide();
+  };
+
+  const runSystemEntry = async (id: string) => {
+    const lang = getCurrentLanguage();
+    const confirm = needsConfirmation(id);
+    const confirmed =
+      armedCommand?.id === id && Date.now() - armedCommand.at < CONFIRM_WINDOW_MS;
+    if (confirm && !confirmed) {
+      armedCommand = { id, at: Date.now() };
+      showToast(t("system.confirmAgain", lang));
+      return;
+    }
+    armedCommand = null;
+
+    // Lock and Sleep (the commands without confirmation) take the screen away, and Sleep only
+    // returns after the PC wakes up: hide first. The others hide once they have started.
+    if (!confirm) {
+      resetSearchUI();
+      await appWindow.hide();
+    }
+    try {
+      await runSystemCommand(id);
+    } catch (error) {
+      console.error("System command failed:", error);
+      showToast(t("system.failed", lang));
+      return;
+    }
+    if (confirm) {
+      resetSearchUI();
+      await appWindow.hide();
+    }
   };
 
   // Mouse: click selects, double-click opens. Focus stays in the search bar.
@@ -480,6 +531,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   resultsList?.addEventListener("click", (e) => {
     const index = indexFromEvent(e);
     if (index == null || index === selectedIndex) return;
+    armedCommand = null; // a different item: the armed command no longer applies
     selectedIndex = index;
     renderSearchResultsAndPreview();
   });
@@ -502,6 +554,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   setupSearchBar(searchInput, handleSearch);
 
   searchInput.addEventListener("input", () => {
+    armedCommand = null;
     updateSearchModeUI(searchInput.value);
   });
   updateSearchModeUI("");
@@ -509,6 +562,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   // LẮNG NGHE ĐIỀU HƯỚNG BÀN PHÍM
   searchInput.addEventListener("keydown", async (e) => {
     const selected = filteredApps[selectedIndex];
+    if (e.key !== "Enter") armedCommand = null;
 
     if (
       e.ctrlKey &&
@@ -560,6 +614,8 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       renderSearchResultsAndPreview();
     } else if (e.key === "Enter") {
       e.preventDefault();
+      // A held Enter repeats: it must never confirm a system command.
+      if (e.repeat && selected?.kind === "System") return;
       await openSelected();
     }
   });
