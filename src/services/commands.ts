@@ -107,6 +107,11 @@ export async function getLaunchWithWindows(): Promise<boolean> {
   }
 }
 
+// Rethrows, unlike most wrappers here: the view reports a failed system command.
+export async function runSystemCommand(id: string): Promise<void> {
+  await invoke("run_system_command_cmd", { id });
+}
+
 export async function searchClipboardFromSystem(
   query: string,
 ): Promise<AppInfo[]> {

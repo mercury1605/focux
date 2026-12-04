@@ -1,6 +1,6 @@
 import { LanguageCode, loadConfig } from "./config";
 
-type MessageKey =
+export type MessageKey =
   | "settings.title"
   | "settings.subtitle"
   | "settings.tab.appearance"
@@ -54,6 +54,17 @@ type MessageKey =
   | "search.tips.calc"
   | "search.mode.calc"
   | "search.copyFailed"
+  | "search.placeholder.system"
+  | "search.tips.system"
+  | "search.mode.system"
+  | "system.lock"
+  | "system.sleep"
+  | "system.restart"
+  | "system.shutdown"
+  | "system.signout"
+  | "system.emptyRecycleBin"
+  | "system.confirmAgain"
+  | "system.failed"
   | "search.deleteClipboard"
   | "search.noResults"
   | "search.kind"
@@ -110,7 +121,7 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.placeholder.clipboard": "Search clipboard history...",
     "search.placeholder.folders": "Search folders...",
     "search.placeholder.files": "Search files...  (! for full scan)",
-    "search.tips.apps": "↑↓ navigate  •  Enter open  •  @c clipboard  •  @d folders  •  @f files  •  = calculate",
+    "search.tips.apps": "↑↓ navigate  •  Enter open  •  @c clipboard  •  @d folders  •  @f files  •  @s system  •  = calculate",
     "search.tips.clipboard": "↑↓ navigate  •  Enter / Ctrl+C copy  •  Ctrl+D delete",
     "search.tips.folders": "↑↓ navigate  •  Enter open folder",
     "search.tips.files": "↑↓ navigate  •  Enter open  •  ! prefix for full drive scan",
@@ -122,6 +133,17 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.tips.calc": "Enter copy result  •  % remainder  •  ^ power",
     "search.mode.calc": "CALC",
     "search.copyFailed": "Could not copy",
+    "search.placeholder.system": "Search system commands...",
+    "search.tips.system": "↑↓ navigate  •  Enter run  •  Restart, Shut down, Sign out, Empty Recycle Bin need Enter twice",
+    "search.mode.system": "SYSTEM",
+    "system.lock": "Lock",
+    "system.sleep": "Sleep",
+    "system.restart": "Restart",
+    "system.shutdown": "Shut down",
+    "system.signout": "Sign out",
+    "system.emptyRecycleBin": "Empty Recycle Bin",
+    "system.confirmAgain": "Press Enter again to confirm",
+    "system.failed": "Command failed",
     "search.deleteClipboard": "Delete",
     "search.noResults": "No results found",
     "search.kind": "Kind",
@@ -177,7 +199,7 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.placeholder.clipboard": "Tìm trong lịch sử clipboard...",
     "search.placeholder.folders": "Tìm kiếm thư mục...",
     "search.placeholder.files": "Tìm kiếm tệp...  (! để quét toàn bộ)",
-    "search.tips.apps": "↑↓ điều hướng  •  Enter mở  •  @c clipboard  •  @d thư mục  •  @f tệp  •  = tính toán",
+    "search.tips.apps": "↑↓ điều hướng  •  Enter mở  •  @c clipboard  •  @d thư mục  •  @f tệp  •  @s hệ thống  •  = tính toán",
     "search.tips.clipboard": "↑↓ điều hướng  •  Enter / Ctrl+C sao chép  •  Ctrl+D xóa",
     "search.tips.folders": "↑↓ điều hướng  •  Enter mở thư mục",
     "search.tips.files": "↑↓ điều hướng  •  Enter mở  •  ! để quét toàn bộ ổ đĩa",
@@ -189,6 +211,17 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.tips.calc": "Enter sao chép kết quả  •  % chia lấy dư  •  ^ lũy thừa",
     "search.mode.calc": "TÍNH",
     "search.copyFailed": "Không sao chép được",
+    "search.placeholder.system": "Tìm lệnh hệ thống...",
+    "search.tips.system": "↑↓ điều hướng  •  Enter chạy  •  Khởi động lại, Tắt máy, Đăng xuất, Dọn thùng rác cần Enter hai lần",
+    "search.mode.system": "HỆ THỐNG",
+    "system.lock": "Khóa máy",
+    "system.sleep": "Ngủ",
+    "system.restart": "Khởi động lại",
+    "system.shutdown": "Tắt máy",
+    "system.signout": "Đăng xuất",
+    "system.emptyRecycleBin": "Dọn sạch thùng rác",
+    "system.confirmAgain": "Nhấn Enter lần nữa để xác nhận",
+    "system.failed": "Không chạy được lệnh",
     "search.deleteClipboard": "Xóa",
     "search.noResults": "Không có kết quả",
     "search.kind": "Loại",
