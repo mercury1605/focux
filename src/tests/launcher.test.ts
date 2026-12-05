@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { clip, hide, invoke, mockBackend, setSize } from "./setup";
+import { USAGE_KEY } from "../services/usage";
 
 const apps = ["Alpha", "Beta", "Gamma"].map((name) => ({
   name,
@@ -60,6 +61,7 @@ async function type(value: string) {
 
 beforeEach(async () => {
   vi.useFakeTimers();
+  localStorage.removeItem(USAGE_KEY);
   mockBackend(backend);
   document.getElementById("app-toast")?.remove();
   navigateTo("search");
@@ -256,6 +258,22 @@ test("a failed command shows a toast and keeps the launcher open", async () => {
   expect(argsOf("run_system_command_cmd")).toEqual([{ id: "empty-recycle-bin" }]);
   expect(toast()).toBe("Command failed");
   expect(hide).not.toHaveBeenCalled();
+});
+
+test("a launched app moves to the top of the default list", async () => {
+  await press("ArrowUp");
+  await press("Enter");
+  expect(argsOf("launch_app")).toEqual([{ path: "C:\\Gamma.exe" }]);
+  expect(titles()).toEqual(["Gamma", "Alpha", "Beta"]);
+});
+
+test("a launched app ranks first among short-query matches", async () => {
+  await type("a");
+  expect(titles()).toEqual(["Alpha", "Beta", "Gamma"]);
+  await press("ArrowUp");
+  await press("Enter");
+  await type("a");
+  expect(titles()).toEqual(["Gamma", "Alpha", "Beta"]);
 });
 
 test("Ctrl+D in @c removes the selected entry", async () => {

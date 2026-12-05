@@ -29,6 +29,7 @@ import { escapeHtml, showToast } from "../utils/html";
 import { getCurrentLanguage, t } from "../services/i18n";
 import { evaluate, formatResult } from "../utils/calc";
 import { needsConfirmation, searchSystemCommands } from "../services/systemCommands";
+import { recordLaunch, usageScores } from "../services/usage";
 
 const appWindow = getCurrentWindow();
 
@@ -147,27 +148,42 @@ function buildSearchIndex(apps: AppInfo[]) {
   });
 }
 
+// Most used first; apps with equal usage keep their order (Array.prototype.sort is stable).
+function byUsage(apps: AppInfo[], scores: Map<string, number>): AppInfo[] {
+  return [...apps].sort(
+    (a, b) => (scores.get(b.path) ?? 0) - (scores.get(a.path) ?? 0),
+  );
+}
+
 function searchApps(query: string): AppInfo[] {
   const q = query.trim();
+  const scores = usageScores();
   if (!q) {
-    return allApps.slice(0, MAX_VISIBLE_RESULTS);
+    return byUsage(allApps, scores).slice(0, MAX_VISIBLE_RESULTS);
   }
 
   // Với query rất ngắn, ưu tiên contains để cảm giác tức thì hơn
   if (q.length < 2) {
     const lower = q.toLowerCase();
-    return allApps
-      .filter((app) => app.name.toLowerCase().includes(lower))
-      .slice(0, MAX_VISIBLE_RESULTS);
+    const matches = allApps.filter((app) =>
+      app.name.toLowerCase().includes(lower),
+    );
+    return byUsage(matches, scores).slice(0, MAX_VISIBLE_RESULTS);
   }
 
   if (!appSearchIndex) {
     return [];
   }
 
+  // Fuse scores run from 0 (exact) to the 0.35 threshold. Usage lifts a match by at most 0.15:
+  // enough for a much-used app to beat a similar match, not a far better one.
+  const boost = (app: AppInfo) =>
+    Math.min(0.15, 0.05 * Math.log10(1 + (scores.get(app.path) ?? 0)));
   return appSearchIndex
     .search(q, { limit: MAX_VISIBLE_RESULTS })
-    .map((r) => r.item);
+    .map((r) => ({ app: r.item, rank: (r.score ?? 0) - boost(r.item) }))
+    .sort((a, b) => a.rank - b.rank)
+    .map((r) => r.app);
 }
 
 async function searchWithPrefix(query: string): Promise<AppInfo[]> {
@@ -455,7 +471,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   // 1. Tải dữ liệu ngầm từ Rust ngay khi màn hình khởi tạo
   allApps = await fetchAppsFromSystem();
   buildSearchIndex(allApps);
-  filteredApps = allApps.slice(0, MAX_VISIBLE_RESULTS);
+  filteredApps = searchApps("");
   selectedIndex = 0;
   renderSearchResultsAndPreview();
 
@@ -463,7 +479,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   const resetSearchUI = () => {
     armedCommand = null;
     searchInput.value = ""; // Xóa chữ trên thanh search
-    filteredApps = allApps.slice(0, MAX_VISIBLE_RESULTS); // Trả lại danh sách mặc định
+    filteredApps = searchApps(""); // Trả lại danh sách mặc định, app hay dùng lên đầu
     selectedIndex = 0; // Đưa highlight về mục trên cùng
     updateSearchModeUI("");
     renderSearchResultsAndPreview();
@@ -486,6 +502,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
     }
 
     await launchApp(selectedApp.path);
+    if (selectedApp.kind === "App") recordLaunch(selectedApp.path);
     resetSearchUI();
     await appWindow.hide();
   };
