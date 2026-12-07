@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { clip, hide, invoke, mockBackend, setSize } from "./setup";
+import { USAGE_KEY } from "../services/usage";
 
 const apps = ["Alpha", "Beta", "Gamma"].map((name) => ({
   name,
@@ -60,6 +61,7 @@ async function type(value: string) {
 
 beforeEach(async () => {
   vi.useFakeTimers();
+  localStorage.removeItem(USAGE_KEY);
   mockBackend(backend);
   document.getElementById("app-toast")?.remove();
   navigateTo("search");
@@ -172,6 +174,106 @@ test("Enter launches the selected app and hides the window", async () => {
   await press("Enter");
   expect(argsOf("launch_app")).toEqual([{ path: "C:\\Beta.exe" }]);
   expect(hide).toHaveBeenCalledOnce();
+});
+
+test("= shows the result and Enter copies it without hiding the window", async () => {
+  const writeText = vi.fn(async () => {});
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  await type("=2+3*4");
+  expect(titles()).toEqual(["14"]);
+  expect(document.getElementById("mode-badge")?.textContent).toBe("CALC");
+  await press("Enter");
+  expect(writeText).toHaveBeenCalledWith("14");
+  expect(document.getElementById("app-toast")?.textContent).toBe("Copied successfully");
+  expect(argsOf("launch_app")).toEqual([]);
+  expect(hide).not.toHaveBeenCalled();
+});
+
+test("an incomplete calculation shows no result", async () => {
+  await type("=2+");
+  expect(titles()).toEqual([]);
+});
+
+const toast = () => document.getElementById("app-toast")?.textContent;
+
+test("@s lists the system commands and filters them", async () => {
+  await type("@s");
+  expect(titles()).toEqual(["Lock", "Sleep", "Restart", "Shut down", "Sign out", "Empty Recycle Bin"]);
+  expect(document.getElementById("mode-badge")?.textContent).toBe("SYSTEM");
+  await type("@s lo");
+  expect(titles()).toEqual(["Lock"]);
+});
+
+test("Lock runs on one Enter and hides the launcher", async () => {
+  await type("@s lock");
+  await press("Enter");
+  expect(argsOf("run_system_command_cmd")).toEqual([{ id: "lock" }]);
+  expect(hide).toHaveBeenCalledOnce();
+});
+
+test("Restart runs only after a second Enter", async () => {
+  await type("@s restart");
+  await press("Enter");
+  expect(argsOf("run_system_command_cmd")).toEqual([]);
+  expect(toast()).toBe("Press Enter again to confirm");
+  expect(hide).not.toHaveBeenCalled();
+  await press("Enter");
+  expect(argsOf("run_system_command_cmd")).toEqual([{ id: "restart" }]);
+  expect(hide).toHaveBeenCalledOnce();
+});
+
+test("a held Enter does not confirm", async () => {
+  await type("@s shut");
+  await press("Enter");
+  await press("Enter", { repeat: true });
+  expect(argsOf("run_system_command_cmd")).toEqual([]);
+});
+
+test("moving the selection disarms the command", async () => {
+  await type("@s");
+  await press("ArrowDown");
+  await press("ArrowDown"); // Restart
+  await press("Enter");
+  await press("ArrowDown");
+  await press("ArrowUp");
+  await press("Enter");
+  expect(argsOf("run_system_command_cmd")).toEqual([]);
+});
+
+test("the confirmation expires after 3 seconds", async () => {
+  await type("@s sign");
+  await press("Enter");
+  await vi.advanceTimersByTimeAsync(3000);
+  await press("Enter");
+  expect(argsOf("run_system_command_cmd")).toEqual([]);
+  expect(toast()).toBe("Press Enter again to confirm");
+});
+
+test("a failed command shows a toast and keeps the launcher open", async () => {
+  mockBackend({ ...backend, run_system_command_cmd: new Error("denied") });
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  await type("@s empty");
+  await press("Enter");
+  await press("Enter");
+  expect(argsOf("run_system_command_cmd")).toEqual([{ id: "empty-recycle-bin" }]);
+  expect(toast()).toBe("Command failed");
+  expect(hide).not.toHaveBeenCalled();
+});
+
+test("a launched app moves to the top of the default list", async () => {
+  await press("ArrowUp");
+  await press("Enter");
+  expect(argsOf("launch_app")).toEqual([{ path: "C:\\Gamma.exe" }]);
+  expect(titles()).toEqual(["Gamma", "Alpha", "Beta"]);
+});
+
+test("a launched app ranks first among short-query matches", async () => {
+  await type("a");
+  expect(titles()).toEqual(["Alpha", "Beta", "Gamma"]);
+  await press("ArrowUp");
+  await press("Enter");
+  await type("a");
+  expect(titles()).toEqual(["Gamma", "Alpha", "Beta"]);
 });
 
 test("Ctrl+D in @c removes the selected entry", async () => {

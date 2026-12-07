@@ -1,5 +1,5 @@
 use super::apps::AppInfo;
-use super::index::{Index, IndexOptions};
+use super::index::{live_depth, merge_changes, Change, Entry, Index, IndexOptions};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use directories::UserDirs;
 use image::{DynamicImage, ImageOutputFormat};
@@ -11,10 +11,12 @@ use std::io::Read;
 use std::path::Path;
 use std::sync::{Mutex, OnceLock, RwLock};
 use std::thread;
-use std::time::UNIX_EPOCH;
+use std::time::{Duration, UNIX_EPOCH};
 use walkdir::WalkDir;
 
 const MAX_FILE_RESULTS: usize = 200;
+const FAST_MAX_AGE: Duration = Duration::from_secs(10 * 60);
+const FULL_MAX_AGE: Duration = Duration::from_secs(30 * 60);
 const SEED_FILE_LIMIT: usize = 200;
 const MAX_TEXT_PREVIEW_BYTES: usize = 16 * 1024;
 const MAX_IMAGE_PREVIEW_BYTES: u64 = 12 * 1024 * 1024;
@@ -47,6 +49,28 @@ struct FileEntry {
     path_lower: String,
     modified_unix: u64,
     size_bytes: u64,
+}
+
+impl Entry for FileEntry {
+    fn key(&self) -> &str {
+        &self.path_lower
+    }
+    fn modified_unix(&self) -> u64 {
+        self.modified_unix
+    }
+}
+
+fn file_entry(path: &Path) -> Option<FileEntry> {
+    let name = path.file_name()?.to_str()?.to_string();
+    let path_string = path.to_string_lossy().to_string();
+    Some(FileEntry {
+        name_lower: name.to_lowercase(),
+        name,
+        path_lower: path_string.to_lowercase(),
+        path: path_string,
+        modified_unix: path_modified_unix(path),
+        size_bytes: path.metadata().map(|m| m.len()).unwrap_or(0),
+    })
 }
 
 static IMAGE_PREVIEW_CACHE: OnceLock<Mutex<HashMap<String, ImagePreviewCacheEntry>>> =
@@ -358,7 +382,8 @@ impl FileIndex {
 
     fn ensure_indexing(&'static self, full: bool) {
         // Seed quick results so the first query is responsive.
-        let generation = self.index(full).begin(|| {
+        let max_age = if full { FULL_MAX_AGE } else { FAST_MAX_AGE };
+        let generation = self.index(full).begin_or_refresh(max_age, || {
             let fast = if full {
                 self.fast
                     .read(|entries| entries.to_vec())
@@ -384,6 +409,59 @@ impl FileIndex {
             });
         }
     }
+
+    fn apply_changes(&self, root: &Path, changes: &[Change]) {
+        let options = self
+            .options
+            .read()
+            .map(|o| *o)
+            .unwrap_or(IndexOptions::DEFAULT);
+        let mut removed = Vec::new();
+        let mut added = Vec::new();
+
+        for change in changes {
+            let path = change.path.as_path();
+            let Some(depth) = live_depth(root, path, options.max_depth, should_skip_dir_name)
+            else {
+                continue;
+            };
+            if !path.exists() {
+                removed.push(path.to_string_lossy().to_lowercase());
+            } else if path.is_file() {
+                added.extend(file_entry(path));
+            } else if change.created
+                && path.is_dir()
+                && !path
+                    .file_name()
+                    .and_then(|n| n.to_str())
+                    .is_none_or(should_skip_dir_name)
+            {
+                let dir = path.to_string_lossy().to_string();
+                let rest = options.max_depth - depth;
+                added.extend(collect_file_entries(
+                    &[dir],
+                    Some(rest),
+                    options.max_entries,
+                    || true,
+                ));
+            }
+        }
+
+        if !removed.is_empty() || !added.is_empty() {
+            self.fast
+                .update(|entries| merge_changes(entries, &removed, added, options.max_entries));
+        }
+    }
+}
+
+/// Applies changes the file watcher saw under `root` to the fast index (see `watch.rs`).
+pub fn apply_changes(root: &Path, changes: &[Change]) {
+    FILES.apply_changes(root, changes);
+}
+
+/// Makes the next fast search rescan, after the watcher missed changes.
+pub fn mark_stale() {
+    FILES.fast.mark_stale();
 }
 
 pub fn set_file_index_options(max_depth: usize, max_entries: usize) -> Result<bool, String> {
@@ -608,9 +686,12 @@ pub fn search_files(query: &str) -> Result<Vec<AppInfo>, String> {
     let (is_full_scan, q) = parse_query(query);
 
     FILES.ensure_indexing(is_full_scan);
-    FILES
+    let mut results = FILES
         .index(is_full_scan)
-        .read(|entries| rank_entries(entries, &q))
+        .read(|entries| rank_entries(entries, &q))?;
+    // The index may still list files deleted since the last scan.
+    results.retain(|r| Path::new(&r.path).exists());
+    Ok(results)
 }
 
 #[cfg(test)]
@@ -835,7 +916,10 @@ mod tests {
     fn scan_finishing_after_an_option_change_is_discarded() {
         for full in [false, true] {
             let (index, _dir, roots) = test_index();
-            let old = index.index(full).begin(Vec::new).unwrap();
+            let old = index
+                .index(full)
+                .begin_or_refresh(FAST_MAX_AGE, Vec::new)
+                .unwrap();
             let stale = index.collect(full, old, &roots);
             assert_eq!(stale.len(), 2);
 
@@ -843,7 +927,10 @@ mod tests {
             assert!(!index.index(full).publish(old, stale));
             assert!(found(&index, full).is_empty());
 
-            let new = index.index(full).begin(Vec::new).unwrap();
+            let new = index
+                .index(full)
+                .begin_or_refresh(FAST_MAX_AGE, Vec::new)
+                .unwrap();
             index.scan(full, new, &roots);
             let want: &[&str] = if full {
                 &["e-deep", "e-top"]
@@ -858,7 +945,10 @@ mod tests {
     fn scan_stops_visiting_entries_once_outdated() {
         for full in [false, true] {
             let (index, _dir, roots) = test_index();
-            let old = index.index(full).begin(Vec::new).unwrap();
+            let old = index
+                .index(full)
+                .begin_or_refresh(FAST_MAX_AGE, Vec::new)
+                .unwrap();
             index.set_options(1, 5_000).unwrap();
             assert!(index.collect(full, old, &roots).is_empty());
         }
@@ -868,9 +958,9 @@ mod tests {
     fn unchanged_options_keep_index_and_running_scan() {
         let (index, _dir, roots) = test_index();
         index.set_options(20, 200_000).unwrap();
-        let fast = index.fast.begin(Vec::new).unwrap();
+        let fast = index.fast.begin_or_refresh(FAST_MAX_AGE, Vec::new).unwrap();
         index.scan(false, fast, &roots);
-        let full = index.full.begin(Vec::new).unwrap();
+        let full = index.full.begin_or_refresh(FAST_MAX_AGE, Vec::new).unwrap();
 
         index.set_options(20, 200_000).unwrap();
         index.set_options(99, usize::MAX).unwrap();
@@ -883,10 +973,62 @@ mod tests {
     fn changing_only_depth_or_only_limit_resets() {
         for (depth, limit) in [(7, 25_000), (6, 25_001)] {
             let (index, _dir, roots) = test_index();
-            let generation = index.fast.begin(Vec::new).unwrap();
+            let generation = index.fast.begin_or_refresh(FAST_MAX_AGE, Vec::new).unwrap();
             index.scan(false, generation, &roots);
             index.set_options(depth, limit).unwrap();
             assert!(found(&index, false).is_empty());
         }
+    }
+
+    fn change(path: std::path::PathBuf, created: bool) -> Change {
+        Change { path, created }
+    }
+
+    #[test]
+    fn live_changes_add_new_files_and_drop_deleted_folders_contents() {
+        let (index, dir, roots) = test_index();
+        let generation = index.fast.begin_or_refresh(FAST_MAX_AGE, Vec::new).unwrap();
+        index.scan(false, generation, &roots);
+        let root = dir.0.as_path();
+
+        dir.write("e-new.txt", b"");
+        dir.write("moved/e-inside.txt", b"");
+        dir.write("node_modules/e-skip.js", b"");
+        index.apply_changes(
+            root,
+            &[
+                change(root.join("e-new.txt"), true),
+                change(root.join("moved"), true),
+                change(root.join("node_modules"), true),
+                change(root.join("node_modules").join("e-skip.js"), true),
+            ],
+        );
+        assert_eq!(
+            found(&index, false),
+            ["e-deep", "e-inside.txt", "e-new.txt", "e-top"]
+        );
+
+        fs::remove_dir_all(root.join("sub")).unwrap();
+        fs::remove_file(root.join("e-new.txt")).unwrap();
+        index.apply_changes(
+            root,
+            &[
+                change(root.join("sub"), false),
+                change(root.join("e-new.txt"), false),
+            ],
+        );
+        assert_eq!(found(&index, false), ["e-inside.txt", "e-top"]);
+    }
+
+    #[test]
+    fn modified_folder_is_not_walked_again() {
+        let (index, dir, roots) = test_index();
+        let generation = index.fast.begin_or_refresh(FAST_MAX_AGE, Vec::new).unwrap();
+        index.scan(false, generation, &roots);
+        let root = dir.0.as_path();
+
+        dir.write("sub/e-later", b"");
+        index.apply_changes(root, &[change(root.join("sub"), false)]);
+        assert_eq!(found(&index, false), ["e-deep", "e-top"]);
     }
 }

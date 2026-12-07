@@ -12,18 +12,24 @@ import {
   getAppIconFromSystem,
   getFilePreviewFromSystem,
   launchApp,
+  runSystemCommand,
   searchClipboardFromSystem,
   searchFilesFromSystem,
   searchFoldersFromSystem,
 } from "../services/commands";
 import { iconFor, renderResultsList } from "../components/resultList";
 import {
+  CALC_PREFIX,
   CLIPBOARD_SEARCH_PREFIX,
   FILE_SEARCH_PREFIX,
   FOLDER_SEARCH_PREFIX,
+  SYSTEM_SEARCH_PREFIX,
 } from "../utils/constants";
 import { escapeHtml, showToast } from "../utils/html";
 import { getCurrentLanguage, t } from "../services/i18n";
+import { evaluate, formatResult } from "../utils/calc";
+import { needsConfirmation, searchSystemCommands } from "../services/systemCommands";
+import { recordLaunch, usageScores } from "../services/usage";
 
 const appWindow = getCurrentWindow();
 
@@ -42,13 +48,20 @@ const MAX_VISIBLE_RESULTS = 40;
 const MAX_ICON_CACHE_SIZE = 500;
 const MAX_FILE_PREVIEW_CACHE_SIZE = 100;
 
-type SearchMode = "apps" | "clipboard" | "folders" | "files";
+type SearchMode = "apps" | "clipboard" | "folders" | "files" | "calc" | "system";
+
+// A system command waiting for its confirming Enter. Any other key, typing, a click or a reset
+// clears it; it also expires after CONFIRM_WINDOW_MS.
+let armedCommand: { id: string; at: number } | null = null;
+const CONFIRM_WINDOW_MS = 3000;
 
 function detectMode(query: string): SearchMode {
   const q = query.trim();
   if (q.startsWith(CLIPBOARD_SEARCH_PREFIX)) return "clipboard";
   if (q.startsWith(FOLDER_SEARCH_PREFIX)) return "folders";
   if (q.startsWith(FILE_SEARCH_PREFIX)) return "files";
+  if (q.startsWith(SYSTEM_SEARCH_PREFIX)) return "system";
+  if (q.startsWith(CALC_PREFIX)) return "calc";
   return "apps";
 }
 
@@ -57,6 +70,8 @@ const MODE_KEYS: Record<SearchMode, { placeholder: Parameters<typeof t>[0]; tips
   clipboard: { placeholder: "search.placeholder.clipboard", tips: "search.tips.clipboard", badge: "search.mode.clipboard" },
   folders:   { placeholder: "search.placeholder.folders",   tips: "search.tips.folders",   badge: "search.mode.folders" },
   files:     { placeholder: "search.placeholder.files",     tips: "search.tips.files",     badge: "search.mode.files" },
+  calc:      { placeholder: "search.placeholder.calc",      tips: "search.tips.calc",      badge: "search.mode.calc" },
+  system:    { placeholder: "search.placeholder.system",    tips: "search.tips.system",    badge: "search.mode.system" },
 };
 
 function updateSearchModeUI(query: string) {
@@ -71,6 +86,17 @@ function updateSearchModeUI(query: string) {
   if (badge) badge.textContent = t(keys.badge, lang);
   if (tips)  tips.textContent  = t(keys.tips, lang);
   if (input) input.placeholder = t(keys.placeholder, lang);
+}
+
+async function copyCalcResult(item: AppInfo): Promise<void> {
+  const lang = getCurrentLanguage();
+  try {
+    await navigator.clipboard.writeText(item.name);
+    showToast(t("search.copySuccess", lang));
+  } catch (error) {
+    console.error("Could not copy the result:", error);
+    showToast(t("search.copyFailed", lang));
+  }
 }
 
 // Copies the original entry held by the backend; the preview here may be truncated or a thumbnail.
@@ -122,27 +148,42 @@ function buildSearchIndex(apps: AppInfo[]) {
   });
 }
 
+// Most used first; apps with equal usage keep their order (Array.prototype.sort is stable).
+function byUsage(apps: AppInfo[], scores: Map<string, number>): AppInfo[] {
+  return [...apps].sort(
+    (a, b) => (scores.get(b.path) ?? 0) - (scores.get(a.path) ?? 0),
+  );
+}
+
 function searchApps(query: string): AppInfo[] {
   const q = query.trim();
+  const scores = usageScores();
   if (!q) {
-    return allApps.slice(0, MAX_VISIBLE_RESULTS);
+    return byUsage(allApps, scores).slice(0, MAX_VISIBLE_RESULTS);
   }
 
   // Với query rất ngắn, ưu tiên contains để cảm giác tức thì hơn
   if (q.length < 2) {
     const lower = q.toLowerCase();
-    return allApps
-      .filter((app) => app.name.toLowerCase().includes(lower))
-      .slice(0, MAX_VISIBLE_RESULTS);
+    const matches = allApps.filter((app) =>
+      app.name.toLowerCase().includes(lower),
+    );
+    return byUsage(matches, scores).slice(0, MAX_VISIBLE_RESULTS);
   }
 
   if (!appSearchIndex) {
     return [];
   }
 
+  // Fuse scores run from 0 (exact) to the 0.35 threshold. Usage lifts a match by at most 0.15:
+  // enough for a much-used app to beat a similar match, not a far better one.
+  const boost = (app: AppInfo) =>
+    Math.min(0.15, 0.05 * Math.log10(1 + (scores.get(app.path) ?? 0)));
   return appSearchIndex
     .search(q, { limit: MAX_VISIBLE_RESULTS })
-    .map((r) => r.item);
+    .map((r) => ({ app: r.item, rank: (r.score ?? 0) - boost(r.item) }))
+    .sort((a, b) => a.rank - b.rank)
+    .map((r) => r.app);
 }
 
 async function searchWithPrefix(query: string): Promise<AppInfo[]> {
@@ -161,6 +202,16 @@ async function searchWithPrefix(query: string): Promise<AppInfo[]> {
   if (q.startsWith(FILE_SEARCH_PREFIX)) {
     const fileQuery = q.slice(FILE_SEARCH_PREFIX.length).trim();
     return searchFilesFromSystem(fileQuery);
+  }
+
+  if (q.startsWith(SYSTEM_SEARCH_PREFIX)) {
+    const commandQuery = q.slice(SYSTEM_SEARCH_PREFIX.length);
+    return searchSystemCommands(commandQuery, getCurrentLanguage());
+  }
+
+  if (q.startsWith(CALC_PREFIX)) {
+    const value = evaluate(q.slice(CALC_PREFIX.length));
+    return value === null ? [] : [{ name: formatResult(value), path: "", kind: "Calc" }];
   }
 
   return searchApps(q);
@@ -317,7 +368,9 @@ function renderPreviewPane(app: AppInfo | null) {
   const metric =
     app.kind === "Clipboard"
       ? formatCharCount(app.charCount)
-      : formatResultSize(app.sizeBytes);
+      : app.kind === "Calc" || app.kind === "System"
+        ? ""
+        : formatResultSize(app.sizeBytes);
 
   const clipboardPreview =
     app.kind !== "Clipboard"
@@ -418,14 +471,15 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   // 1. Tải dữ liệu ngầm từ Rust ngay khi màn hình khởi tạo
   allApps = await fetchAppsFromSystem();
   buildSearchIndex(allApps);
-  filteredApps = allApps.slice(0, MAX_VISIBLE_RESULTS);
+  filteredApps = searchApps("");
   selectedIndex = 0;
   renderSearchResultsAndPreview();
 
   // --- THÊM HÀM RESET TRẠNG THÁI UI Ở ĐÂY ---
   const resetSearchUI = () => {
+    armedCommand = null;
     searchInput.value = ""; // Xóa chữ trên thanh search
-    filteredApps = allApps.slice(0, MAX_VISIBLE_RESULTS); // Trả lại danh sách mặc định
+    filteredApps = searchApps(""); // Trả lại danh sách mặc định, app hay dùng lên đầu
     selectedIndex = 0; // Đưa highlight về mục trên cùng
     updateSearchModeUI("");
     renderSearchResultsAndPreview();
@@ -438,10 +492,50 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       await copyClipboardEntry(selectedApp);
       return;
     }
+    if (selectedApp.kind === "Calc") {
+      await copyCalcResult(selectedApp);
+      return;
+    }
+    if (selectedApp.kind === "System" && selectedApp.entryId) {
+      await runSystemEntry(selectedApp.entryId);
+      return;
+    }
 
     await launchApp(selectedApp.path);
+    if (selectedApp.kind === "App") recordLaunch(selectedApp.path);
     resetSearchUI();
     await appWindow.hide();
+  };
+
+  const runSystemEntry = async (id: string) => {
+    const lang = getCurrentLanguage();
+    const confirm = needsConfirmation(id);
+    const confirmed =
+      armedCommand?.id === id && Date.now() - armedCommand.at < CONFIRM_WINDOW_MS;
+    if (confirm && !confirmed) {
+      armedCommand = { id, at: Date.now() };
+      showToast(t("system.confirmAgain", lang));
+      return;
+    }
+    armedCommand = null;
+
+    // Lock and Sleep (the commands without confirmation) take the screen away, and Sleep only
+    // returns after the PC wakes up: hide first. The others hide once they have started.
+    if (!confirm) {
+      resetSearchUI();
+      await appWindow.hide();
+    }
+    try {
+      await runSystemCommand(id);
+    } catch (error) {
+      console.error("System command failed:", error);
+      showToast(t("system.failed", lang));
+      return;
+    }
+    if (confirm) {
+      resetSearchUI();
+      await appWindow.hide();
+    }
   };
 
   // Mouse: click selects, double-click opens. Focus stays in the search bar.
@@ -454,6 +548,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   resultsList?.addEventListener("click", (e) => {
     const index = indexFromEvent(e);
     if (index == null || index === selectedIndex) return;
+    armedCommand = null; // a different item: the armed command no longer applies
     selectedIndex = index;
     renderSearchResultsAndPreview();
   });
@@ -476,6 +571,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   setupSearchBar(searchInput, handleSearch);
 
   searchInput.addEventListener("input", () => {
+    armedCommand = null;
     updateSearchModeUI(searchInput.value);
   });
   updateSearchModeUI("");
@@ -483,6 +579,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   // LẮNG NGHE ĐIỀU HƯỚNG BÀN PHÍM
   searchInput.addEventListener("keydown", async (e) => {
     const selected = filteredApps[selectedIndex];
+    if (e.key !== "Enter") armedCommand = null;
 
     if (
       e.ctrlKey &&
@@ -534,6 +631,8 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       renderSearchResultsAndPreview();
     } else if (e.key === "Enter") {
       e.preventDefault();
+      // A held Enter repeats: it must never confirm a system command.
+      if (e.repeat && selected?.kind === "System") return;
       await openSelected();
     }
   });

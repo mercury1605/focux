@@ -25,8 +25,6 @@ test.each([
   ["advanced", "language", "fr", "en"],
   ["advanced", "language", "toString", "en"],
   ["appearance", "theme", "neon", "default"],
-  ["appearance", "startupResolution", 5, "800x600"],
-  ["appearance", "startupResolution", "0x0", "800x600"],
   ["appearance", "textRed", "abc", 0.84],
   ["appearance", "textOpacity", null, 1],
   ["advanced", "indexDepth", "abc", 6],
@@ -52,12 +50,17 @@ test.each([
 
 test.each([
   ["appearance", "theme", "aurora"],
-  ["appearance", "startupResolution", "1024x768"],
   ["advanced", "language", "vi"],
   ["advanced", "launchWithWindows", true],
   ["shortcut", "openSettingsShortcut", "Ctrl+,"],
 ])("valid %s.%s = %j is kept", (section, key, value) => {
   expect(normalize({ [section]: { [key]: value } })[section][key]).toBe(value);
+});
+
+test("removed startupResolution in an old config is dropped", () => {
+  expect(normalize({ appearance: { startupResolution: "800x600" } })).toEqual(
+    DEFAULT_CONFIG,
+  );
 });
 
 test.each([[null], ["text"], [5], [{ advanced: null }]])(

@@ -26,4 +26,5 @@ No CSP or Tauri permission widening. Clipboard data stays in memory with bounded
 Index option race, startup resize permission, Vietnamese label, clipboard persistence, reset badge.
 
 ## Open questions
-Coverage threshold in CI: not decided, so none is enforced.
+Coverage threshold in CI: decided 2026-12-05, none. Tests are written per behavior; a percentage
+gate is easy to satisfy with empty tests and would need `@vitest/coverage-v8` and `cargo-llvm-cov`.

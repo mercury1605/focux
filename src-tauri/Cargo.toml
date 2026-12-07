@@ -1,6 +1,6 @@
 [package]
 name = "focux"
-version = "0.2.0"
+version = "0.3.0"
 description = "A Tauri App"
 authors = ["you"]
 edition = "2021"
@@ -30,6 +30,7 @@ base64 = "0.22.1"
 # THÊM MỚI:
 image = "0.24"
 arboard = "3.4.1"
+notify = "9"
 
 [dependencies.windows]
 version = "0.52"
@@ -40,6 +41,8 @@ features = [
     "Win32_System_Com",
     "Win32_System_DataExchange",
     "Win32_System_Memory",
+    "Win32_System_Power",
+    "Win32_System_Shutdown",
     "Win32_UI_Shell",
     "Win32_UI_WindowsAndMessaging",
 ]
