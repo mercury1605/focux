@@ -9,7 +9,7 @@ This file provides guidance to Claude Code (claude.ai/code) when working with co
 npm run tauri dev
 
 # Production build
-npm run build && npm run tauri build
+npm run tauri build
 
 # Fast check: tsc + cargo check (no linking needed)
 npm run check
@@ -40,23 +40,28 @@ Focux is a keyboard-first desktop launcher built with **Tauri 2**. It has two la
 
 - `lib.rs` — entry point; registers all Tauri commands and sets up the `Alt+Space` global shortcut and autostart plugin.
 - `commands/app_cmd.rs` — thin wrapper layer. Each `#[tauri::command]` function here delegates directly to a `system/` module. Adding a new command requires registering it in both this file and `lib.rs`'s `invoke_handler!`.
-- `system/` — six domain modules, plus `index` (shared background-scan state used by `folders` and `files`) and `watch` (file watcher that keeps the fast folder/file indexes current for key user folders; other roots refresh by age on search):
-  - `apps` — enumerates installed Windows apps (Start Menu, Desktop, `.lnk` resolution)
+- `system/` — seven domain modules, plus `index` (shared background-scan state used by `folders` and `files`) and `watch` (file watcher that keeps the fast folder/file indexes current for key user folders; other roots refresh by age on search):
+  - `apps` — enumerates Start Menu and Desktop entries
   - `folders` — background-indexed folder search with configurable depth/limit
   - `files` — two-tier background file indexing (fast: user dirs at limited depth; full: all drives, triggered by `!` prefix in query)
-  - `clipboard` — reads Windows clipboard history
+  - `clipboard` — polls the system clipboard and keeps its own in-memory history (100 entries; content marked sensitive is skipped)
   - `icon` — extracts `.exe`/`.lnk` icons as base64, with in-memory cache
   - `config_store` — reads/writes `config.json` and user assets (background images, fonts) under the Tauri app data directory (`com.nguyen.focux`)
+  - `power` — runs the `@s` system commands (fixed list of ids)
 
 ### TypeScript frontend (`src/`)
 
 - `main.ts` — bootstraps the app: sets CSS variables, initializes config, applies folder index options, then renders the first view. Acts as a simple two-state router (`search` | `settings`).
-- `views/searchView.ts` — the main view. Holds all search state (`allApps`, `filteredApps`, `selectedIndex`). Dispatches to the correct backend based on query prefix; icon and file-preview hydration happen lazily after render.
+- `views/searchView.ts` — the main view. Holds all search state (`allApps`, `filteredApps`, `selectedIndex`). Dispatches by query prefix (backend, or frontend-only for `=` and `@s` listing); icon and file-preview hydration happen lazily after render.
 - `views/settingsView.ts` — settings UI with three tabs (Appearance, Advanced, Shortcut).
-- `services/commands.ts` — typed wrappers around every `invoke()` call. This is the only place that calls Tauri commands. The `AppInfo` interface here mirrors the Rust `AppInfo` struct exactly.
-- `services/config.ts` — in-memory config with localStorage persistence; `applyConfigToUI` applies theme/font/etc. to the DOM.
+- `services/commands.ts` — typed wrappers around `invoke()` calls (config and asset commands are still invoked from `config.ts`). The `AppInfo` interface here mirrors the Rust `AppInfo` struct exactly.
+- `services/config.ts` — in-memory config persisted to `config.json` in the app data directory, with a localStorage copy as fallback; `applyConfigToUI` applies theme/font/etc. to the DOM.
 - `services/i18n.ts` — simple key-value i18n for English and Vietnamese.
-- `utils/constants.ts` — search mode prefixes (`@d` folders, `@c` clipboard, `@f` files), layout constants, and SVG icon data URIs.
+- `services/systemCommands.ts` — the `@s` command list and which ones need a confirming Enter.
+- `services/usage.ts` — app launch history (localStorage) used to rank apps.
+- `components/` — search input wiring and result list rendering.
+- `utils/constants.ts` — search mode prefixes (`@d` folders, `@c` clipboard, `@f` files, `@s` system, `=` calculator), layout constants, and SVG icon data URIs.
+- `utils/calc.ts` — expression parser for `=` mode (no `eval`).
 
 ### Data flow
 
@@ -74,6 +79,6 @@ All Rust ↔ TS data exchange uses the `AppInfo` shape. When adding fields, upda
 ## Key conventions
 
 - New Rust commands: implement in `system/`, expose via `commands/app_cmd.rs`, register in `lib.rs` `invoke_handler!`.
-- The frontend never calls `invoke()` directly — all Tauri calls go through `src/services/commands.ts`.
-- User config and uploaded assets live under the Tauri app data directory, not the project directory. Use `AppHandle` to resolve paths via `tauri_plugin_fs` or `app.path()`.
+- New `invoke()` calls go in `src/services/commands.ts`, not in views or components.
+- User config and uploaded assets live under the Tauri app data directory, not the project directory. Use `AppHandle` and `app.path()` to resolve paths.
 - Language is stored in config; always pass `getCurrentLanguage()` to `t()` calls rather than caching the language at module load time.

@@ -26,13 +26,14 @@ Against PowerToys Run, Flow Launcher and Windows Search, Focux competes on:
 
 ## Operating Context
 
-- Summoned with `Alt + Space`, hidden with `Esc` or after launching something. A frameless, transparent, fixed-size window (default 800×600) over whatever the user was doing.
-- Single input with prefix modes: none = apps, `@d` folders, `@f` files (`!` for a full drive scan), `@c` clipboard.
+- Summoned with `Alt + Space`, hidden with `Esc` or after launching something. A frameless, transparent, fixed-size window (800×650) over whatever the user was doing.
+- Single input with prefix modes: none = apps, `@d` folders, `@f` files (`!` after `@d` or `@f` for a full drive scan), `@c` clipboard, `@s` system commands, `=` calculator.
 - Two-pane result view: list on the left, preview on the right. Settings is a second screen (`Ctrl + S` by default).
 
 ## Capabilities and Constraints
 
 - Fuzzy app search over Start Menu and Desktop entries (with `.lnk` resolution and extracted icons); background-indexed folder and file search; Windows clipboard history with text/image preview, copy and delete.
+- Apps are ranked by launch frequency and recency. System commands (lock, sleep, restart, shut down, sign out, empty recycle bin), with a second Enter for destructive ones. Inline calculator.
 - User personalisation: three themes (default, sky, aurora), text colour and opacity, a custom background image with blur and opacity, a custom app font. These are features to preserve, not the product's differentiator.
 - Config and uploaded assets live in the Tauri app data directory; config can be exported and imported as JSON.
 - Optional launch with Windows; configurable index depth and limit.
