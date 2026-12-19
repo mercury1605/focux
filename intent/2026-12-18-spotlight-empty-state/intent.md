@@ -12,7 +12,8 @@ every open, and users who just want to type a query see a list they did not ask 
 - Clearing the query back to empty hides the list again.
 - A bare prefix (`@d`, `@c`, `@f`, `@s`, `=`) counts as typed: its list or hint shows at once.
 - Clicking the transparent area around the launcher hides it.
-- Losing focus hides the launcher, and the app no longer shows its window by itself at startup:
+- Settings stays on top and is hidden only by pressing the global shortcut again.
+- Losing focus hides the launcher (search view), and the app no longer shows its window by itself at startup:
   restore the blur `hide()` and remove the temporary `appWindow.show()` in `src/main.ts`.
 - Reopening the launcher always starts in the bar-only state, with an empty query.
 - The window stays 800x650 and transparent. The list is hidden in the UI (CSS/DOM), not by resizing.
