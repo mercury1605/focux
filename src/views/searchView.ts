@@ -33,6 +33,9 @@ import { recordLaunch, usageScores } from "../services/usage";
 
 const appWindow = getCurrentWindow();
 
+// Clears the query and closes the panel; assigned once the search view is on screen.
+export let resetSearchUI: () => void = () => {};
+
 // Biến lưu trữ (State) của màn hình Search
 let allApps: AppInfo[] = []; // Chứa toàn bộ app lấy từ hệ thống
 let filteredApps: AppInfo[] = []; // Chứa app đang hiển thị
@@ -158,9 +161,8 @@ function byUsage(apps: AppInfo[], scores: Map<string, number>): AppInfo[] {
 function searchApps(query: string): AppInfo[] {
   const q = query.trim();
   const scores = usageScores();
-  if (!q) {
-    return byUsage(allApps, scores).slice(0, MAX_VISIBLE_RESULTS);
-  }
+  // Nothing typed, nothing listed: the panel is closed, so nothing hidden may be launched.
+  if (!q) return [];
 
   // Với query rất ngắn, ưu tiên contains để cảm giác tức thì hơn
   if (q.length < 2) {
@@ -226,6 +228,9 @@ function scrollActiveResultIntoView() {
 }
 
 function renderSearchResultsAndPreview() {
+  // Only the search bar is shown until something is typed.
+  const input = document.getElementById("search-bar") as HTMLInputElement | null;
+  document.getElementById("app")?.classList.toggle("collapsed", !input?.value.trim());
   const active = renderResultsList("results-list", filteredApps, selectedIndex);
   renderPreviewPane(active);
   scrollActiveResultIntoView();
@@ -437,7 +442,7 @@ export function getSearchView(): string {
   const lang = getCurrentLanguage();
 
   return `
-    <div id="app">
+    <div id="app" class="collapsed">
       <div class="search-container">
         <div class="search-input-wrapper">
           <input type="text" id="search-bar" aria-label="${t("search.placeholder.apps", lang)}" placeholder="${t("search.placeholder.apps", lang)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" autofocus />
@@ -468,22 +473,22 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   searchInput.setAttribute("spellcheck", "false");
   searchInput.setAttribute("name", "focux-search");
 
-  // 1. Tải dữ liệu ngầm từ Rust ngay khi màn hình khởi tạo
-  allApps = await fetchAppsFromSystem();
-  buildSearchIndex(allApps);
-  filteredApps = searchApps("");
-  selectedIndex = 0;
-  renderSearchResultsAndPreview();
-
-  // --- THÊM HÀM RESET TRẠNG THÁI UI Ở ĐÂY ---
-  const resetSearchUI = () => {
+  resetSearchUI = () => {
     armedCommand = null;
     searchInput.value = ""; // Xóa chữ trên thanh search
-    filteredApps = searchApps(""); // Trả lại danh sách mặc định, app hay dùng lên đầu
+    filteredApps = [];
     selectedIndex = 0; // Đưa highlight về mục trên cùng
     updateSearchModeUI("");
     renderSearchResultsAndPreview();
   };
+
+  // 1. Tải dữ liệu ngầm từ Rust ngay khi màn hình khởi tạo
+  allApps = await fetchAppsFromSystem();
+  buildSearchIndex(allApps);
+  // Text may have been typed while the apps were loading.
+  filteredApps = await searchWithPrefix(searchInput.value.trim());
+  selectedIndex = 0;
+  renderSearchResultsAndPreview();
 
   const openSelected = async () => {
     const selectedApp = filteredApps[selectedIndex];
@@ -573,8 +578,14 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   searchInput.addEventListener("input", () => {
     armedCommand = null;
     updateSearchModeUI(searchInput.value);
+    // Closing does not wait for the debounce.
+    if (!searchInput.value.trim()) {
+      filteredApps = [];
+      selectedIndex = 0;
+      renderSearchResultsAndPreview();
+    }
   });
-  updateSearchModeUI("");
+  updateSearchModeUI(searchInput.value);
 
   // LẮNG NGHE ĐIỀU HƯỚNG BÀN PHÍM
   searchInput.addEventListener("keydown", async (e) => {

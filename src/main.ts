@@ -11,7 +11,7 @@ import {
   RESULTS_WIDTH_PERCENT,
   PREVIEW_WIDTH_PERCENT,
 } from "./utils/constants";
-import { getSearchView, initSearchLogic } from "./views/searchView";
+import { getSearchView, initSearchLogic, resetSearchUI } from "./views/searchView";
 import { getSettingsView, initSettingsLogic } from "./views/settingsView";
 import {
   applyConfigToUI,
@@ -30,7 +30,6 @@ const appContainer = document.getElementById("app-container") as HTMLElement;
 let currentView: "search" | "settings" = "search";
 
 // --- 1. SETUP CSS VARIABLES ---
-appWindow.show(); // TẠM THỜI BẬT LÊN ĐỂ CODE UI
 void appWindow.setResizable(WINDOW_RESIZABLE);
 
 // Set CSS variables thẳng vào appContainer (hoặc document.documentElement)
@@ -73,7 +72,19 @@ document.addEventListener("keydown", (e) => {
 });
 
 // --- 3. GLOBAL WINDOW FOCUS LOGIC ---
-appWindow.onFocusChanged(async ({ payload: focused }) => {
+// Settings stays open (its file dialogs take the focus away); only the global shortcut hides it.
+function dismiss() {
+  if (currentView !== "search") return;
+  resetSearchUI();
+  void appWindow.hide();
+}
+
+// The window is larger than the launcher: a click on the transparent rest dismisses it.
+document.addEventListener("mousedown", (e) => {
+  if (!(e.target as Element).closest("#app-container")) dismiss();
+});
+
+appWindow.onFocusChanged(({ payload: focused }) => {
   if (focused) {
     // Khi app hiện lên, tìm xem có thanh search không thì focus vào
     const searchInput = document.getElementById(
@@ -81,8 +92,7 @@ appWindow.onFocusChanged(async ({ payload: focused }) => {
     ) as HTMLInputElement | null;
     if (searchInput) searchInput.focus();
   } else {
-    // KHI NÀO CODE XONG UI THÌ BỎ COMMENT DÒNG NÀY ĐỂ APP ẨN ĐI
-    // await appWindow.hide();
+    dismiss();
   }
 });
 
