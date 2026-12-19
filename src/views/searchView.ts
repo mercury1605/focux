@@ -230,7 +230,9 @@ function scrollActiveResultIntoView() {
 function renderSearchResultsAndPreview() {
   // Only the search bar is shown until something is typed.
   const input = document.getElementById("search-bar") as HTMLInputElement | null;
-  document.getElementById("app")?.classList.toggle("collapsed", !input?.value.trim());
+  // No search bar means Settings is on screen, and its root is also #app: leave it alone.
+  if (!input) return;
+  document.getElementById("app")?.classList.toggle("collapsed", !input.value.trim());
   const active = renderResultsList("results-list", filteredApps, selectedIndex);
   renderPreviewPane(active);
   scrollActiveResultIntoView();
@@ -486,7 +488,10 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   allApps = await fetchAppsFromSystem();
   buildSearchIndex(allApps);
   // Text may have been typed while the apps were loading.
-  filteredApps = await searchWithPrefix(searchInput.value.trim());
+  const initial = await searchWithPrefix(searchInput.value.trim());
+  // A newer view replaced this one while loading: it owns the shared state now.
+  if (!searchInput.isConnected) return;
+  filteredApps = initial;
   selectedIndex = 0;
   renderSearchResultsAndPreview();
 
@@ -567,6 +572,8 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
     const requestId = ++searchRequestId;
     const results = await searchWithPrefix(query);
     // Drop results for text no longer in the box, e.g. cleared by a reset while searching.
+    // The same goes for a view that has been replaced since.
+    if (!searchInput.isConnected) return;
     if (requestId !== searchRequestId || searchInput.value.trim() !== query) return;
     filteredApps = results;
     selectedIndex = 0;

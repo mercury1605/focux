@@ -350,3 +350,51 @@ test("a click outside the launcher hides it, a click inside does not", () => {
   document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
   expect(hide).toHaveBeenCalledOnce();
 });
+
+test("a search finishing after Settings opens leaves Settings full height", async () => {
+  let answer: (value: unknown) => void = () => {};
+  mockBackend({
+    ...backend,
+    search_clipboard_cmd: new Promise((resolve) => (answer = resolve)),
+  });
+  await type("@c");
+  await press("s", { ctrlKey: true });
+  answer([clip("clip-9", "late")]);
+  await flush();
+  expect(collapsed()).toBe(false);
+  await press("Escape", {}, document.body);
+});
+
+test("a search from a replaced view cannot fill the closed panel", async () => {
+  let answer: (value: unknown) => void = () => {};
+  mockBackend({
+    ...backend,
+    search_clipboard_cmd: new Promise((resolve) => (answer = resolve)),
+  });
+  await type("@c");
+  await press("s", { ctrlKey: true });
+  await press("Escape", {}, document.body);
+  answer([clip("clip-9", "late")]);
+  await flush();
+  await press("Enter");
+  expect(titles()).not.toContain("late");
+  expect(argsOf("copy_clipboard_item_cmd")).toEqual([]);
+});
+
+test("a slow startup of a replaced view cannot fill the closed panel", async () => {
+  let answer: (value: unknown) => void = () => {};
+  mockBackend({
+    ...backend,
+    fetch_apps: new Promise((resolve) => (answer = resolve)),
+  });
+  navigateTo("search");
+  input().value = "a";
+  mockBackend(backend);
+  navigateTo("search");
+  await flush();
+  answer(apps);
+  await flush();
+  await press("Enter");
+  expect(titles()).toEqual([]);
+  expect(argsOf("launch_app")).toEqual([]);
+});
