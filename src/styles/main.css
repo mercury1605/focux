@@ -16,9 +16,9 @@ html {
   overflow: hidden;
   display: flex;
   justify-content: center;
-  align-items: center;
-  background: rgba(0, 0, 0, 0.2);
-  /* Nền trong suốt ngoài cửa sổ */
+  /* Top-aligned so the search bar does not move when the panel opens */
+  align-items: flex-start;
+  background: transparent;
   font-family: var(--font-family);
   color: var(--text-color);
   font-size: var(--font-size-default);
@@ -50,6 +50,17 @@ html {
   flex-direction: column;
   box-shadow: 0 16px 50px rgba(0, 0, 0, 0.58);
   isolation: isolate;
+}
+
+/* Nothing typed: only the search bar. */
+#app-container:has(#app.collapsed),
+#app.collapsed {
+  height: auto;
+}
+
+#app.collapsed>.content-container,
+#app.collapsed>.footer {
+  display: none;
 }
 
 #app::before {

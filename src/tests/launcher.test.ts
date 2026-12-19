@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { clip, hide, invoke, mockBackend, setSize } from "./setup";
+import { clip, hide, invoke, mockBackend, onFocusChanged, setSize } from "./setup";
 import { USAGE_KEY } from "../services/usage";
 
 const apps = ["Alpha", "Beta", "Gamma"].map((name) => ({
@@ -27,6 +27,9 @@ await vi.waitFor(() =>
 );
 // Mock call history is cleared before each test, so record startup resizes now.
 const startupResizes = setSize.mock.calls.length;
+const focusChanged = onFocusChanged.mock.calls[0][0];
+const collapsed = () =>
+  document.getElementById("app")?.classList.contains("collapsed");
 
 const input = () => document.getElementById("search-bar") as HTMLInputElement;
 const titles = () =>
@@ -103,12 +106,12 @@ test("a failed copy shows no success toast", async () => {
   expect(document.getElementById("app-toast")).toBeNull();
 });
 
-test("Esc with zero results hides the launcher and restores the list", async () => {
+test("Esc with zero results hides the launcher and collapses the panel", async () => {
   await type("zzzzzz");
   expect(titles()).toEqual([]);
   await press("Escape");
   expect(hide).toHaveBeenCalledOnce();
-  expect(titles()).toEqual(["Alpha", "Beta", "Gamma"]);
+  expect(collapsed()).toBe(true);
 });
 
 test("Esc resets the mode badge, tips and placeholder to app search", async () => {
@@ -137,17 +140,20 @@ test("a search still running when Esc is pressed does not replace the list", asy
   await press("Escape");
   answer([clip("clip-9", "late")]);
   await flush();
-  expect(titles()).toEqual(["Alpha", "Beta", "Gamma"]);
+  expect(titles()).not.toContain("late");
+  expect(collapsed()).toBe(true);
 });
 
 test("a search not yet started when Esc is pressed does not replace the list", async () => {
   input().value = "Gam";
   input().dispatchEvent(new Event("input"));
   await press("Escape");
-  expect(titles()).toEqual(["Alpha", "Beta", "Gamma"]);
+  expect(titles()).toEqual([]);
+  expect(collapsed()).toBe(true);
 });
 
 test("Esc with results hides the launcher", async () => {
+  await type("a");
   await press("Escape");
   expect(hide).toHaveBeenCalledOnce();
 });
@@ -161,6 +167,7 @@ test("Esc in settings returns to the launcher", async () => {
 });
 
 test("arrows and Tab wrap around the list", async () => {
+  await type("a");
   await press("ArrowUp");
   expect(active()).toBe("Gamma");
   await press("Tab");
@@ -170,6 +177,7 @@ test("arrows and Tab wrap around the list", async () => {
 });
 
 test("Enter launches the selected app and hides the window", async () => {
+  await type("a");
   await press("ArrowDown");
   await press("Enter");
   expect(argsOf("launch_app")).toEqual([{ path: "C:\\Beta.exe" }]);
@@ -260,13 +268,6 @@ test("a failed command shows a toast and keeps the launcher open", async () => {
   expect(hide).not.toHaveBeenCalled();
 });
 
-test("a launched app moves to the top of the default list", async () => {
-  await press("ArrowUp");
-  await press("Enter");
-  expect(argsOf("launch_app")).toEqual([{ path: "C:\\Gamma.exe" }]);
-  expect(titles()).toEqual(["Gamma", "Alpha", "Beta"]);
-});
-
 test("a launched app ranks first among short-query matches", async () => {
   await type("a");
   expect(titles()).toEqual(["Alpha", "Beta", "Gamma"]);
@@ -304,4 +305,96 @@ test("clipboard content is rendered as text, not HTML", async () => {
   await type("@c");
   expect(document.getElementById("pwn")).toBeNull();
   expect(titles()).toEqual([name]);
+});
+
+test("an empty query shows only the search bar and Enter launches nothing", async () => {
+  expect(collapsed()).toBe(true);
+  expect(titles()).toEqual([]);
+  await press("Enter");
+  expect(argsOf("launch_app")).toEqual([]);
+});
+
+test("typing expands the panel and clearing collapses it at once", async () => {
+  await type("a");
+  expect(collapsed()).toBe(false);
+  input().value = "";
+  input().dispatchEvent(new Event("input"));
+  expect(collapsed()).toBe(true);
+  expect(titles()).toEqual([]);
+});
+
+test("a bare prefix expands the panel", async () => {
+  await type("@c");
+  expect(collapsed()).toBe(false);
+  expect(titles()).toEqual(["first", "second"]);
+});
+
+test("losing focus resets and hides the launcher", async () => {
+  await type("a");
+  await focusChanged({ payload: false });
+  expect(hide).toHaveBeenCalledOnce();
+  expect(input().value).toBe("");
+  expect(collapsed()).toBe(true);
+});
+
+test("losing focus in settings does not hide", async () => {
+  await press("s", { ctrlKey: true });
+  await focusChanged({ payload: false });
+  expect(hide).not.toHaveBeenCalled();
+  await press("Escape", {}, document.body);
+});
+
+test("a click outside the launcher hides it, a click inside does not", () => {
+  input().dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  expect(hide).not.toHaveBeenCalled();
+  document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  expect(hide).toHaveBeenCalledOnce();
+});
+
+test("a search finishing after Settings opens leaves Settings full height", async () => {
+  let answer: (value: unknown) => void = () => {};
+  mockBackend({
+    ...backend,
+    search_clipboard_cmd: new Promise((resolve) => (answer = resolve)),
+  });
+  await type("@c");
+  await press("s", { ctrlKey: true });
+  answer([clip("clip-9", "late")]);
+  await flush();
+  expect(collapsed()).toBe(false);
+  await press("Escape", {}, document.body);
+});
+
+test("a search from a replaced view cannot fill the closed panel", async () => {
+  let answer: (value: unknown) => void = () => {};
+  mockBackend({
+    ...backend,
+    search_clipboard_cmd: new Promise((resolve) => (answer = resolve)),
+  });
+  await type("@c");
+  await press("s", { ctrlKey: true });
+  await press("Escape", {}, document.body);
+  answer([clip("clip-9", "late")]);
+  await flush();
+  await press("Enter");
+  expect(titles()).not.toContain("late");
+  expect(argsOf("copy_clipboard_item_cmd")).toEqual([]);
+});
+
+test("a slow startup of a replaced view cannot fill the closed panel", async () => {
+  let answer: (value: unknown) => void = () => {};
+  mockBackend({
+    ...backend,
+    fetch_apps: new Promise((resolve) => (answer = resolve)),
+  });
+  navigateTo("search");
+  input().value = "a";
+  mockBackend(backend);
+  navigateTo("search");
+  await flush();
+  answer(apps);
+  await flush();
+  await press("Enter");
+  expect(titles()).toEqual([]);
+  expect(argsOf("launch_app")).toEqual([]);
 });
