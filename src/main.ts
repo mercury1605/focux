@@ -14,7 +14,6 @@ import {
 import { getSearchView, initSearchLogic, resetSearchUI } from "./views/searchView";
 import { getSettingsView, initSettingsLogic } from "./views/settingsView";
 import {
-  applyConfigToUI,
   eventMatchesShortcut,
   initConfigStorage,
   loadConfig,
@@ -48,12 +47,10 @@ export function navigateTo(view: "search" | "settings") {
   currentView = view;
   if (view === "search") {
     appContainer.innerHTML = getSearchView();
-    applyConfigToUI(loadConfig());
     // Báo cho searchView biết là HTML đã load xong, có thể bắt sự kiện được rồi
     initSearchLogic(navigateTo);
   } else if (view === "settings") {
     appContainer.innerHTML = getSettingsView();
-    applyConfigToUI(loadConfig());
     initSettingsLogic(navigateTo);
   }
 }
@@ -103,8 +100,6 @@ async function bootstrap() {
 
   try {
     const cfg = await initConfigStorage();
-    applyConfigToUI(cfg);
-
     try {
       await setFolderIndexOptions(
         cfg.advanced.indexDepth,

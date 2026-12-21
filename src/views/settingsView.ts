@@ -1,7 +1,6 @@
 // src/views/settingsView.ts
 import {
   AppConfig,
-  applyConfigToUI,
   exportConfigJson,
   importConfigJson,
   loadConfig,
@@ -133,15 +132,7 @@ function collectConfigFromForm(previous: AppConfig): AppConfig {
     previous.advanced.language;
 
   return {
-    appearance: previous.appearance,
     advanced: {
-      backgroundImageDataUrl: previous.advanced.backgroundImageDataUrl,
-      backgroundImageAsset: previous.advanced.backgroundImageAsset,
-      appFontDataUrl: previous.advanced.appFontDataUrl,
-      appFontAsset: previous.advanced.appFontAsset,
-      appFontFamily: previous.advanced.appFontFamily,
-      backgroundBlur: previous.advanced.backgroundBlur,
-      backgroundOpacity: previous.advanced.backgroundOpacity,
       indexDepth: getNumberInputValue(
         "index-depth",
         previous.advanced.indexDepth,
@@ -236,7 +227,6 @@ export function initSettingsLogic(
     void (async () => {
       const text = await file.text();
       working = await importConfigJson(text);
-      applyConfigToUI(working);
       navigate("settings");
     })();
   });
@@ -246,7 +236,6 @@ export function initSettingsLogic(
     ?.addEventListener("click", async () => {
       working = collectConfigFromForm(working);
       await saveConfig(working);
-      applyConfigToUI(working);
       await setFolderIndexOptions(
         working.advanced.indexDepth,
         working.advanced.indexLimit,

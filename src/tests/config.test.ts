@@ -24,22 +24,15 @@ beforeEach(() => {
 test.each([
   ["advanced", "language", "fr", "en"],
   ["advanced", "language", "toString", "en"],
-  ["appearance", "theme", "neon", "default"],
-  ["appearance", "textRed", "abc", 0.84],
-  ["appearance", "textOpacity", null, 1],
   ["advanced", "indexDepth", "abc", 6],
   ["advanced", "indexLimit", null, 25000],
   ["advanced", "launchWithWindows", "yes", false],
-  ["advanced", "backgroundImageDataUrl", 7, ""],
   ["shortcut", "openSettingsShortcut", "<img src=x>", "Ctrl+S"],
 ])("invalid %s.%s = %j falls back to default", (section, key, bad, want) => {
   expect(normalize({ [section]: { [key]: bad } })[section][key]).toBe(want);
 });
 
 test.each([
-  ["appearance", "textRed", 5, 1],
-  ["appearance", "textRed", -5, 0],
-  ["advanced", "backgroundBlur", 99, 40],
   ["advanced", "indexDepth", 0, 1],
   ["advanced", "indexDepth", 2.6, 3],
   ["advanced", "indexLimit", 1, 2000],
@@ -49,7 +42,6 @@ test.each([
 });
 
 test.each([
-  ["appearance", "theme", "aurora"],
   ["advanced", "language", "vi"],
   ["advanced", "launchWithWindows", true],
   ["shortcut", "openSettingsShortcut", "Ctrl+,"],
@@ -58,9 +50,21 @@ test.each([
 });
 
 test("removed startupResolution in an old config is dropped", () => {
-  expect(normalize({ appearance: { startupResolution: "800x600" } })).toEqual(
+  expect(normalize({ advanced: { startupResolution: "800x600" } })).toEqual(
     DEFAULT_CONFIG,
   );
+});
+
+test("an old config with theme and background loads without them", () => {
+  const old = {
+    appearance: { theme: "sky", textRed: 0.2 },
+    advanced: { language: "vi", indexDepth: 9, backgroundImageDataUrl: "data:x", appFontFamily: "F" },
+    shortcut: { openSettingsShortcut: "Alt+S" },
+  };
+  expect(normalizeConfig(old as never)).toEqual({
+    advanced: { ...DEFAULT_CONFIG.advanced, language: "vi", indexDepth: 9 },
+    shortcut: { openSettingsShortcut: "Alt+S" },
+  });
 });
 
 test.each([[null], ["text"], [5], [{ advanced: null }]])(
