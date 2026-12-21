@@ -35,5 +35,12 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
-      - run: cargo install tauri-driver --locked
+      - run: cargo install tauri-driver --version 2.2.0 --locked
+      - name: Diagnose WebView2 and Edge versions
+        shell: pwsh
+        run: |
+          $webview = "Microsoft\EdgeUpdate\Clients\{F3017226-FE2A-4295-8BDF-00C3A9A7E4C5}"
+          "WebView2: " + (Get-ItemProperty "HKLM:\SOFTWARE\WOW6432Node\$webview").pv
+          "Edge: " + (Get-Item "${env:ProgramFiles(x86)}\Microsoft\Edge\Application\msedge.exe").VersionInfo.ProductVersion
+          "User: " + (whoami)
       - run: npm run test:e2e
