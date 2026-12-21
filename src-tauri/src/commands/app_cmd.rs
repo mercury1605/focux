@@ -112,7 +112,8 @@ pub fn delete_clipboard_item_cmd(entry_id: String) -> Result<bool, String> {
     delete_clipboard_item(&entry_id)
 }
 
-#[tauri::command]
+// `async`: off the main thread, since checking an offline network path can take seconds.
+#[tauri::command(async)]
 pub fn launch_app(path: String) -> Result<(), String> {
     if !Path::new(&path).is_absolute() {
         return Err("path must be absolute".to_string());
