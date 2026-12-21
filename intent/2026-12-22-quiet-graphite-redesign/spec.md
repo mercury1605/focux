@@ -7,8 +7,8 @@ Intent: `intent.md` (accepted). Mockup: `mockup.html`. Status: accepted.
 3. R3. All text reaches 4.5:1 on every surface it can sit on.
 4. R4. Each mode shows its own kanji beside the translated mode name.
 5. R5. A pixel mascot appears in the no-results state and in an unavailable preview, nowhere else.
-6. R6. Vietnamese renders fully in the pixel font. Paths, preview text and `@c` row titles do not
-   use it.
+6. R6. Vietnamese renders fully in the pixel font. Paths, preview text, and the row and preview
+   titles of clipboard entries do not use it.
 7. R7. Fonts and art ship with the app. No network request, no added delay before first results.
 8. R8. Behaviour and keyboard handling do not change.
 
@@ -20,14 +20,20 @@ Intent: `intent.md` (accepted). Mockup: `mockup.html`. Status: accepted.
 | `--bg-color` | `#25262f` | panel ground |
 | `--panel-color` | `#2a2c36` | list, preview, settings panel |
 | `--field-color` | `#2e303b` | inputs, buttons, mode tag |
+| `--panel-hover` | `#31333f` | hovered row, button and tab |
 | `--highlight-selection-bg` | `#383b4a` | selected row, active tab |
 | `--border-color`, `--line` | `#454857` | hairlines, window edge |
 | `--text-color` | `#dddde6` | body |
 | `--text-muted` | `#a3a6b8` | secondary text, paths, footer |
-| `--accent` | `#9fb8d8` | focus ring, selected-row edge |
+| `--accent` | `#9fb8d8` | focus ring, selected-row edge, caret |
+| `--accent-line` | 45% `--accent`, mixed with transparent | focused and selected borders |
+| `--accent-tint` | 16% `--accent`, mixed with transparent | primary button, pill, text selection |
 | `--mode-color` | `#c7a9c9` | mode tag |
 | `--highlight-title-color` | `#a8c7ae` | preview and settings titles |
 | `--danger` | `#e4a8a8` | delete, errors, armed command |
+
+`--accent-tint` and `--accent-line` now derive from `--accent`, not the title colour. `--path-color`
+is removed (its users take `--text-muted`, shortcut keys included) and so is `--line-soft` (`--line`).
 
 Lowest computed ratio: muted text on the selection, 4.60:1. Panels are separated by tint and 1px
 hairline: no glow, gradient, blur or window shadow inside the panel. Every colour comes from a
@@ -35,7 +41,8 @@ token, including the hard-coded `rgba()` values now in `content.css` and `settin
 
 ### Type
 - Pixel: VT323, bundled `woff2` in `src/assets/fonts/` (Latin and Vietnamese subsets). Search input,
-  mode tag, row titles, preview and settings titles, footer.
+  mode tag, row titles, preview and settings titles, footer. Clipboard row and preview titles use
+  the reading font.
 - Kanji: DotGothic16 subset holding only the glyphs below. VT323 has no kanji.
 - Reading text: `"Segoe UI"`. Paths and preview content: `"Cascadia Mono", Consolas`.
 - Pixel text is never below 18px.
@@ -46,7 +53,8 @@ token, including the hard-coded `rgba()` values now in `content.css` and `settin
 |---|---|---|---|---|---|---|---|
 | Kanji | 起 | 箱 | 書 | 写 | 電 | 算 | 設 |
 
-The kanji is decoration (`aria-hidden`); the translated name stays beside it. The apps mode name
+The kanji is decoration (`aria-hidden`); the translated name stays beside it. The table wins over
+the `静` shown in the mockup. The apps mode name
 changes from `NORMAL` / `THƯỜNG` to `APP` / `ỨNG DỤNG`.
 
 ### Layout
