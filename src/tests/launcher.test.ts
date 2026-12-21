@@ -210,6 +210,20 @@ test("= shows the result and Enter copies it and hides", async () => {
   expect(writeText).toHaveBeenCalledWith("14");
   expect(argsOf("launch_app")).toEqual([]);
   expect(hide).toHaveBeenCalled();
+  expect(input().value).toBe("");
+});
+
+test("a failed calculator copy shows an error and stays open", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const writeText = vi.fn(async () => {
+    throw new Error("denied");
+  });
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  await type("=2+3*4");
+  await press("Enter");
+  expect(hide).not.toHaveBeenCalled();
+  expect(input().value).toBe("=2+3*4");
+  expect(document.getElementById("app-toast")?.textContent).toBe("Could not copy");
 });
 
 test("an incomplete calculation shows no result", async () => {
