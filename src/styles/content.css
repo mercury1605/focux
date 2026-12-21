@@ -284,6 +284,15 @@
   transform: translateY(0);
 }
 
+.app-toast.error {
+  border-color: rgba(255, 120, 120, 0.4);
+}
+
+.app-toast.error .app-toast-icon {
+  background: rgba(120, 10, 10, 0.22);
+  color: #ffc7c7;
+}
+
 .app-toast-icon {
   width: 16px;
   height: 16px;

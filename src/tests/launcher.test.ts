@@ -86,14 +86,13 @@ test("startup leaves the window size alone", () => {
   expect(startupResizes).toBe(0);
 });
 
-test("Enter in @c copies the original entry by id and shows the toast", async () => {
+test("Enter in @c copies the original entry by id and hides", async () => {
   await type("@c");
   await press("ArrowDown");
   await press("Enter");
   expect(argsOf("copy_clipboard_item_cmd")).toEqual([{ entryId: "clip-2" }]);
-  expect(document.getElementById("app-toast")?.textContent).toBe(
-    "Copied successfully",
-  );
+  expect(hide).toHaveBeenCalled();
+  expect(input().value).toBe("");
   expect(argsOf("launch_app")).toEqual([]);
 });
 
@@ -101,15 +100,26 @@ test("Ctrl+C in @c copies the original entry by id", async () => {
   await type("@c");
   await press("c", { ctrlKey: true });
   expect(argsOf("copy_clipboard_item_cmd")).toEqual([{ entryId: "clip-1" }]);
+  expect(hide).toHaveBeenCalled();
 });
 
-test("a failed copy shows no success toast", async () => {
+test("a failed copy shows an error and stays open", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   mockBackend({ ...backend, copy_clipboard_item_cmd: new Error("busy") });
   await type("@c");
   await press("Enter");
   expect(argsOf("copy_clipboard_item_cmd")).toHaveLength(1);
-  expect(document.getElementById("app-toast")).toBeNull();
+  expect(hide).not.toHaveBeenCalled();
+  expect(input().value).toBe("@c");
+  expect(document.getElementById("app-toast")?.textContent).toBe("Could not copy");
+  expect(document.getElementById("app-toast")?.classList.contains("error")).toBe(true);
+});
+
+test("double-click on a clipboard row copies and hides", async () => {
+  await type("@c");
+  document.querySelector(".result-item")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  await flush();
+  expect(hide).toHaveBeenCalled();
 });
 
 test("Esc with zero results hides the launcher and collapses the panel", async () => {
@@ -190,7 +200,7 @@ test("Enter launches the selected app and hides the window", async () => {
   expect(hide).toHaveBeenCalledOnce();
 });
 
-test("= shows the result and Enter copies it without hiding the window", async () => {
+test("= shows the result and Enter copies it and hides", async () => {
   const writeText = vi.fn(async () => {});
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
   await type("=2+3*4");
@@ -198,9 +208,8 @@ test("= shows the result and Enter copies it without hiding the window", async (
   expect(document.getElementById("mode-badge")?.textContent).toBe("CALC");
   await press("Enter");
   expect(writeText).toHaveBeenCalledWith("14");
-  expect(document.getElementById("app-toast")?.textContent).toBe("Copied successfully");
   expect(argsOf("launch_app")).toEqual([]);
-  expect(hide).not.toHaveBeenCalled();
+  expect(hide).toHaveBeenCalled();
 });
 
 test("an incomplete calculation shows no result", async () => {
@@ -272,6 +281,19 @@ test("a failed command shows a toast and keeps the launcher open", async () => {
   expect(argsOf("run_system_command_cmd")).toEqual([{ id: "empty-recycle-bin" }]);
   expect(toast()).toBe("Command failed");
   expect(hide).not.toHaveBeenCalled();
+});
+
+test("a failed launch stays open, says so and records no usage", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  mockBackend({ ...backend, launch_app: new Error("path not found") });
+  await type("a");
+  await press("Enter");
+  expect(hide).not.toHaveBeenCalled();
+  expect(input().value).toBe("a");
+  expect(toast()).toBe("Could not open");
+  expect(localStorage.getItem(USAGE_KEY)).toBeNull();
+  await press("Enter");
+  expect(argsOf("launch_app")).toHaveLength(2);
 });
 
 test("a launched app ranks first among short-query matches", async () => {
