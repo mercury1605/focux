@@ -283,6 +283,19 @@ test("a failed command shows a toast and keeps the launcher open", async () => {
   expect(hide).not.toHaveBeenCalled();
 });
 
+test("a failed launch stays open, says so and records no usage", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  mockBackend({ ...backend, launch_app: new Error("path not found") });
+  await type("a");
+  await press("Enter");
+  expect(hide).not.toHaveBeenCalled();
+  expect(input().value).toBe("a");
+  expect(toast()).toBe("Could not open");
+  expect(localStorage.getItem(USAGE_KEY)).toBeNull();
+  await press("Enter");
+  expect(argsOf("launch_app")).toHaveLength(2);
+});
+
 test("a launched app ranks first among short-query matches", async () => {
   await type("a");
   expect(titles()).toEqual(["Alpha", "Beta", "Gamma"]);

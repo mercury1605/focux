@@ -521,7 +521,13 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       return;
     }
 
-    await launchApp(selectedApp.path);
+    try {
+      await launchApp(selectedApp.path);
+    } catch (error) {
+      console.error("Launch failed:", error);
+      showToast(t("search.launchFailed", getCurrentLanguage()), "error");
+      return;
+    }
     if (selectedApp.kind === "App") recordLaunch(selectedApp.path);
     resetSearchUI();
     await appWindow.hide();

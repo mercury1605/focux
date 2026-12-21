@@ -54,6 +54,7 @@ export type MessageKey =
   | "search.tips.calc"
   | "search.mode.calc"
   | "search.copyFailed"
+  | "search.launchFailed"
   | "search.placeholder.system"
   | "search.tips.system"
   | "search.mode.system"
@@ -132,6 +133,7 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.tips.calc": "Enter copy result  •  % remainder  •  ^ power",
     "search.mode.calc": "CALC",
     "search.copyFailed": "Could not copy",
+    "search.launchFailed": "Could not open",
     "search.placeholder.system": "Search system commands...",
     "search.tips.system": "↑↓ navigate  •  Enter run  •  Restart, Shut down, Sign out, Empty Recycle Bin need Enter twice",
     "search.mode.system": "SYSTEM",
@@ -209,6 +211,7 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.tips.calc": "Enter sao chép kết quả  •  % chia lấy dư  •  ^ lũy thừa",
     "search.mode.calc": "TÍNH",
     "search.copyFailed": "Không sao chép được",
+    "search.launchFailed": "Không mở được",
     "search.placeholder.system": "Tìm lệnh hệ thống...",
     "search.tips.system": "↑↓ điều hướng  •  Enter chạy  •  Khởi động lại, Tắt máy, Đăng xuất, Dọn thùng rác cần Enter hai lần",
     "search.mode.system": "HỆ THỐNG",
