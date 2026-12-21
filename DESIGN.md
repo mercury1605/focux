@@ -108,7 +108,7 @@ components:
 
 Focux is a smoked-glass instrument panel that appears over whatever the user is doing. The desktop shows faintly through it; the readout glows. One phosphor-green frame marks the edge of the console, and inside it everything is quiet: dark translucent panes, hairline borders and pale text, with colour reserved for the thing the user is about to act on.
 
-The surface is dense and fixed-size (800×650, frameless and transparent). It is an operating surface, not a showcase: one input on top, a result list and a preview pane below, a single line of key hints at the bottom. Hierarchy comes from tint and weight, never from size jumps or decoration. Every visual decision serves the summon, find, act, vanish loop.
+The surface is dense and fixed-size (800×650, frameless and transparent). It is an operating surface, not a showcase: it opens as a single search bar, and typing unfolds a result list and a preview pane below, with a single line of key hints at the bottom. Hierarchy comes from tint and weight, never from size jumps or decoration. Every visual decision serves the summon, find, act, vanish loop.
 
 The look is user-adjustable by design: three themes (default, sky, aurora), user text colour and opacity, a background image with blur and opacity, and a custom font. The system is built so those overrides re-skin it without breaking hierarchy, because every surface reads its colour from a small set of variables.
 
@@ -168,6 +168,8 @@ Themes override the same variables on `:root` (`src/services/config.ts`). Sky sw
 ## Layout
 
 A fixed, flex-column window: search bar (45px) on top, content in the middle filling the remaining height, footer (34px) at the bottom. The content row splits 40% result list / 60% preview with a 10px gap. Outer padding is 15px; inner pane padding is 6px (list) and 16px (preview). Spacing steps are 10px and 15px; rows sit 2px apart.
+
+With nothing typed, only the search bar shows: the frame shrinks to fit it, and the content row and footer are hidden. The window itself stays 800×650 and transparent, and the console is top-aligned so the search bar does not move when the panel opens.
 
 Long text never breaks layout: row titles and paths truncate with an ellipsis, the preview title clamps to two lines, long paths wrap anywhere. Panes scroll internally with a thin, theme-tinted scrollbar.
 

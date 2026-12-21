@@ -1,6 +1,6 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-30T00:00:00Z",
+  "generatedAt": "2026-12-22T00:00:00Z",
   "title": "Design System: Focux",
   "extensions": {
     "colorMeta": {
@@ -36,9 +36,9 @@
       { "name": "toast-in", "value": "0.2s cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Toast fade and 6px rise; disabled under reduced motion." }
     ],
     "themes": [
-      { "name": "default", "glass": "rgba(0, 0, 0, 0.68)", "accent": "#8fe46a", "frame": "rgba(157, 255, 124, 0.71)", "muted": "#8aa47a" },
-      { "name": "sky", "glass": "rgba(7, 21, 44, 0.72)", "accent": "#b9e6ff", "frame": "rgba(129, 200, 246, 0.82)", "muted": "#8db3cf" },
-      { "name": "aurora", "glass": "rgba(10, 18, 22, 0.75)", "accent": "#8cf6bf", "frame": "rgba(130, 255, 160, 0.78)", "muted": "#85bca0" }
+      { "name": "default", "glass": "rgba(0, 0, 0, 0.68)", "accent": "#8fe46a", "frame": "rgba(157, 255, 124, 0.71)", "muted": "#8aa47a", "panel": "rgba(255, 255, 255, 0.04)", "panelHover": "rgba(255, 255, 255, 0.07)" },
+      { "name": "sky", "glass": "rgba(7, 21, 44, 0.72)", "accent": "#b9e6ff", "frame": "rgba(129, 200, 246, 0.82)", "muted": "#8db3cf", "panel": "rgba(98, 186, 255, 0.09)", "panelHover": "rgba(98, 186, 255, 0.16)" },
+      { "name": "aurora", "glass": "rgba(10, 18, 22, 0.75)", "accent": "#8cf6bf", "frame": "rgba(130, 255, 160, 0.78)", "muted": "#85bca0", "panel": "rgba(113, 255, 206, 0.06)", "panelHover": "rgba(113, 255, 206, 0.12)" }
     ]
   },
   "components": [
@@ -64,7 +64,7 @@
       "refersTo": "button-primary",
       "description": "The save action in settings.",
       "html": "<button class=\"ds-btn-primary\">Save config</button>",
-      "css": ".ds-btn-primary{font-family:\"Segoe UI\",-apple-system,Roboto,Helvetica,Arial,sans-serif;font-size:.82rem;font-weight:600;padding:8px 12px;border-radius:9px;color:#8fe46a;background:rgba(143,228,106,.16);border:1px solid rgba(143,228,106,.45);cursor:pointer;transition:background-color .12s ease}.ds-btn-primary:hover{background:rgba(180,255,120,.22)}.ds-btn-primary:focus-visible{outline:2px solid rgba(143,228,106,.45);outline-offset:2px}"
+      "css": ".ds-btn-primary{font-family:\"Segoe UI\",-apple-system,Roboto,Helvetica,Arial,sans-serif;font-size:.82rem;font-weight:600;padding:8px 12px;border-radius:9px;color:#8fe46a;background:rgba(143,228,106,.16);border:1px solid rgba(143,228,106,.45);cursor:pointer;transition:background-color .12s ease}.ds-btn-primary:hover{background:rgba(180,255,120,.13)}.ds-btn-primary:focus-visible{outline:2px solid rgba(143,228,106,.45);outline-offset:2px}"
     },
     {
       "name": "Secondary Button",
@@ -72,7 +72,7 @@
       "refersTo": "button-secondary",
       "description": "Neutral actions: back, export, import.",
       "html": "<button class=\"ds-btn\">Back to launcher</button>",
-      "css": ".ds-btn{font-family:\"Segoe UI\",-apple-system,Roboto,Helvetica,Arial,sans-serif;font-size:.82rem;padding:8px 12px;border-radius:9px;color:#d7e8cc;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.2);cursor:pointer;transition:background-color .12s ease,border-color .12s ease}.ds-btn:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3)}.ds-btn:focus-visible{outline:2px solid rgba(143,228,106,.45);outline-offset:2px}"
+      "css": ".ds-btn{font-family:\"Segoe UI\",-apple-system,Roboto,Helvetica,Arial,sans-serif;font-size:.82rem;padding:8px 12px;border-radius:9px;color:#d7e8cc;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.2);cursor:pointer;transition:background-color .12s ease,border-color .12s ease}.ds-btn:hover{background:rgba(255,255,255,.07);border-color:rgba(255,255,255,.3)}.ds-btn:focus-visible{outline:2px solid rgba(143,228,106,.45);outline-offset:2px}"
     },
     {
       "name": "Danger Button",
@@ -105,11 +105,18 @@
       "description": "A keyboard key in the shortcut guide.",
       "html": "<kbd class=\"ds-key\">Alt + Space</kbd>",
       "css": ".ds-key{display:inline-block;font-family:\"Cascadia Mono\",Consolas,monospace;font-size:.76rem;font-weight:600;color:#d4ae6f;padding:2px 8px;border:1px solid rgba(255,255,255,.12);border-bottom-width:2px;border-radius:6px;background:rgba(255,255,255,.04)}"
+    },
+    {
+      "name": "Toast",
+      "kind": "custom",
+      "description": "Copy/saved confirmation, bottom-right above the footer.",
+      "html": "<div class=\"ds-toast\"><span class=\"ds-toast-icon\"><svg width=\"10\" height=\"10\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2.5\"><path d=\"M3 8.5l3.5 3.5L13 4.5\"/></svg></span>Copied</div>",
+      "css": ".ds-toast{display:inline-flex;align-items:center;gap:8px;padding:8px 12px;border-radius:10px;font-family:\"Segoe UI\",-apple-system,Roboto,Helvetica,Arial,sans-serif;font-size:12px;color:#d7e8cc;background:rgba(12,16,14,.92);border:1px solid rgba(143,228,106,.45);box-shadow:0 8px 20px rgba(0,0,0,.35)}.ds-toast-icon{width:16px;height:16px;border-radius:50%;display:inline-flex;align-items:center;justify-content:center;background:rgba(143,228,106,.16);color:#8fe46a}"
     }
   ],
   "narrative": {
     "northStar": "The Glass Console",
-    "overview": "Focux is a smoked-glass instrument panel that appears over whatever the user is doing. The desktop shows faintly through it; the readout glows. One phosphor-green frame marks the edge of the console, and inside it everything is quiet: dark translucent panes, hairline borders and pale text, with colour reserved for the thing the user is about to act on.\n\nThe surface is dense and fixed-size (800×650, frameless and transparent). It is an operating surface, not a showcase: one input on top, a result list and a preview pane below, a single line of key hints at the bottom. Hierarchy comes from tint and weight, never from size jumps or decoration. Every visual decision serves the summon, find, act, vanish loop.\n\nThe look is user-adjustable by design: three themes (default, sky, aurora), user text colour and opacity, a background image with blur and opacity, and a custom font. The system is built so those overrides re-skin it without breaking hierarchy, because every surface reads its colour from a small set of variables.",
+    "overview": "Focux is a smoked-glass instrument panel that appears over whatever the user is doing. The desktop shows faintly through it; the readout glows. One phosphor-green frame marks the edge of the console, and inside it everything is quiet: dark translucent panes, hairline borders and pale text, with colour reserved for the thing the user is about to act on.\n\nThe surface is dense and fixed-size (800×650, frameless and transparent). It is an operating surface, not a showcase: it opens as a single search bar, and typing unfolds a result list and a preview pane below, with a single line of key hints at the bottom. Hierarchy comes from tint and weight, never from size jumps or decoration. Every visual decision serves the summon, find, act, vanish loop.\n\nThe look is user-adjustable by design: three themes (default, sky, aurora), user text colour and opacity, a background image with blur and opacity, and a custom font. The system is built so those overrides re-skin it without breaking hierarchy, because every surface reads its colour from a small set of variables.",
     "keyCharacteristics": [
       "Dark, translucent, layered glass with a single bright frame",
       "Colour means \"selected\" or \"act here\"; everything else is neutral",
