@@ -1,4 +1,4 @@
-# Spec: Launcher refine (broken behaviour and readability)
+# Spec: Launcher refine (broken behaviour)
 Intent: `intent.md` (accepted). Status: accepted.
 
 ## Requirements
@@ -11,8 +11,6 @@ Intent: `intent.md` (accepted). Status: accepted.
 4. R4. Every Settings control can be reached and used by keyboard.
 5. R5. With Vietnamese selected, no English UI label remains (product names, key names, file formats
    and `made by mercury` excepted).
-6. R6. All text in the built-in themes reaches 4.5:1 over a white and a black desktop.
-7. R7. Sky and aurora use their own selection fill and path colour.
 
 ## Design
 
@@ -50,48 +48,22 @@ the native "Choose File / No file chosen" text (R5).
 - Reword `settings.subtitle` ("indexing" to "lập chỉ mục") and `settings.back`
   ("Quay lại launcher" to "Quay lại tìm kiếm").
 
-### Contrast (`styles/variables.css`, `services/config.ts`, `styles/footer.css`)
-Brighter text alone cannot reach R6: over white, today's default base gives muted text 1.8:1. The
-base gets more opaque and muted text gets lighter.
-
-| Token | default | sky | aurora |
-|---|---|---|---|
-| `--bg-color` alpha (now .68 / .72 / .75) | .90 | .90 | .90 |
-| `--text-muted` | `#a4b897` | `#afcadd` | `#a2ccb7` |
-| `--path-color` | `#d4ae6f` (same) | `#ddc08f` | `#dcbd89` |
-| Worst computed text ratio | 4.86 | 4.50 | 4.57 |
-
-- `--highlight-selection-bg` becomes
-  `color-mix(in srgb, var(--highlight-title-color) 13%, transparent)`, giving R7 with no theme code.
-- `applyTheme` sets and clears `--path-color`.
-- Remove `opacity: 0.6` from `.footer-credit`.
-- Update `DESIGN.md` and its sidecar with the new values.
-
-Computed by compositing the CSS layers over pure white and black; not measured on screen.
-
 ## Tests
 - `launcher.test.ts`: copy hides (clipboard, calc); failed copy and failed launch stay open and show
   an error; failed launch records no usage; armed row appears and clears on timeout, typing and
   arrow keys; kind label is Vietnamese. Existing tests that assert the success or confirm toast
   change to the new behaviour.
-- New `contrast.test.ts`: composites each theme's tokens over white and black and asserts 4.5:1.
 - Rust: `launch_app` rejects a missing absolute path. Needs `npm test` with the MSVC linker.
 
 ## Order (one PR each)
 1. Copy and launch (R1, R2). 2. Armed command (R3). 3. Keyboard and labels (R4, R5).
-4. Contrast (R6, R7).
 
 ## Concerns
-1. **Less glass.** Alpha .90 leaves little of the desktop visible. The alternative, .85, needs muted
-   text `#b4c5aa` or lighter, close to body text, which flattens hierarchy. Recommended: .90.
-2. **No "Copied" confirmation** once the window hides. Recommended: accept; hiding is the signal.
-3. **R6 does not cover** custom text colour or a background image; both are the user's choice.
-4. **Launch check is shallow.** A shortcut whose target was removed still exists; Windows shows its
+1. **No "Copied" confirmation** once the window hides. Recommended: accept; hiding is the signal.
+2. **Launch check is shallow.** A shortcut whose target was removed still exists; Windows shows its
    own dialog for that.
-5. **"Clipboard"** stays as a loanword in Vietnamese, matching the current mode badge.
-6. **Borders** stay below 3:1 non-text contrast; the intent covers text only.
+3. **"Clipboard"** stays as a loanword in Vietnamese, matching the current mode badge.
 
 ## Manual verification
 In `npm run tauri dev`: copy from `@c` and `=`, then paste elsewhere; open a deleted file from `@f`;
-arm Restart and wait 3 s (do not confirm); tab through Settings and import a config; view all three
-themes over a white window.
+arm Restart and wait 3 s (do not confirm); tab through Settings and import a config.
