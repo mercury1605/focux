@@ -521,6 +521,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       return;
     }
 
+    const query = searchInput.value;
     try {
       await launchApp(selectedApp.path);
     } catch (error) {
@@ -529,6 +530,8 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       return;
     }
     if (selectedApp.kind === "App") recordLaunch(selectedApp.path);
+    // The launch may have been slow: leave a newer query or view alone.
+    if (!searchInput.isConnected || searchInput.value !== query) return;
     resetSearchUI();
     await appWindow.hide();
   };

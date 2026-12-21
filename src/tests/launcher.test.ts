@@ -210,6 +210,20 @@ test("= shows the result and Enter copies it and hides", async () => {
   expect(writeText).toHaveBeenCalledWith("14");
   expect(argsOf("launch_app")).toEqual([]);
   expect(hide).toHaveBeenCalled();
+  expect(input().value).toBe("");
+});
+
+test("a failed calculator copy shows an error and stays open", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const writeText = vi.fn(async () => {
+    throw new Error("denied");
+  });
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  await type("=2+3*4");
+  await press("Enter");
+  expect(hide).not.toHaveBeenCalled();
+  expect(input().value).toBe("=2+3*4");
+  expect(document.getElementById("app-toast")?.textContent).toBe("Could not copy");
 });
 
 test("an incomplete calculation shows no result", async () => {
@@ -294,6 +308,18 @@ test("a failed launch stays open, says so and records no usage", async () => {
   expect(localStorage.getItem(USAGE_KEY)).toBeNull();
   await press("Enter");
   expect(argsOf("launch_app")).toHaveLength(2);
+});
+
+test("a slow launch does not wipe what was typed meanwhile", async () => {
+  let finish = () => {};
+  mockBackend({ ...backend, launch_app: new Promise<void>((resolve) => (finish = resolve)) });
+  await type("a");
+  await press("Enter");
+  await type("be");
+  finish();
+  await flush();
+  expect(hide).not.toHaveBeenCalled();
+  expect(input().value).toBe("be");
 });
 
 test("a launched app ranks first among short-query matches", async () => {

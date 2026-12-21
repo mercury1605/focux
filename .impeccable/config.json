@@ -8,6 +8,15 @@
         "value": "focuxuserfont",
         "createdAt": "2026-11-29T19:47:19.104Z",
         "reason": "Claude: FocuxUserFont is the @font-face alias for the user-uploaded app font (settings feature, documented in DESIGN.md Typography), not a design-system font"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "vt323",
+        "files": [
+          "intent/2026-12-22-quiet-graphite-redesign/mockup.html"
+        ],
+        "createdAt": "2026-12-21T19:05:42.076Z",
+        "reason": "user confirmed: chose light touches with pixel font for headings; this is the approved redesign mockup, DESIGN.md is updated when built"
       }
     ]
   }
