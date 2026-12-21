@@ -7,22 +7,26 @@ feel Japanese, manga and pixel-art, with soft, smooth colour.
 
 ## Proposed outcome
 - One fixed look: soft graphite ground, pastel blue, mauve and sage used for state, hairline seams.
-  Chosen mockup: `.impeccable/mocks/decision/quiet.html`.
+  Chosen mockup: `mockup.html` in this folder.
 - Light Japanese and pixel touches: pixel font for headings and the mode tag, one kanji per mode,
   pixel icons.
 - A small original pixel mascot, only in empty states and errors.
 - Same layout habits: one input, list on the left, preview on the right.
+- Settings loses the Appearance tab; Advanced and Shortcut remain.
 
 ## Affected areas
 `styles/`, `views/`, `components/resultList.ts`, `services/config.ts`, `services/i18n.ts`,
-bundled font and image assets, `commands/app_cmd.rs` and `system/config_store.rs` (asset commands),
-`DESIGN.md`, `PRODUCT.md`.
+`utils/constants.ts` (icons), `utils/html.ts` (toast icon), bundled font and image assets,
+`commands/app_cmd.rs`, `system/config_store.rs` and `lib.rs` (asset commands), `config.test.ts`,
+`i18n.test.ts`, `DESIGN.md`, `.impeccable/design.json`, `PRODUCT.md`, `README.md`, `CLAUDE.md`.
 
 ## Constraints
-- The window is opaque.
-- Uploaded image and font files stay on disk; the app stops reading them.
+- The launcher panel is opaque. The window itself stays transparent, so that only the search bar
+  shows while nothing is typed.
+- The saved background image and font data in `config.json` are dropped on the next save. The
+  uploaded files stay on disk.
 - Nothing delays showing the window or results; no decorative animation.
-- File paths and clipboard contents stay in a readable font, not pixel.
+- File paths and clipboard contents, including `@c` row titles, stay in a readable font, not pixel.
 - Pixel font must cover Vietnamese (VT323, Tiny5 or Handjet) and be bundled, since the CSP blocks
   remote fonts.
 - Text reaches 4.5:1.

@@ -10,7 +10,8 @@ Intent: `intent.md` (accepted). Status: accepted.
    second `Enter` would run it.
 4. R4. Every Settings control can be reached and used by keyboard.
 5. R5. With Vietnamese selected, no English UI label remains (product names, key names, file formats
-   and `made by mercury` excepted).
+   and `made by mercury` excepted, as are the native background image and font inputs, which the
+   redesign removes).
 
 ## Design
 
@@ -25,8 +26,9 @@ Intent: `intent.md` (accepted). Status: accepted.
 
 ### Launch failure detection (`commands/app_cmd.rs`)
 `launch_app` spawns `explorer`, which starts successfully even when the target is gone, so today
-almost nothing can fail. Add `if !Path::new(&path).exists() { return Err(..) }` before the spawn.
-Every launchable item is a file or folder path, so the check applies to all modes.
+almost nothing can fail. Return an error before the spawn when `Path::new(&path).try_exists()` is
+`Ok(false)`; a path that cannot be inspected still launches. Every launchable item is a file or folder
+path, so the check applies to all modes.
 
 ### Armed command (`views/searchView.ts`, `components/resultList.ts`, `styles/content.css`)
 - One `disarm()` clears `armedCommand`, its timer and the marking. Arming starts a
@@ -37,14 +39,13 @@ Every launchable item is a file or folder path, so the check applies to all mode
 - The confirm toast is removed.
 
 ### Keyboard access (`views/settingsView.ts`, `styles/settings.css`)
-Import config, background image and app font each become a real `<button>` that calls `click()` on
-a hidden file input. Image and font show the chosen file name beside the button. This also removes
-the native "Choose File / No file chosen" text (R5).
+Import config becomes a real `<button>` that calls `click()` on its hidden file input. The background
+image and font inputs are native and already keyboard accessible; the redesign removes them.
 
 ### Vietnamese labels (`services/i18n.ts`, `resultList.ts`, `searchView.ts`)
 - `AppInfo.kind` stays an English identifier. Display goes through `t("kind.<Kind>")`:
   Ứng dụng, Thư mục, Tệp, Hệ thống, Phép tính, Clipboard.
-- New keys for the file buttons. Vietnamese `bytes` becomes `byte`.
+- Vietnamese `bytes` becomes `byte`.
 - Reword `settings.subtitle` ("indexing" to "lập chỉ mục") and `settings.back`
   ("Quay lại launcher" to "Quay lại tìm kiếm").
 
