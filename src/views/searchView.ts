@@ -474,6 +474,8 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   searchInput.setAttribute("autocapitalize", "off");
   searchInput.setAttribute("spellcheck", "false");
   searchInput.setAttribute("name", "focux-search");
+  // `autofocus` does not fire again when the view is re-rendered, e.g. back from Settings.
+  searchInput.focus();
 
   resetSearchUI = () => {
     armedCommand = null;
