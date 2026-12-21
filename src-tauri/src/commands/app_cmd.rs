@@ -117,6 +117,11 @@ pub fn launch_app(path: String) -> Result<(), String> {
     if !Path::new(&path).is_absolute() {
         return Err("path must be absolute".to_string());
     }
+    // `explorer` starts even for a missing target. Only a definite "does not exist" is refused:
+    // a path that cannot be inspected (access denied) must still launch.
+    if matches!(Path::new(&path).try_exists(), Ok(false)) {
+        return Err("path not found".to_string());
+    }
     Command::new("explorer")
         .arg(&path)
         .spawn()
@@ -127,6 +132,15 @@ pub fn launch_app(path: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+
+    #[test]
+    fn launch_app_rejects_missing_paths() {
+        let missing = std::env::temp_dir().join("focux-missing-launch-target");
+        assert_eq!(
+            launch_app(missing.to_string_lossy().into_owned()),
+            Err("path not found".to_string())
+        );
+    }
 
     #[test]
     fn launch_app_rejects_relative_paths() {

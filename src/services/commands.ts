@@ -143,10 +143,7 @@ export async function copyClipboardItem(entryId: string): Promise<boolean> {
   }
 }
 
+// Rethrows, like runSystemCommand: the view reports a failed launch.
 export async function launchApp(path: string): Promise<void> {
-  try {
-    await invoke("launch_app", { path });
-  } catch (error) {
-    console.error("Không thể mở ứng dụng:", error);
-  }
+  await invoke("launch_app", { path });
 }

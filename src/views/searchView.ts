@@ -91,21 +91,29 @@ function updateSearchModeUI(query: string) {
   if (input) input.placeholder = t(keys.placeholder, lang);
 }
 
+async function hideAfterCopy(): Promise<void> {
+  resetSearchUI();
+  await appWindow.hide();
+}
+
 async function copyCalcResult(item: AppInfo): Promise<void> {
-  const lang = getCurrentLanguage();
   try {
     await navigator.clipboard.writeText(item.name);
-    showToast(t("search.copySuccess", lang));
   } catch (error) {
     console.error("Could not copy the result:", error);
-    showToast(t("search.copyFailed", lang));
+    showToast(t("search.copyFailed", getCurrentLanguage()), "error");
+    return;
   }
+  await hideAfterCopy();
 }
 
 // Copies the original entry held by the backend; the preview here may be truncated or a thumbnail.
 async function copyClipboardEntry(item: AppInfo): Promise<void> {
-  if (item.entryId && (await copyClipboardItem(item.entryId))) {
-    showToast(t("search.copySuccess", getCurrentLanguage()));
+  if (!item.entryId) return;
+  if (await copyClipboardItem(item.entryId)) {
+    await hideAfterCopy();
+  } else {
+    showToast(t("search.copyFailed", getCurrentLanguage()), "error");
   }
 }
 
@@ -513,7 +521,13 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       return;
     }
 
-    await launchApp(selectedApp.path);
+    try {
+      await launchApp(selectedApp.path);
+    } catch (error) {
+      console.error("Launch failed:", error);
+      showToast(t("search.launchFailed", getCurrentLanguage()), "error");
+      return;
+    }
     if (selectedApp.kind === "App") recordLaunch(selectedApp.path);
     resetSearchUI();
     await appWindow.hide();
@@ -541,7 +555,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       await runSystemCommand(id);
     } catch (error) {
       console.error("System command failed:", error);
-      showToast(t("system.failed", lang));
+      showToast(t("system.failed", lang), "error");
       return;
     }
     if (confirm) {
