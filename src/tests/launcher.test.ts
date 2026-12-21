@@ -310,6 +310,18 @@ test("a failed launch stays open, says so and records no usage", async () => {
   expect(argsOf("launch_app")).toHaveLength(2);
 });
 
+test("a slow launch does not wipe what was typed meanwhile", async () => {
+  let finish = () => {};
+  mockBackend({ ...backend, launch_app: new Promise<void>((resolve) => (finish = resolve)) });
+  await type("a");
+  await press("Enter");
+  await type("be");
+  finish();
+  await flush();
+  expect(hide).not.toHaveBeenCalled();
+  expect(input().value).toBe("be");
+});
+
 test("a launched app ranks first among short-query matches", async () => {
   await type("a");
   expect(titles()).toEqual(["Alpha", "Beta", "Gamma"]);
