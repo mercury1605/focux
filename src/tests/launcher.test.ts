@@ -76,6 +76,12 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+test("leaving Settings puts focus back in the search bar", async () => {
+  await press("s", { ctrlKey: true });
+  await press("Escape", {}, document);
+  expect(document.activeElement).toBe(input());
+});
+
 test("startup leaves the window size alone", () => {
   expect(startupResizes).toBe(0);
 });
