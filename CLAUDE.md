@@ -16,6 +16,9 @@ npm run check
 
 # Full: check + frontend tests (Vitest, `npm run test:ui`) + Rust unit tests (needs MSVC linker; run from a VS Developer shell, not Git Bash)
 npm test
+
+# E2E smoke test against the real app (also the `e2e` CI job; needs `cargo install tauri-driver --locked`)
+npm run test:e2e
 ```
 
 Rust unit tests live in `#[cfg(test)]` modules next to the code. Frontend tests live in `src/tests/`; only the Tauri API is mocked.
