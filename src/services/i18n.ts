@@ -71,7 +71,6 @@ export type MessageKey =
   | "search.path"
   | "search.unknownSize"
   | "search.chars"
-  | "search.copySuccess"
   | "search.previewUnavailable"
   | "search.previewLoading"
   | "search.previewTruncated"
@@ -150,7 +149,6 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.path": "Path",
     "search.unknownSize": "Unknown size",
     "search.chars": "chars",
-    "search.copySuccess": "Copied successfully",
     "search.previewUnavailable": "Preview not available",
     "search.previewLoading": "Loading preview...",
     "search.previewTruncated": "(preview truncated)",
@@ -228,7 +226,6 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.path": "Đường dẫn",
     "search.unknownSize": "Không rõ dung lượng",
     "search.chars": "ký tự",
-    "search.copySuccess": "Đã sao chép thành công",
     "search.previewUnavailable": "Không thể xem trước",
     "search.previewLoading": "Đang tải preview...",
     "search.previewTruncated": "(đã rút gọn)",
