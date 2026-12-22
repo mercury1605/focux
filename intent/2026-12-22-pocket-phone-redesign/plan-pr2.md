@@ -169,6 +169,7 @@ test("arrow keys are drawn and keep a text alternative", () => {
 - High contrast: `#app` gets an outline instead of a border, and keycaps lose their margin, so the real borders
   take no width from the footer hints. Pixel art gets a light backing, since it is dark ink and most of these
   themes are black.
+- A lone `@` shows no phone either: it flashed before `@c` was complete.
 
 ## Risks
 - **The footer is nearly full.** A longer hint later will be cut off; Task 2 measures the present ones.

@@ -31,9 +31,14 @@
 
 @media (forced-colors: active) {
   #search-bar:focus,
-  .result-item.active,
   .settings-tab.active {
     border-color: Highlight;
+  }
+
+  /* An outline takes no space, so rows do not shift with the selection. */
+  .result-item.active {
+    border: 0;
+    outline: 2px solid Highlight;
   }
 
   /* The pixel art is dark ink: keep a light backing, since most of these themes are black. */
@@ -44,5 +49,9 @@
   .footer-tips kbd img {
     forced-color-adjust: none;
     background: var(--panel-color);
+  }
+
+  .footer-tips kbd img {
+    padding: 1px;
   }
 }

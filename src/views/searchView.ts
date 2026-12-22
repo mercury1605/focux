@@ -244,8 +244,9 @@ function renderSearchResultsAndPreview() {
   // No search bar means Settings is on screen, and its root is also #app: leave it alone.
   if (!input) return;
   const query = input.value.trim();
-  // A sum has no result until it is complete: the phone would flash while typing.
-  const noResults = !!query && filteredApps.length === 0 && detectMode(query) !== "calc";
+  // An unfinished sum or prefix has no results yet: the phone would flash while typing.
+  const unfinished = query === "@" || detectMode(query) === "calc";
+  const noResults = !!query && filteredApps.length === 0 && !unfinished;
   const app = document.getElementById("app");
   app?.classList.toggle("collapsed", !query);
   app?.classList.toggle("no-results", noResults);

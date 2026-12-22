@@ -197,6 +197,12 @@ test("nothing found shows the phone, and results bring the panes back", async ()
   expect(app()?.classList.contains("no-results")).toBe(false);
 });
 
+test("a prefix still being typed shows no phone", async () => {
+  await type("@");
+  expect(document.querySelector(".mascot")).toBeNull();
+  expect(document.getElementById("app")?.classList.contains("no-results")).toBe(false);
+});
+
 test("an unfinished sum shows no phone", async () => {
   await type("= 1 +");
   expect(document.getElementById("results-list")?.textContent?.trim()).toBe("No results found");
