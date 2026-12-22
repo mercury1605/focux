@@ -167,6 +167,63 @@ test("clipboard titles use the reading font, app titles do not", async () => {
   expect(document.querySelector(".result-title.reading, .preview-title.reading")).toBeNull();
 });
 
+const since = () => document.querySelector<HTMLElement>(".caller")?.style.getPropertyValue("--since");
+
+test("the preview shows the selected item as a call", async () => {
+  await type("a");
+  const caller = document.querySelector(".caller")!;
+  expect(caller.classList.contains("small")).toBe(false);
+  expect(caller.querySelectorAll(".cloud")).toHaveLength(2);
+  expect(caller.querySelectorAll(".ring")).toHaveLength(4);
+  expect([...caller.querySelectorAll("img")].every((img) => img.getAttribute("alt") === "")).toBe(true);
+  expect(document.querySelector(".preview-title")?.textContent).toBe("Alpha");
+  await type("@c");
+  expect(document.querySelector(".caller")).toBeNull();
+});
+
+test("a file gets the small caller screen, then its content, then its path", async () => {
+  mockBackend({
+    ...backend,
+    search_files_cmd: [{ name: "a.txt", path: "C:\\call\\a.txt", kind: "File", sizeBytes: 5 }],
+    get_file_preview_cmd: { kind: "text", text: "hello", truncated: false },
+  });
+  await type("@f");
+  expect(document.querySelector(".caller.small")).not.toBeNull();
+  expect(document.querySelector(".cloud")).toBeNull();
+  const box = document.querySelector(".preview-box")!;
+  expect(box.textContent).toBe("hello");
+  const path = document.querySelector(".preview-path")!;
+  expect(box.compareDocumentPosition(path) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("ringing continues when an icon loads and restarts on a new selection", async () => {
+  let loadIcon = (_: string) => {};
+  mockBackend({
+    ...backend,
+    fetch_apps: ["Ring one", "Ring two"].map((name) => ({ name, path: `C:\\${name}.exe`, kind: "App" })),
+    get_app_icon_cmd: new Promise<string>((resolve) => (loadIcon = resolve)),
+  });
+  navigateTo("search");
+  await flush();
+  await type("ring");
+  expect(since()).toBe("0ms");
+  await vi.advanceTimersByTimeAsync(200);
+  loadIcon("data:,ring");
+  await flush();
+  expect(document.querySelector(".preview-icon")?.getAttribute("src")).toBe("data:,ring");
+  expect(parseFloat(since()!)).toBeLessThanOrEqual(-200);
+  await press("ArrowDown");
+  expect(since()).toBe("0ms");
+});
+
+test("searching again for the same item rings again", async () => {
+  await type("a");
+  await vi.advanceTimersByTimeAsync(1000);
+  await press("Escape");
+  await type("a");
+  expect(since()).toBe("0ms");
+});
+
 test("each kind without its own icon gets its pixel icon", async () => {
   const icon = () => document.querySelector(".result-icon")?.getAttribute("src");
   await type("@c");

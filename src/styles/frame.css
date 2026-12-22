@@ -43,7 +43,6 @@
 
   /* The pixel art is dark ink: keep a light backing, since most of these themes are black. */
   .result-icon,
-  .preview-icon,
   .mascot,
   #mode-icon,
   .footer-tips kbd img {

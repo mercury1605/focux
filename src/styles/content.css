@@ -22,10 +22,8 @@
 
 .preview-pane {
   width: var(--preview-width-percent, 50%);
-  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
 }
 
 /* ---------- Result rows ---------- */
@@ -153,22 +151,95 @@
 }
 
 /* ---------- Preview ---------- */
-.preview-header {
+/* The selected item is calling. Art only, no text, so it keeps its colours in high contrast. */
+.caller {
+  flex: none;
+  height: 206px;
+  position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: 14px;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  background: var(--sky-bg);
+  forced-color-adjust: none;
 }
 
+.caller.small {
+  height: 124px;
+}
+
+/* Windows icons arrive at 32px: exactly doubled. Pixel art scales by whole pixels of its 12px grid. */
 .preview-icon {
-  width: 48px;
-  height: 48px;
+  width: 64px;
+  height: 64px;
   object-fit: contain;
-  flex-shrink: 0;
+  image-rendering: pixelated;
+  position: relative;
 }
 
-.preview-heading {
-  min-width: 0;
-  flex: 1;
+.preview-icon.art {
+  width: 72px;
+  height: 72px;
+}
+
+.caller.small .preview-icon.art {
+  width: 60px;
+  height: 60px;
+}
+
+.cloud {
+  position: absolute;
+  left: 22px;
+  top: 24px;
+  width: 66px;
+}
+
+.cloud + .cloud {
+  left: auto;
+  top: auto;
+  right: 18px;
+  bottom: 22px;
+  width: 88px;
+}
+
+.rings {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+}
+
+.rings.left {
+  transform: scaleX(-1);
+}
+
+.ring {
+  width: 12px;
+  animation: ring 0.5s steps(2, jump-none) var(--since) backwards;
+}
+
+.ring.large {
+  width: 18px;
+  animation-delay: calc(var(--since) + 0.14s);
+}
+
+@keyframes ring {
+  from {
+    opacity: 0.15;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring {
+    animation: none;
+  }
+}
+
+.preview-info {
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
 }
 
 .preview-title {
@@ -179,6 +250,7 @@
   margin-top: -0.3em;
   padding-top: 0.3em;
   color: var(--text-color);
+  text-align: center;
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -197,6 +269,7 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 10px;
   margin-top: 6px;
 }
@@ -229,27 +302,10 @@
   background: var(--panel-color);
 }
 
-.preview-grid {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 16px;
-  row-gap: 8px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
-
-.preview-label {
-  color: var(--text-muted);
-  font-size: 0.8rem;
-}
-
-.preview-value {
-  color: var(--text-color);
-  font-size: 0.8rem;
-  overflow-wrap: anywhere;
-}
-
 .preview-path {
+  padding-top: 12px;
+  border-top: 2px dotted var(--line);
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
   color: var(--text-muted);
   font-size: 0.76rem;

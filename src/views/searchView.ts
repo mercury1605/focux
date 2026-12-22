@@ -47,6 +47,9 @@ const iconFetchAttempted = new Set<string>();
 const filePreviewCache = new Map<string, FilePreview>();
 const filePreviewPending = new Set<string>();
 let activeFilePreviewPath: string | null = null;
+// The item on the caller screen and when it began to ring.
+let ringingItem = "";
+let ringingStart = 0;
 
 const MAX_VISIBLE_RESULTS = 40;
 const MAX_ICON_CACHE_SIZE = 500;
@@ -373,12 +376,34 @@ function buildFilePreviewMarkup(preview: FilePreview | null): string {
   )}</div>`;
 }
 
+function buildCallerMarkup(app: AppInfo): string {
+  const item = [app.kind, app.path, app.name].join("|");
+  if (item !== ringingItem) {
+    ringingItem = item;
+    ringingStart = performance.now();
+  }
+  // The pane is rebuilt when an icon or a preview loads: carry on from there instead of ringing again.
+  const since = Math.round(ringingStart - performance.now());
+  const isFile = app.kind === "File";
+  const cloud = `<img src="${PIXEL_ART.cloud}" class="cloud" alt="" />`;
+  const rings = `<img src="${PIXEL_ART.ringSmall}" class="ring" alt="" /><img src="${PIXEL_ART.ringLarge}" class="ring large" alt="" />`;
+  return `
+    <div class="caller${isFile ? " small" : ""}" style="--since:${since}ms">
+      ${isFile ? "" : cloud + cloud}
+      <span class="rings left">${rings}</span>
+      <img src="${iconFor(app)}" class="preview-icon${app.icon ? "" : " art"}" alt="" />
+      <span class="rings">${rings}</span>
+    </div>`;
+}
+
 function renderPreviewPane(app: AppInfo | null) {
   const preview = document.getElementById("preview-pane");
   if (!preview) return;
 
-  if (!app) {
+  // Collapsed, the pane is out of sight: the next search has to ring again.
+  if (!app || document.getElementById("app")?.classList.contains("collapsed")) {
     activeFilePreviewPath = null;
+    ringingItem = "";
     preview.innerHTML = "";
     return;
   }
@@ -415,15 +440,10 @@ function renderPreviewPane(app: AppInfo | null) {
       ? `<button id="clipboard-delete-btn" class="clipboard-delete-btn" type="button" title="${t("search.deleteClipboard", lang)} (Ctrl+D)">${t("search.deleteClipboard", lang)}</button>`
       : "";
 
-  const pathRow = app.path
-    ? `<div class="preview-label">${t("search.path", lang)}</div>
-       <div class="preview-value preview-path">${escapeHtml(app.path)}</div>`
-    : "";
-
   preview.innerHTML = `
-    <div class="preview-header">
-      <img src="${iconFor(app)}" class="preview-icon" alt="" />
-      <div class="preview-heading">
+    ${app.kind === "Clipboard" ? "" : buildCallerMarkup(app)}
+    <div class="preview-info">
+      <div>
         <div class="preview-title${app.kind === "Clipboard" ? " reading" : ""}">${escapeHtml(app.name)}</div>
         <div class="preview-meta">
           <span class="preview-pill">${escapeHtml(app.kind)}</span>
@@ -431,10 +451,10 @@ function renderPreviewPane(app: AppInfo | null) {
         </div>
       </div>
       ${clipboardActions}
+      ${clipboardPreview}
+      ${filePreview}
+      ${app.path ? `<div class="preview-path">${escapeHtml(app.path)}</div>` : ""}
     </div>
-    ${pathRow ? `<div class="preview-grid">${pathRow}</div>` : ""}
-    ${clipboardPreview}
-    ${filePreview}
   `;
 
   if (app.kind === "Clipboard" && app.entryId) {

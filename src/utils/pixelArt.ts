@@ -125,6 +125,35 @@ export const GRIDS = {
     ".kswwswwwwswwsk.|" +
     ".kssssssssssssk.|" +
     "..kkkkkkkkkkkk..",
+  cloud:
+    ".......wwwww..........|" +
+    ".....wwwwwwwww........|" +
+    ".....wwwwwwwwwwww.....|" +
+    "..wwwwwwwwwwwwwwwww...|" +
+    "wwwwwwwwwwwwwwwwwwwwww|" +
+    "wwwwwwwwwwwwwwwwwwwwww",
+  ringSmall:
+    "kk..|" +
+    ".kk.|" +
+    "..kk|" +
+    "..kk|" +
+    "..kk|" +
+    "..kk|" +
+    ".kk.|" +
+    "kk..",
+  ringLarge:
+    "kk....|" +
+    ".kkk..|" +
+    "...kk.|" +
+    "....kk|" +
+    "....kk|" +
+    "....kk|" +
+    "....kk|" +
+    "....kk|" +
+    "....kk|" +
+    "...kk.|" +
+    ".kkk..|" +
+    "kk....",
 };
 
 export type PixelArtName = keyof typeof GRIDS;

@@ -55,7 +55,6 @@ export type MessageKey =
   | "search.deleteClipboard"
   | "search.noResults"
   | "search.kind"
-  | "search.path"
   | "search.unknownSize"
   | "search.chars"
   | "search.previewUnavailable"
@@ -120,7 +119,6 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.deleteClipboard": "Delete",
     "search.noResults": "No results found",
     "search.kind": "Kind",
-    "search.path": "Path",
     "search.unknownSize": "Unknown size",
     "search.chars": "chars",
     "search.previewUnavailable": "Preview not available",
@@ -184,7 +182,6 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.deleteClipboard": "Xóa",
     "search.noResults": "Không có kết quả",
     "search.kind": "Loại",
-    "search.path": "Đường dẫn",
     "search.unknownSize": "Không rõ dung lượng",
     "search.chars": "ký tự",
     "search.previewUnavailable": "Không thể xem trước",
