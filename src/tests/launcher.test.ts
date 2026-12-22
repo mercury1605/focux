@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { clip, hide, invoke, mockBackend, onFocusChanged, setSize } from "./setup";
 import { USAGE_KEY } from "../services/usage";
+import { renderTips } from "../utils/html";
 import { PIXEL_ART } from "../utils/pixelArt";
 
 const apps = ["Alpha", "Beta", "Gamma"].map((name) => ({
@@ -195,9 +196,9 @@ test("Esc resets the mode badge, tips and placeholder to app search", async () =
   expect(document.getElementById("mode-badge")?.textContent).toBe(
     t("search.mode.apps", "en"),
   );
-  expect(document.getElementById("footer-tips")?.textContent).toBe(
-    t("search.tips.apps", "en"),
-  );
+  const tips = document.createElement("div");
+  tips.innerHTML = renderTips(t("search.tips.apps", "en"));
+  expect(document.getElementById("footer-tips")?.innerHTML).toBe(tips.innerHTML);
   expect(input().placeholder).toBe(t("search.placeholder.apps", "en"));
 });
 

@@ -14,7 +14,8 @@
 .settings-action-btn,
 .settings-row select,
 .settings-row input[type="number"],
-.shortcut-key {
+.shortcut-key,
+.footer-tips kbd {
   border: 0;
   box-shadow:
     0 -2px 0 var(--frame, var(--line)),

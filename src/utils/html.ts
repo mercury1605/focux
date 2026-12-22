@@ -1,3 +1,5 @@
+import { PIXEL_ART } from "./pixelArt";
+
 // Escape untrusted text (app names, paths, clipboard content) before it goes into innerHTML.
 export function escapeHtml(input: string): string {
   return input
@@ -6,6 +8,21 @@ export function escapeHtml(input: string): string {
     .replace(/>/g, "&gt;")
     .replace(/"/g, "&quot;")
     .replace(/'/g, "&#39;");
+}
+
+/** Footer hints as HTML: "[Enter] open  [@c] clipboard" has keys in brackets and two spaces between hints. */
+export function renderTips(tips: string): string {
+  return escapeHtml(tips)
+    .split(/ {2,}/)
+    .map((tip) => `<span>${tip.replace(/\[([^\]]+)\]/g, (_, key) => `<kbd>${keycap(key)}</kbd>`)}</span>`)
+    .join("");
+}
+
+// The pixel font has no arrows.
+function keycap(key: string): string {
+  return key
+    .replace("↑", `<img src="${PIXEL_ART.up}" alt="↑" />`)
+    .replace("↓", `<img src="${PIXEL_ART.down}" alt="↓" />`);
 }
 
 export function showToast(message: string, kind: "success" | "error" = "success") {

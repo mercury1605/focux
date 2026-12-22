@@ -12,12 +12,35 @@
 }
 
 .footer-tips {
+  display: flex;
+  gap: 9px;
+  min-width: 0;
+  /* Room for the keycap frames, which overflow: hidden would cut off */
+  padding: 2px 0;
+  overflow: hidden;
+  color: var(--text-color);
   font-family: var(--font-pixel);
   font-size: 18px;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.footer-tips kbd {
+  --frame: var(--border-color);
+  display: inline-block;
+  margin: 2px;
+  padding: 2px 5px;
+  background: var(--panel-color);
+  font-family: inherit;
+  font-size: 17px;
+  line-height: 1;
+}
+
+.footer-tips kbd img {
+  vertical-align: middle;
+}
+
+.footer-tips kbd img + img {
+  margin-left: 4px;
 }
 
 .footer-credit {

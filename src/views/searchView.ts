@@ -25,7 +25,7 @@ import {
   FOLDER_SEARCH_PREFIX,
   SYSTEM_SEARCH_PREFIX,
 } from "../utils/constants";
-import { escapeHtml, showToast } from "../utils/html";
+import { escapeHtml, renderTips, showToast } from "../utils/html";
 import { getCurrentLanguage, t } from "../services/i18n";
 import { evaluate, formatResult } from "../utils/calc";
 import { PIXEL_ART, PixelArtName } from "../utils/pixelArt";
@@ -90,7 +90,7 @@ function updateSearchModeUI(query: string) {
 
   if (icon)  icon.src          = PIXEL_ART[keys.icon];
   if (name)  name.textContent  = t(keys.badge, lang);
-  if (tips)  tips.textContent  = t(keys.tips, lang);
+  if (tips)  tips.innerHTML    = renderTips(t(keys.tips, lang));
   if (input) input.placeholder = t(keys.placeholder, lang);
 }
 
@@ -469,7 +469,7 @@ export function getSearchView(): string {
         <div id="preview-pane" class="preview-pane" aria-live="polite"></div>
       </div>
       <div class="footer">
-        <div id="footer-tips" class="footer-tips">${t("search.tips.apps", lang)}</div>
+        <div id="footer-tips" class="footer-tips">${renderTips(t("search.tips.apps", lang))}</div>
         <div class="footer-credit">made by mercury</div>
       </div>
     </div>
