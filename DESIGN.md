@@ -171,7 +171,7 @@ Pale blues and white, navy ink, one strong blue, and two small accents. All valu
 - **Rose** on **Rose Wash** (`--danger`, `--danger-bg`): delete buttons and error messages only.
 
 ### Neutral
-- **Ink** (`--text-color`): text, and the outline of all pixel art.
+- **Ink** (`--text-color`): text, and the outline of the pixel art (clouds are plain white).
 - **Soft Ink** (`--text-muted`): kinds, sizes, paths, placeholder, credit.
 - **Paper** (`--panel-color`): list, preview, inputs, buttons, keycaps.
 - **Ice** (`--panel-hover`): hover, file content, Settings inputs.
@@ -187,7 +187,7 @@ Pale blues and white, navy ink, one strong blue, and two small accents. All valu
 
 **The 4.5 Rule.** Every text colour reaches 4.5:1 on every surface it sits on. A new pair goes into `contrast.test.ts` before it ships.
 
-**The Solid Blue Rule.** A solid Cobalt fill means selected, active or the main action. Nothing decorative is filled with it.
+**The Solid Blue Rule.** A solid Cobalt fill means selected, active or the main action. Nothing decorative is filled with it. The one exception is the small icon tile in the success toast.
 
 ## Typography
 
@@ -206,7 +206,7 @@ Pale blues and white, navy ink, one strong blue, and two small accents. All valu
 - **Button** (19px): buttons and tabs.
 - **Hint** (18px) and **Key** (17px): the footer.
 - **Reading** (600, 14px): clipboard titles in the list.
-- **Label** (0.72rem): kinds and sizes. **Form** (0.83rem): Settings labels. **Credit** (11px): the footer credit.
+- **Label** (0.72rem): the kind in list rows; the preview's kind, size and character count, and the toast, are 12px. **Form** (0.83rem): Settings labels. **Credit** (11px): the footer credit.
 - **Mono** (0.72–0.78rem): paths, file contents, clipboard text.
 
 ### Named Rules
@@ -214,7 +214,7 @@ Pale blues and white, navy ink, one strong blue, and two small accents. All valu
 
 **The No Bold Rule.** VT323 has one weight. Emphasis comes from size or a filled background, never from `font-weight`.
 
-**The Accent Room Rule.** Stacked Vietnamese accents (Ế, Ỗ) rise above the line. Any pixel text with `overflow: hidden` needs `margin-top: -0.3em; padding-top: 0.3em`.
+**The Accent Room Rule.** Stacked Vietnamese accents (Ế, Ỗ) rise above the line. Pixel text that `overflow: hidden` would clip needs `margin-top: -0.3em; padding-top: 0.3em`. The footer hints are the exception: their line has room, so 2px for the keycap frames is enough.
 
 ## Layout
 
@@ -235,7 +235,7 @@ Flat. There are no blurs, soft shadows or transparency. Layers are told apart by
 
 ## Shapes
 
-Everything is square. The signature shape is the **pixel frame**: four hard 2px edges with the corner pixels left empty, 3px around the window. It is one shared rule in `frame.css`; an element joins by being listed there, and sets `--frame` for its colour.
+Everything is square. The signature shape is the **pixel frame**: four hard 2px edges with the corner pixels left empty. It is one shared rule in `frame.css`; an element joins by being listed there, and sets `--frame` for its colour. The window has its own 3px version in `main.css`.
 
 The frame is drawn outside the element, so leave 2px around it, also inside anything with `overflow: hidden`.
 
@@ -256,13 +256,13 @@ All art is original. Do not add third-party characters, logos or icons.
 - Rows never change size when the selection moves.
 
 ### Caller screen (signature)
-- For apps, folders, system commands and calculations: 206px of sky with two clouds, and the icon between ringing marks. Below it: name, kind and size, then the path under a dotted line.
+- For apps, folders, system commands and calculations: 206px of sky with two clouds, and the icon between ringing marks. Below it: name, kind and size, then the path under a dotted line. System commands and calculations have no size, and an empty path is left out.
 - **Files:** 124px, without clouds; the content comes before the path.
 - **Motion:** the marks step in once per selection, within 0.64s. They carry on when a file preview loads, and do not move under reduced motion.
 
 ### Speech bubble (signature)
 - A clipboard entry, as text or image, in a white bubble with a Cobalt frame and a stepped tail, on the sky.
-- Below: the number of characters on the left, Delete on the right. The name is not repeated.
+- Below: the number of characters on the left (none for an image), Delete on the right. The name is not repeated.
 
 ### Buttons and tabs
 - **Secondary:** Paper with a Casing frame; Ice on hover. **Primary and active tab:** solid Cobalt.
@@ -277,7 +277,7 @@ All art is original. Do not add third-party characters, logos or icons.
 - The sad flip phone with one line below it, centred, without panes. Its image has an empty `alt`; the text carries the message.
 
 ### Toast
-- Bottom right above the footer: Paper with a Cobalt frame, or Rose on Rose Wash for errors. Fades in and rises 6px in 0.2s.
+- Bottom right above the footer: Paper with a Cobalt frame, or Rose on Rose Wash for errors. A small filled tile holds a line-drawn tick or cross, the app's only drawn icon that is not pixel art. Fades in and rises 6px in 0.2s.
 
 ### High contrast
 - Windows high-contrast mode removes box shadows, so frames become real borders and the selection an outline. Pixel art keeps a light backing, and the caller screen keeps its colours because it holds no text.
@@ -288,7 +288,7 @@ All art is original. Do not add third-party characters, logos or icons.
 - **Do** put new colours in `variables.css` and new text pairs in `contrast.test.ts`.
 - **Do** list a new framed element in `frame.css` and leave 2px around it.
 - **Do** check new text in Vietnamese, with stacked accents, at 800px.
-- **Do** give decorative art an empty `alt`, and images that are content a real one.
+- **Do** give decorative art an empty `alt`, and images that are content a real one. A file's image preview counts as decorative, because its name is right above it.
 - **Do** escape every name, path and clipboard text before it reaches `innerHTML`.
 - **Do** swap a late picture in place instead of redrawing the list.
 

@@ -210,7 +210,7 @@
       },
       "label": {
         "displayName": "Label",
-        "purpose": "Kinds and sizes."
+        "purpose": "The kind in list rows."
       },
       "mono": {
         "displayName": "Mono",
@@ -221,7 +221,7 @@
       {
         "name": "pixel-frame",
         "value": "0 -2px 0 #a9c8f7,0 2px 0 #a9c8f7,-2px 0 0 #a9c8f7,2px 0 0 #a9c8f7",
-        "purpose": "The 2px frame with empty corners. The only use of box-shadow; colour comes from --frame."
+        "purpose": "The 2px frame with empty corners. The window edge is a 3px version; box-shadow draws nothing else. Colour comes from --frame."
       }
     ],
     "motion": [
@@ -339,7 +339,7 @@
       },
       {
         "name": "The Solid Blue Rule",
-        "body": "A solid Cobalt fill means selected, active or the main action. Nothing decorative is filled with it.",
+        "body": "A solid Cobalt fill means selected, active or the main action. Nothing decorative is filled with it. The one exception is the small icon tile in the success toast.",
         "section": "colors"
       },
       {
@@ -354,7 +354,7 @@
       },
       {
         "name": "The Accent Room Rule",
-        "body": "Stacked Vietnamese accents (Ế, Ỗ) rise above the line. Any pixel text with `overflow: hidden` needs `margin-top: -0.3em; padding-top: 0.3em`.",
+        "body": "Stacked Vietnamese accents (Ế, Ỗ) rise above the line. Pixel text that `overflow: hidden` would clip needs `margin-top: -0.3em; padding-top: 0.3em`. The footer hints are the exception: their line has room, so 2px for the keycap frames is enough.",
         "section": "typography"
       },
       {
@@ -367,7 +367,7 @@
       "**Do** put new colours in `variables.css` and new text pairs in `contrast.test.ts`.",
       "**Do** list a new framed element in `frame.css` and leave 2px around it.",
       "**Do** check new text in Vietnamese, with stacked accents, at 800px.",
-      "**Do** give decorative art an empty `alt`, and images that are content a real one.",
+      "**Do** give decorative art an empty `alt`, and images that are content a real one. A file's image preview counts as decorative, because its name is right above it.",
       "**Do** escape every name, path and clipboard text before it reaches `innerHTML`.",
       "**Do** swap a late picture in place instead of redrawing the list."
     ],

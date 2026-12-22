@@ -5,7 +5,7 @@ Where this spec and the mockup differ, the spec wins.
 
 **As built:** the art is in `utils/pixelArt.ts`, not `utils/constants.ts`. The mascot does not appear for an
 unfinished sum or a lone `@`. Hints have no `•` separators. The caller screen keeps the size beside the kind and has
-no "Path" label. The reasons are in `plan-pr2.md` and `plan-pr3.md`; the current system is in `DESIGN.md`.
+no "Path" label. A copied image shows no character count. The reasons are in `plan-pr2.md` and `plan-pr3.md`; the current system is in `DESIGN.md`.
 
 ## Requirements
 1. R1. One fixed light look, opaque. The window itself stays transparent, so only the search bar shows when
