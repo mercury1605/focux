@@ -161,7 +161,6 @@ test("Esc with zero results hides the launcher and collapses the panel", async (
 test("clipboard titles use the reading font, app titles do not", async () => {
   await type("@c");
   expect(document.querySelector(".result-title")?.classList.contains("reading")).toBe(true);
-  expect(document.querySelector(".preview-title")?.classList.contains("reading")).toBe(true);
   await type("a");
   expect(document.querySelectorAll(".result-title").length).toBeGreaterThan(0);
   expect(document.querySelector(".result-title.reading, .preview-title.reading")).toBeNull();
@@ -222,6 +221,32 @@ test("searching again for the same item rings again", async () => {
   await press("Escape");
   await type("a");
   expect(since()).toBe("0ms");
+});
+
+test("a clipboard entry is a text message", async () => {
+  mockBackend({ ...backend, search_clipboard_cmd: [{ ...clip("m1", "<b>hi</b>"), charCount: 9 }] });
+  await type("@c");
+  const bubble = document.querySelector(".bubble")!;
+  expect(bubble.textContent).toBe("<b>hi</b>");
+  expect(bubble.querySelector("b")).toBeNull();
+  expect(document.querySelector(".preview-title")).toBeNull();
+  const info = document.querySelector(".preview-info")!;
+  expect(info.textContent).toContain("9 chars");
+  expect(info.querySelector("#clipboard-delete-btn")).not.toBeNull();
+});
+
+test("an image entry shows the picture and no character count", async () => {
+  const image = {
+    ...clip("m2", ""),
+    name: "Image",
+    clipboardType: "image",
+    clipboardImageDataUrl: "data:,pic",
+    charCount: 0,
+  };
+  mockBackend({ ...backend, search_clipboard_cmd: [image] });
+  await type("@c");
+  expect(document.querySelector(".bubble img")?.getAttribute("src")).toBe("data:,pic");
+  expect(document.querySelector(".preview-info")?.textContent).not.toContain("chars");
 });
 
 test("each kind without its own icon gets its pixel icon", async () => {

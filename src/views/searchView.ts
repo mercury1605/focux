@@ -396,6 +396,52 @@ function buildCallerMarkup(app: AppInfo): string {
     </div>`;
 }
 
+function buildCallMarkup(app: AppInfo): string {
+  const size = app.kind === "Calc" || app.kind === "System" ? "" : formatResultSize(app.sizeBytes);
+
+  let filePreview = "";
+  if (app.kind === "File") {
+    const previewData = filePreviewCache.get(app.path) ?? null;
+    if (!previewData) {
+      void hydrateFilePreview(app.path);
+    }
+    filePreview = buildFilePreviewMarkup(previewData);
+  }
+
+  return `
+    ${buildCallerMarkup(app)}
+    <div class="preview-info">
+      <div>
+        <div class="preview-title">${escapeHtml(app.name)}</div>
+        <div class="preview-meta">
+          <span>${escapeHtml(app.kind)}</span>
+          <span>${size}</span>
+        </div>
+      </div>
+      ${filePreview}
+      ${app.path ? `<div class="preview-path">${escapeHtml(app.path)}</div>` : ""}
+    </div>
+  `;
+}
+
+function buildMessageMarkup(app: AppInfo): string {
+  const isImage = app.clipboardType === "image" && !!app.clipboardImageDataUrl;
+  const content = isImage
+    ? `<img src="${app.clipboardImageDataUrl}" class="preview-image" alt="" />`
+    : `<div class="preview-text">${escapeHtml(app.clipboardText || "")}</div>`;
+  const deleteLabel = t("search.deleteClipboard", getCurrentLanguage());
+
+  return `
+    <div class="message"><div class="bubble">${content}</div></div>
+    <div class="preview-info">
+      <div class="preview-meta">
+        <span>${app.clipboardType === "image" ? "" : formatCharCount(app.charCount)}</span>
+        <button id="clipboard-delete-btn" class="clipboard-delete-btn" type="button" title="${deleteLabel} (Ctrl+D)">${deleteLabel}</button>
+      </div>
+    </div>
+  `;
+}
+
 function renderPreviewPane(app: AppInfo | null) {
   const preview = document.getElementById("preview-pane");
   if (!preview) return;
@@ -408,54 +454,8 @@ function renderPreviewPane(app: AppInfo | null) {
     return;
   }
 
-  const lang = getCurrentLanguage();
-  const metric =
-    app.kind === "Clipboard"
-      ? formatCharCount(app.charCount)
-      : app.kind === "Calc" || app.kind === "System"
-        ? ""
-        : formatResultSize(app.sizeBytes);
-
-  const clipboardPreview =
-    app.kind !== "Clipboard"
-      ? ""
-      : app.clipboardType === "image" && app.clipboardImageDataUrl
-        ? `<div class="preview-box"><img src="${app.clipboardImageDataUrl}" class="preview-image" alt="" /></div>`
-        : `<div class="preview-box preview-text">${escapeHtml(app.clipboardText || "")}</div>`;
-
-  let filePreview = "";
-  if (app.kind === "File") {
-    activeFilePreviewPath = app.path;
-    const previewData = filePreviewCache.get(app.path) ?? null;
-    if (!previewData) {
-      void hydrateFilePreview(app.path);
-    }
-    filePreview = buildFilePreviewMarkup(previewData);
-  } else {
-    activeFilePreviewPath = null;
-  }
-
-  const clipboardActions =
-    app.kind === "Clipboard"
-      ? `<button id="clipboard-delete-btn" class="clipboard-delete-btn" type="button" title="${t("search.deleteClipboard", lang)} (Ctrl+D)">${t("search.deleteClipboard", lang)}</button>`
-      : "";
-
-  preview.innerHTML = `
-    ${app.kind === "Clipboard" ? "" : buildCallerMarkup(app)}
-    <div class="preview-info">
-      <div>
-        <div class="preview-title${app.kind === "Clipboard" ? " reading" : ""}">${escapeHtml(app.name)}</div>
-        <div class="preview-meta">
-          <span class="preview-pill">${escapeHtml(app.kind)}</span>
-          <span class="preview-bytes">${metric}</span>
-        </div>
-      </div>
-      ${clipboardActions}
-      ${clipboardPreview}
-      ${filePreview}
-      ${app.path ? `<div class="preview-path">${escapeHtml(app.path)}</div>` : ""}
-    </div>
-  `;
+  activeFilePreviewPath = app.kind === "File" ? app.path : null;
+  preview.innerHTML = app.kind === "Clipboard" ? buildMessageMarkup(app) : buildCallMarkup(app);
 
   if (app.kind === "Clipboard" && app.entryId) {
     const deleteButton = document.getElementById("clipboard-delete-btn");

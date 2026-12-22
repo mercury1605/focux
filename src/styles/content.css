@@ -258,13 +258,6 @@
   overflow: hidden;
 }
 
-.preview-title.reading {
-  font-family: var(--font-family);
-  font-size: 1.25rem;
-  font-weight: 600;
-  line-height: 1.25;
-}
-
 .preview-meta {
   display: flex;
   flex-wrap: wrap;
@@ -272,17 +265,58 @@
   justify-content: center;
   gap: 10px;
   margin-top: 6px;
-}
-
-.preview-pill {
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.preview-bytes {
   color: var(--text-muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+
+/* A clipboard entry is a text message. */
+.message {
+  flex: none;
+  min-height: 206px;
+  padding: 26px 26px 38px;
+  display: flex;
+  align-items: center;
+  background: var(--sky-bg);
+}
+
+.bubble {
+  --frame: var(--accent);
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  padding: 14px 16px;
+  background: var(--panel-color);
+}
+
+/* The stepped tail: an accent shape with a smaller white one on top. */
+.bubble::before,
+.bubble::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+}
+
+.bubble::before {
+  z-index: 1;
+  left: 24px;
+  width: 10px;
+  height: 8px;
+  background: var(--panel-color);
+  clip-path: polygon(0 0, 100% 0, 100% 2px, 70% 2px, 70% 6px, 0 6px);
+}
+
+.bubble::after {
+  left: 22px;
+  width: 16px;
+  height: 14px;
+  background: var(--accent);
+  clip-path: polygon(0 0, 100% 0, 100% 4px, 75% 4px, 75% 8px, 50% 8px, 50% 12px, 0 12px);
+}
+
+.message + .preview-info .preview-meta {
+  margin: 0;
+  justify-content: space-between;
 }
 
 .clipboard-delete-btn {
