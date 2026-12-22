@@ -38,7 +38,7 @@ Platform (Windows), performance, privacy, keyboard-first UX.
 ## spec.md prompt
 
 > Read intent/<folder>/intent.md and produce a requirements and design spec for integrating it
-> into this codebase. Follow CLAUDE.md conventions. Write it as spec.md in the same folder.
+> into this codebase. Follow AGENTS.md conventions. Write it as spec.md in the same folder.
 > List areas of concern clearly, especially conflicting constraints.
 
 ## plan.md

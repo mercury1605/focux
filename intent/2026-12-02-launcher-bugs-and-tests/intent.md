@@ -1,5 +1,5 @@
 # Intent: Fix launcher bugs and add test coverage
-Author: ThuyNguyen. Status: draft.
+Author: ThuyNguyen. Status: accepted.
 
 ## Problem
 - Copying long clipboard text from `@c` yields only its first 4,000 characters.
