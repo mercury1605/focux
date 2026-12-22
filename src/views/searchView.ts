@@ -456,8 +456,8 @@ export function getSearchView(): string {
       <div class="search-container">
         <div class="search-input-wrapper">
           <input type="text" id="search-bar" aria-label="${t("search.placeholder.apps", lang)}" placeholder="${t("search.placeholder.apps", lang)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" autofocus />
-          <span id="mode-badge" class="mode-badge">${t("search.mode.apps", lang)}</span>
         </div>
+        <span id="mode-badge" class="mode-badge">${t("search.mode.apps", lang)}</span>
       </div>
       <div class="content-container">
         <div id="results-list" class="results-list" role="listbox" aria-labelledby="search-bar">

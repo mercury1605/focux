@@ -28,27 +28,24 @@ html {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  border: 2px solid var(--border-color);
-  border-radius: var(--border-radius-main);
-  padding: 1px;
 }
 
 #app {
   /* Luôn khớp theo kích thước cửa sổ thực tế */
-  width: 100%;
-  height: 100%;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  /* Room for the 3px window edge */
+  margin: 3px;
   position: relative;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015)),
-    var(--bg-color);
-  border-radius: var(--border-radius-main);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: var(--window-bg);
   overflow: hidden;
-  /* Cắt góc */
   display: flex;
   flex-direction: column;
-  box-shadow: 0 16px 50px rgba(0, 0, 0, 0.58);
+  box-shadow:
+    0 -3px 0 var(--border-color),
+    0 3px 0 var(--border-color),
+    -3px 0 0 var(--border-color),
+    3px 0 0 var(--border-color);
   isolation: isolate;
 }
 
@@ -56,6 +53,11 @@ html {
 #app-container:has(#app.collapsed),
 #app.collapsed {
   height: auto;
+}
+
+/* Flat: the whole gradient squeezed into the search bar would show its yellow end. */
+#app.collapsed {
+  background: var(--window-top);
 }
 
 #app.collapsed>.content-container,
@@ -70,21 +72,21 @@ html {
 
 /* Browser surfaces: themed from the palette */
 ::selection {
-  background: var(--accent-tint);
-  color: var(--highlight-title-color);
+  background: var(--mode-color);
+  color: var(--text-color);
 }
 
 input {
-  caret-color: var(--highlight-title-color);
+  caret-color: var(--accent);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  scrollbar-color: var(--border-color) transparent;
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent-line);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
 }
 

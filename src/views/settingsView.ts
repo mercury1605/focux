@@ -21,10 +21,7 @@ export function getSettingsView(): string {
   return `
     <div id="app" class="settings-root">
       <div class="settings-header">
-        <div>
-          <div class="settings-title">${t("settings.title", lang)}</div>
-          <div class="settings-subtitle">${t("settings.subtitle", lang)}</div>
-        </div>
+        <div class="settings-title">${t("settings.title", lang)}</div>
         <div class="settings-actions-top">
           <button id="settings-save-btn" class="settings-action-btn primary" type="button">${t("settings.save", lang)}</button>
           <button id="settings-back-btn" class="settings-action-btn" type="button">${t("settings.back", lang)}</button>

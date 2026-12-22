@@ -1,22 +1,19 @@
 /* src/styles/variables.css */
+/* The only file with colour values; contrast.test.ts checks them. */
 :root {
-  --bg-color: rgba(0, 0, 0, 0.68);
-  --panel-color: rgba(255, 255, 255, 0.04);
-  --panel-hover: rgba(255, 255, 255, 0.07);
-  --border-color: rgba(157, 255, 124, 0.71);
-  --text-color: #d7e8cc;
-  --text-muted: #8aa47a;
-  --highlight-title-color: #8fe46a;
-  --highlight-selection-bg: rgba(180, 255, 120, 0.13);
-  --path-color: #d4ae6f;
-  --line: rgba(255, 255, 255, 0.12);
-  --line-soft: rgba(255, 255, 255, 0.07);
-  --accent-tint: color-mix(in srgb, var(--highlight-title-color) 16%, transparent);
-  --accent-line: color-mix(in srgb, var(--highlight-title-color) 45%, transparent);
-
-  --border-radius-main: 15px;
-  --border-radius-search: 14px;
-  --border-radius-item: 12px;
+  --text-color: #1c2c6e;
+  --text-muted: #4a5b94;
+  --accent: #2b57e8;
+  --on-accent: #ffffff;
+  --panel-color: #ffffff;
+  --panel-hover: #eaf4ff;
+  --border-color: #5f8bee;
+  --line: #a9c8f7;
+  --mode-color: #ffe95c;
+  --danger: #c2185b;
+  --danger-bg: #ffe1ec;
+  --window-top: #c3dfff;
+  --window-bg: linear-gradient(180deg, var(--window-top), #e8f3ff 38%, #fdfeff 72%, #fff7cf);
 
   --spacing-default: 15px;
   --spacing-small: 10px;

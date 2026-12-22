@@ -4,6 +4,7 @@ import "./styles/search.css";
 import "./styles/content.css";
 import "./styles/footer.css";
 import "./styles/settings.css";
+import "./styles/frame.css";
 import { getCurrentWindow } from "@tauri-apps/api/window";
 import {
   WINDOW_RESIZABLE,
