@@ -1,6 +1,6 @@
 // src-tauri/src/system/apps.rs
 use super::icon::get_icon_base64_cached;
-use directories::{BaseDirs, UserDirs}; // SỬA: Import thêm UserDirs
+use directories::{BaseDirs, UserDirs};
 use serde::{Deserialize, Serialize};
 use std::path::Path;
 use walkdir::WalkDir;
