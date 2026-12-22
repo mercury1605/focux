@@ -243,8 +243,13 @@ function renderSearchResultsAndPreview() {
   const input = document.getElementById("search-bar") as HTMLInputElement | null;
   // No search bar means Settings is on screen, and its root is also #app: leave it alone.
   if (!input) return;
-  document.getElementById("app")?.classList.toggle("collapsed", !input.value.trim());
-  const active = renderResultsList("results-list", filteredApps, selectedIndex);
+  const query = input.value.trim();
+  // A sum has no result until it is complete: the phone would flash while typing.
+  const noResults = !!query && filteredApps.length === 0 && detectMode(query) !== "calc";
+  const app = document.getElementById("app");
+  app?.classList.toggle("collapsed", !query);
+  app?.classList.toggle("no-results", noResults);
+  const active = renderResultsList("results-list", filteredApps, selectedIndex, noResults);
   renderPreviewPane(active);
   scrollActiveResultIntoView();
   void hydrateVisibleAppIcons();

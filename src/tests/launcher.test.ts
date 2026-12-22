@@ -186,6 +186,24 @@ test("the mode tag shows the icon of the mode", async () => {
   expect(icon()?.getAttribute("src")).toBe(PIXEL_ART.system);
 });
 
+test("nothing found shows the phone, and results bring the panes back", async () => {
+  const app = () => document.getElementById("app");
+  await type("zzzz");
+  expect(document.querySelector(".mascot")?.getAttribute("alt")).toBe("");
+  expect(app()?.classList.contains("no-results")).toBe(true);
+  expect(document.getElementById("results-list")?.textContent?.trim()).toBe("No results found");
+  await type("a");
+  expect(document.querySelector(".mascot")).toBeNull();
+  expect(app()?.classList.contains("no-results")).toBe(false);
+});
+
+test("an unfinished sum shows no phone", async () => {
+  await type("= 1 +");
+  expect(document.getElementById("results-list")?.textContent?.trim()).toBe("No results found");
+  expect(document.querySelector(".mascot")).toBeNull();
+  expect(document.getElementById("app")?.classList.contains("no-results")).toBe(false);
+});
+
 test("Esc resets the mode badge, tips and placeholder to app search", async () => {
   const { t } = await import("../services/i18n");
   await type("@c");

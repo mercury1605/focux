@@ -127,6 +127,30 @@
   font-size: 18px;
 }
 
+/* Nothing found: the phone takes the whole panel. */
+.no-results .preview-pane {
+  display: none;
+}
+
+.no-results .results-list {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  background: none;
+  box-shadow: none;
+}
+
+.no-results .results-empty {
+  padding: 0;
+  color: var(--text-color);
+  font-size: 26px;
+}
+
+.mascot {
+  display: block;
+  margin: 0 auto 18px;
+}
+
 /* ---------- Preview ---------- */
 .preview-header {
   display: flex;
