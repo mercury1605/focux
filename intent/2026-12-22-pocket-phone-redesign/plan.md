@@ -170,6 +170,10 @@ test("clipboard titles use the reading font, app titles do not", async () => {
 - [ ] **Step 7:** `npm run test:ui` passes. `npm run build` lists both `woff2` files in `dist/assets`.
 - [ ] **Step 8:** commit `feat(ui): add the vt323 pixel font`.
 
+### Added during implementation
+- The app fallback icon (also used by files, system commands and calculator results) was near-white and vanished
+  on the white panel. It takes the `--text-muted` colour until PR 2 replaces it; `contrast.test.ts` covers it.
+
 ## Risks
 - **Brightness and pixel-font fatigue** (spec concerns 1 and 2). Use the app for a day before merging. Fallback
   for the font: reading font on `.result-title` only.
