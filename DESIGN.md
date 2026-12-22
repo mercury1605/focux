@@ -277,7 +277,7 @@ All art is original. Do not add third-party characters, logos or icons.
 - The sad flip phone with one line below it, centred, without panes. Its image has an empty `alt`; the text carries the message.
 
 ### Toast
-- Bottom right above the footer: Paper with a Cobalt frame, or Rose on Rose Wash for errors. A small filled tile holds a line-drawn tick or cross, the app's only drawn icon that is not pixel art. Fades in and rises 6px in 0.2s.
+- Bottom right above the footer: Paper with a Cobalt frame, or Rose on Rose Wash for errors. A small filled tile holds a line-drawn tick or cross, not pixel art. Fades in and rises 6px in 0.2s.
 
 ### High contrast
 - Windows high-contrast mode removes box shadows, so frames become real borders and the selection an outline. Pixel art keeps a light backing, and the caller screen keeps its colours because it holds no text.

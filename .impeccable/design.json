@@ -221,7 +221,7 @@
       {
         "name": "pixel-frame",
         "value": "0 -2px 0 #a9c8f7,0 2px 0 #a9c8f7,-2px 0 0 #a9c8f7,2px 0 0 #a9c8f7",
-        "purpose": "The 2px frame with empty corners. The window edge is a 3px version; box-shadow draws nothing else. Colour comes from --frame."
+        "purpose": "The 2px frame with empty corners. Colour comes from --frame. The window edge is a separate 3px version; box-shadow draws nothing else."
       }
     ],
     "motion": [
