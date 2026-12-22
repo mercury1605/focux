@@ -99,6 +99,14 @@ test("an old config with theme and background loads without them", () => {
 - [ ] **Step 2:** `npm test`. Expected: exit 0, no unused warnings from `cargo check`.
 - [ ] **Step 3:** commit `refactor(config): remove unused asset commands`.
 
+### Task 4: Docs and config calls (added during implementation)
+
+Moved forward from redesign PR 4 so no doc describes removed settings in the meantime. `DESIGN.md` and
+`.impeccable/design.json` still wait for PR 4, which replaces them.
+
+- `AGENTS.md`, `README.md`, `PRODUCT.md`, `REVIEW.md`: drop themes, backgrounds, fonts and uploaded assets.
+- `config.ts` calls `loadConfigJson` and `saveConfigJson` in `commands.ts` instead of `invoke()`.
+
 ## Verification
 - `npm test` (paste output).
 - `npm run tauri dev`: with an old config that has a background image, the launcher opens with the

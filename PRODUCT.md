@@ -34,8 +34,8 @@ Against PowerToys Run, Flow Launcher and Windows Search, Focux competes on:
 
 - Fuzzy app search over Start Menu and Desktop entries (with `.lnk` resolution and extracted icons); background-indexed folder and file search; Windows clipboard history with text/image preview, copy and delete.
 - Apps are ranked by launch frequency and recency. System commands (lock, sleep, restart, shut down, sign out, empty recycle bin), with a second Enter for destructive ones. Inline calculator.
-- User personalisation: three themes (default, sky, aurora), text colour and opacity, a custom background image with blur and opacity, a custom app font. These are features to preserve, not the product's differentiator.
-- Config and uploaded assets live in the Tauri app data directory; config can be exported and imported as JSON.
+- One fixed look: no theme, text colour, background image or font settings, by decision.
+- Config lives in the Tauri app data directory; config can be exported and imported as JSON.
 - Optional launch with Windows; configurable index depth and limit.
 - Windows-only: no macOS or Linux targets planned.
 - Distribution: GitHub Releases. CI builds unsigned NSIS and MSI installers on version tags (`v*`) into a draft release that the maintainer publishes by hand.

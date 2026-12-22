@@ -39,11 +39,10 @@ Download the installer (`-setup.exe` or `.msi`) from the [latest release](https:
 
 ## Settings
 
-- **Appearance:** theme (Default, Sky, Aurora) and text color.
-- **Advanced:** background image, app font, config import/export, background blur and opacity, index depth and limit, language (English / Vietnamese), launch with Windows, settings shortcut.
+- **Advanced:** config import/export, index depth and limit, language (English / Vietnamese), launch with Windows, settings shortcut.
 - **Shortcut:** key guide.
 
-Config and uploaded assets are stored in the app data directory (`com.nguyen.focux`).
+Config is stored in the app data directory (`com.nguyen.focux`).
 
 ## Development
 
