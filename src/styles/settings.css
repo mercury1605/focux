@@ -15,8 +15,9 @@
 }
 
 .settings-title {
-    font-size: 1.35rem;
-    font-weight: 700;
+    font-family: var(--font-pixel);
+    font-size: 32px;
+    line-height: 1;
     color: var(--text-color);
 }
 
@@ -33,10 +34,11 @@
     background: var(--panel-color);
     color: var(--text-color);
     padding: 7px 12px;
-    font-size: 0.85rem;
+    font-family: var(--font-pixel);
+    font-size: 19px;
+    line-height: 1;
     width: 100%;
     text-align: center;
-    font-family: inherit;
     cursor: pointer;
 }
 
@@ -146,7 +148,7 @@
     --frame: var(--border-color);
     margin: 2px;
     color: var(--text-color);
-    font-family: "Cascadia Mono", Consolas, monospace;
+    font-family: var(--font-mono);
     font-size: 0.76rem;
     font-weight: 600;
     padding: 2px 8px;
@@ -170,8 +172,9 @@
     background: var(--panel-color);
     color: var(--text-color);
     padding: 8px 12px;
-    font-family: inherit;
-    font-size: 0.82rem;
+    font-family: var(--font-pixel);
+    font-size: 19px;
+    line-height: 1;
     cursor: pointer;
 }
 
@@ -192,5 +195,5 @@
 /* "Import config" is a <label> styled as a button; keep it out of the muted label style. */
 .settings-row label.settings-action-btn {
     color: var(--text-color);
-    font-size: 0.82rem;
+    font-size: 19px;
 }

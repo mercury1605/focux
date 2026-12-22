@@ -156,6 +156,15 @@ test("Esc with zero results hides the launcher and collapses the panel", async (
   expect(collapsed()).toBe(true);
 });
 
+test("clipboard titles use the reading font, app titles do not", async () => {
+  await type("@c");
+  expect(document.querySelector(".result-title")?.classList.contains("reading")).toBe(true);
+  expect(document.querySelector(".preview-title")?.classList.contains("reading")).toBe(true);
+  await type("a");
+  expect(document.querySelectorAll(".result-title").length).toBeGreaterThan(0);
+  expect(document.querySelector(".result-title.reading, .preview-title.reading")).toBeNull();
+});
+
 test("Esc resets the mode badge, tips and placeholder to app search", async () => {
   const { t } = await import("../services/i18n");
   await type("@c");

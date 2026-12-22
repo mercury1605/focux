@@ -70,7 +70,7 @@ export function renderResultsList(
       <div class="result-item${isActive ? " active" : ""}" role="option" aria-selected="${isActive}" data-index="${index}">
         <img src="${iconFor(app)}" class="result-icon" alt="" />
         <div class="result-text">
-          <div class="result-title">${escapeHtml(app.name)}</div>
+          <div class="result-title${app.kind === "Clipboard" ? " reading" : ""}">${escapeHtml(app.name)}</div>
           ${metaMarkup}
         </div>
       </div>

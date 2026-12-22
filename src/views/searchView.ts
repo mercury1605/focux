@@ -420,7 +420,7 @@ function renderPreviewPane(app: AppInfo | null) {
     <div class="preview-header">
       <img src="${iconFor(app)}" class="preview-icon" alt="" />
       <div class="preview-heading">
-        <div class="preview-title">${escapeHtml(app.name)}</div>
+        <div class="preview-title${app.kind === "Clipboard" ? " reading" : ""}">${escapeHtml(app.name)}</div>
         <div class="preview-meta">
           <span class="preview-pill">${escapeHtml(app.kind)}</span>
           <span class="preview-bytes">${metric}</span>

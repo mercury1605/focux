@@ -12,6 +12,8 @@
 }
 
 .footer-tips {
+  font-family: var(--font-pixel);
+  font-size: 18px;
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
