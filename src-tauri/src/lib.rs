@@ -35,7 +35,6 @@ pub fn run() {
             tauri_plugin_global_shortcut::Builder::new()
                 .with_handler(move |app, shortcut, event| {
                     if event.state() == ShortcutState::Pressed {
-                        // Vị trí 1: Đổi Modifiers::SUPER thành Modifiers::ALT
                         if shortcut.matches(Modifiers::ALT, Code::Space) {
                             if let Some(window) = app.get_webview_window("main") {
                                 let is_visible = window.is_visible().unwrap_or(false);
@@ -57,7 +56,6 @@ pub fn run() {
 
             #[cfg(desktop)]
             {
-                // Vị trí 2: Đổi chuỗi "Super+Space" thành "Alt+Space"
                 let shortcut = Shortcut::new(Some(Modifiers::ALT), Code::Space);
 
                 match app.global_shortcut().register(shortcut) {
