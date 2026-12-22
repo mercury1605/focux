@@ -67,7 +67,8 @@ Focux is a keyboard-first desktop launcher for Windows, built with **Tauri 2** a
 - `services/systemCommands.ts` — the `@s` command list and which ones need a confirming Enter.
 - `services/usage.ts` — app launch history (localStorage) used to rank apps.
 - `components/` — search input wiring and result list rendering.
-- `utils/constants.ts` — search mode prefixes (`@d` folders, `@c` clipboard, `@f` files, `@s` system, `=` calculator), layout constants, and SVG icon data URIs.
+- `utils/constants.ts` — search mode prefixes (`@d` folders, `@c` clipboard, `@f` files, `@s` system, `=` calculator), layout constants.
+- `utils/pixelArt.ts` — the original pixel icons, arrows and mascot as text grids, turned into SVG data URIs.
 - `utils/calc.ts` — expression parser for `=` mode (no `eval`).
 
 ### Data flow

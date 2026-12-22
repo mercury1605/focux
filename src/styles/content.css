@@ -59,9 +59,10 @@
 }
 
 .result-icon {
-  width: 28px;
-  height: 28px;
-  object-fit: contain;
+  width: 32px;
+  height: 32px;
+  /* Windows icons fill it; pixel icons stay at their own 24px, two pixels per dot */
+  object-fit: scale-down;
   flex-shrink: 0;
 }
 
@@ -126,6 +127,31 @@
   font-size: 18px;
 }
 
+/* Nothing found: the phone takes the whole panel. */
+.no-results .preview-pane {
+  display: none;
+}
+
+.no-results .results-list {
+  width: 100%;
+  display: grid;
+  place-items: center;
+  background: none;
+  border: 0;
+  box-shadow: none;
+}
+
+.no-results .results-empty {
+  padding: 0;
+  color: var(--text-color);
+  font-size: 26px;
+}
+
+.mascot {
+  display: block;
+  margin: 0 auto 18px;
+}
+
 /* ---------- Preview ---------- */
 .preview-header {
   display: flex;
@@ -134,8 +160,8 @@
 }
 
 .preview-icon {
-  width: 44px;
-  height: 44px;
+  width: 48px;
+  height: 48px;
   object-fit: contain;
   flex-shrink: 0;
 }

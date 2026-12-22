@@ -2,6 +2,8 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { clip, hide, invoke, mockBackend, onFocusChanged, setSize } from "./setup";
 import { USAGE_KEY } from "../services/usage";
+import { renderTips } from "../utils/html";
+import { PIXEL_ART } from "../utils/pixelArt";
 
 const apps = ["Alpha", "Beta", "Gamma"].map((name) => ({
   name,
@@ -165,6 +167,49 @@ test("clipboard titles use the reading font, app titles do not", async () => {
   expect(document.querySelector(".result-title.reading, .preview-title.reading")).toBeNull();
 });
 
+test("each kind without its own icon gets its pixel icon", async () => {
+  const icon = () => document.querySelector(".result-icon")?.getAttribute("src");
+  await type("@c");
+  expect(icon()).toBe(PIXEL_ART.clipboard);
+  await type("@s");
+  expect(icon()).toBe(PIXEL_ART.system);
+  await type("= 1 + 1");
+  expect(icon()).toBe(PIXEL_ART.calc);
+});
+
+test("the mode tag shows the icon of the mode", async () => {
+  const icon = () => document.getElementById("mode-icon");
+  await type("a");
+  expect(icon()?.getAttribute("src")).toBe(PIXEL_ART.app);
+  expect(icon()?.getAttribute("alt")).toBe("");
+  await type("@s");
+  expect(icon()?.getAttribute("src")).toBe(PIXEL_ART.system);
+});
+
+test("nothing found shows the phone, and results bring the panes back", async () => {
+  const app = () => document.getElementById("app");
+  await type("zzzz");
+  expect(document.querySelector(".mascot")?.getAttribute("alt")).toBe("");
+  expect(app()?.classList.contains("no-results")).toBe(true);
+  expect(document.getElementById("results-list")?.textContent?.trim()).toBe("No results found");
+  await type("a");
+  expect(document.querySelector(".mascot")).toBeNull();
+  expect(app()?.classList.contains("no-results")).toBe(false);
+});
+
+test("a prefix still being typed shows no phone", async () => {
+  await type("@");
+  expect(document.querySelector(".mascot")).toBeNull();
+  expect(document.getElementById("app")?.classList.contains("no-results")).toBe(false);
+});
+
+test("an unfinished sum shows no phone", async () => {
+  await type("= 1 +");
+  expect(document.getElementById("results-list")?.textContent?.trim()).toBe("No results found");
+  expect(document.querySelector(".mascot")).toBeNull();
+  expect(document.getElementById("app")?.classList.contains("no-results")).toBe(false);
+});
+
 test("Esc resets the mode badge, tips and placeholder to app search", async () => {
   const { t } = await import("../services/i18n");
   await type("@c");
@@ -175,9 +220,9 @@ test("Esc resets the mode badge, tips and placeholder to app search", async () =
   expect(document.getElementById("mode-badge")?.textContent).toBe(
     t("search.mode.apps", "en"),
   );
-  expect(document.getElementById("footer-tips")?.textContent).toBe(
-    t("search.tips.apps", "en"),
-  );
+  const tips = document.createElement("div");
+  tips.innerHTML = renderTips(t("search.tips.apps", "en"));
+  expect(document.getElementById("footer-tips")?.innerHTML).toBe(tips.innerHTML);
   expect(input().placeholder).toBe(t("search.placeholder.apps", "en"));
 });
 

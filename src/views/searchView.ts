@@ -25,9 +25,10 @@ import {
   FOLDER_SEARCH_PREFIX,
   SYSTEM_SEARCH_PREFIX,
 } from "../utils/constants";
-import { escapeHtml, showToast } from "../utils/html";
+import { escapeHtml, renderTips, showToast } from "../utils/html";
 import { getCurrentLanguage, t } from "../services/i18n";
 import { evaluate, formatResult } from "../utils/calc";
+import { PIXEL_ART, PixelArtName } from "../utils/pixelArt";
 import { needsConfirmation, searchSystemCommands } from "../services/systemCommands";
 import { recordLaunch, usageScores } from "../services/usage";
 
@@ -68,13 +69,13 @@ function detectMode(query: string): SearchMode {
   return "apps";
 }
 
-const MODE_KEYS: Record<SearchMode, { placeholder: Parameters<typeof t>[0]; tips: Parameters<typeof t>[0]; badge: Parameters<typeof t>[0] }> = {
-  apps:      { placeholder: "search.placeholder.apps",      tips: "search.tips.apps",      badge: "search.mode.apps" },
-  clipboard: { placeholder: "search.placeholder.clipboard", tips: "search.tips.clipboard", badge: "search.mode.clipboard" },
-  folders:   { placeholder: "search.placeholder.folders",   tips: "search.tips.folders",   badge: "search.mode.folders" },
-  files:     { placeholder: "search.placeholder.files",     tips: "search.tips.files",     badge: "search.mode.files" },
-  calc:      { placeholder: "search.placeholder.calc",      tips: "search.tips.calc",      badge: "search.mode.calc" },
-  system:    { placeholder: "search.placeholder.system",    tips: "search.tips.system",    badge: "search.mode.system" },
+const MODE_KEYS: Record<SearchMode, { placeholder: Parameters<typeof t>[0]; tips: Parameters<typeof t>[0]; badge: Parameters<typeof t>[0]; icon: PixelArtName }> = {
+  apps:      { placeholder: "search.placeholder.apps",      tips: "search.tips.apps",      badge: "search.mode.apps", icon: "app" },
+  clipboard: { placeholder: "search.placeholder.clipboard", tips: "search.tips.clipboard", badge: "search.mode.clipboard", icon: "clipboard" },
+  folders:   { placeholder: "search.placeholder.folders",   tips: "search.tips.folders",   badge: "search.mode.folders", icon: "folder" },
+  files:     { placeholder: "search.placeholder.files",     tips: "search.tips.files",     badge: "search.mode.files", icon: "file" },
+  calc:      { placeholder: "search.placeholder.calc",      tips: "search.tips.calc",      badge: "search.mode.calc", icon: "calc" },
+  system:    { placeholder: "search.placeholder.system",    tips: "search.tips.system",    badge: "search.mode.system", icon: "system" },
 };
 
 function updateSearchModeUI(query: string) {
@@ -82,12 +83,14 @@ function updateSearchModeUI(query: string) {
   const lang = getCurrentLanguage();
   const keys = MODE_KEYS[mode];
 
-  const badge = document.getElementById("mode-badge");
+  const icon  = document.getElementById("mode-icon") as HTMLImageElement | null;
+  const name  = document.getElementById("mode-name");
   const tips  = document.getElementById("footer-tips");
   const input = document.getElementById("search-bar") as HTMLInputElement | null;
 
-  if (badge) badge.textContent = t(keys.badge, lang);
-  if (tips)  tips.textContent  = t(keys.tips, lang);
+  if (icon)  icon.src          = PIXEL_ART[keys.icon];
+  if (name)  name.textContent  = t(keys.badge, lang);
+  if (tips)  tips.innerHTML    = renderTips(t(keys.tips, lang));
   if (input) input.placeholder = t(keys.placeholder, lang);
 }
 
@@ -240,8 +243,14 @@ function renderSearchResultsAndPreview() {
   const input = document.getElementById("search-bar") as HTMLInputElement | null;
   // No search bar means Settings is on screen, and its root is also #app: leave it alone.
   if (!input) return;
-  document.getElementById("app")?.classList.toggle("collapsed", !input.value.trim());
-  const active = renderResultsList("results-list", filteredApps, selectedIndex);
+  const query = input.value.trim();
+  // An unfinished sum or prefix has no results yet: the phone would flash while typing.
+  const unfinished = query === "@" || detectMode(query) === "calc";
+  const noResults = !!query && filteredApps.length === 0 && !unfinished;
+  const app = document.getElementById("app");
+  app?.classList.toggle("collapsed", !query);
+  app?.classList.toggle("no-results", noResults);
+  const active = renderResultsList("results-list", filteredApps, selectedIndex, noResults);
   renderPreviewPane(active);
   scrollActiveResultIntoView();
   void hydrateVisibleAppIcons();
@@ -457,7 +466,7 @@ export function getSearchView(): string {
         <div class="search-input-wrapper">
           <input type="text" id="search-bar" aria-label="${t("search.placeholder.apps", lang)}" placeholder="${t("search.placeholder.apps", lang)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" autofocus />
         </div>
-        <span id="mode-badge" class="mode-badge">${t("search.mode.apps", lang)}</span>
+        <span id="mode-badge" class="mode-badge"><img id="mode-icon" src="${PIXEL_ART.app}" alt="" /><span id="mode-name">${t("search.mode.apps", lang)}</span></span>
       </div>
       <div class="content-container">
         <div id="results-list" class="results-list" role="listbox" aria-labelledby="search-bar">
@@ -466,7 +475,7 @@ export function getSearchView(): string {
         <div id="preview-pane" class="preview-pane" aria-live="polite"></div>
       </div>
       <div class="footer">
-        <div id="footer-tips" class="footer-tips">${t("search.tips.apps", lang)}</div>
+        <div id="footer-tips" class="footer-tips">${renderTips(t("search.tips.apps", lang))}</div>
         <div class="footer-credit">made by mercury</div>
       </div>
     </div>

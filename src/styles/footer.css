@@ -12,12 +12,48 @@
 }
 
 .footer-tips {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  /* Room for the keycap frames, which overflow: hidden would cut off */
+  padding: 2px 0;
+  overflow: hidden;
+  color: var(--text-color);
   font-family: var(--font-pixel);
   font-size: 18px;
-  min-width: 0;
-  overflow: hidden;
-  text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+/* A key sits closer to its own label than to the next hint. */
+.footer-tips span {
+  display: inline-flex;
+  align-items: center;
+  gap: 3px;
+}
+
+.footer-tips kbd {
+  --frame: var(--border-color);
+  display: inline-block;
+  margin: 2px;
+  padding: 2px 5px;
+  background: var(--panel-color);
+  font-family: inherit;
+  font-size: 17px;
+  line-height: 1;
+
+  /* The frame is a real border there and takes the margin's place. */
+  @media (forced-colors: active) {
+    margin: 0;
+  }
+}
+
+.footer-tips kbd img {
+  vertical-align: middle;
+}
+
+.footer-tips kbd img + img {
+  margin-left: 4px;
 }
 
 .footer-credit {

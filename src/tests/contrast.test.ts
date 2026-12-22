@@ -1,6 +1,5 @@
 import { readFileSync, readdirSync } from "node:fs";
 import { expect, test } from "vitest";
-import { APP_ICON_DATA_URI, CLIPBOARD_ICON_DATA_URI, FOLDER_ICON_DATA_URI } from "../utils/constants";
 
 // Vitest hands back an empty string for "*.css?raw", so read the files directly.
 const css = (file: string) => readFileSync(`src/styles/${file}`, "utf8");
@@ -53,17 +52,11 @@ test("the window gradient has all four stops", () => {
 
 test("colours live only in variables.css", () => {
   const others = readdirSync("src/styles").filter((f) => f !== "variables.css");
+  // Colour codes, colour functions, and the two named colours most likely to slip in.
+  const colour =
+    /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|(?:ok)?lab|(?:ok)?lch|color|color-mix)\(|(?<![\w-])(?:white|black)(?![\w-])/gi;
   for (const file of others) {
-    expect(css(file).match(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/gi), file).toBeNull();
+    const rules = css(file).replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(rules.match(colour), file).toBeNull();
   }
-});
-
-test.each([
-  ["folder", FOLDER_ICON_DATA_URI],
-  ["clipboard", CLIPBOARD_ICON_DATA_URI],
-  ["app fallback", APP_ICON_DATA_URI],
-])("the %s icon is visible on the panel", (_, uri) => {
-  const fills = decodeURIComponent(uri).match(/#[0-9a-f]{6}\b/gi) ?? [];
-  const best = Math.max(...fills.map((c) => contrast(c, colours("--panel-color")[0])));
-  expect(best).toBeGreaterThanOrEqual(1.5);
 });
