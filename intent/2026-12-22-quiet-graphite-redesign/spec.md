@@ -1,5 +1,5 @@
 # Spec: Quiet Graphite redesign
-Intent: `intent.md` (accepted). Mockup: `mockup.html`. Status: accepted.
+Intent: `intent.md` (accepted). Mockup: `mockup.html`. Status: superseded by `2026-12-22-pocket-phone-redesign` after PR 1.
 
 ## Requirements
 1. R1. One fixed look; no theme, text colour, background image or font settings.

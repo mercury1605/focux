@@ -420,7 +420,7 @@ function renderPreviewPane(app: AppInfo | null) {
     <div class="preview-header">
       <img src="${iconFor(app)}" class="preview-icon" alt="" />
       <div class="preview-heading">
-        <div class="preview-title">${escapeHtml(app.name)}</div>
+        <div class="preview-title${app.kind === "Clipboard" ? " reading" : ""}">${escapeHtml(app.name)}</div>
         <div class="preview-meta">
           <span class="preview-pill">${escapeHtml(app.kind)}</span>
           <span class="preview-bytes">${metric}</span>
@@ -456,8 +456,8 @@ export function getSearchView(): string {
       <div class="search-container">
         <div class="search-input-wrapper">
           <input type="text" id="search-bar" aria-label="${t("search.placeholder.apps", lang)}" placeholder="${t("search.placeholder.apps", lang)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" autofocus />
-          <span id="mode-badge" class="mode-badge">${t("search.mode.apps", lang)}</span>
         </div>
+        <span id="mode-badge" class="mode-badge">${t("search.mode.apps", lang)}</span>
       </div>
       <div class="content-container">
         <div id="results-list" class="results-list" role="listbox" aria-labelledby="search-bar">

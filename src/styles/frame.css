@@ -1,0 +1,24 @@
+/* src/styles/frame.css */
+/* Pixel frame: four hard edges, empty corners. It is drawn outside the box, so leave 2px around it.
+   One rule, because a var() inside a :root token would not see each element's own --frame. */
+#search-bar,
+.mode-badge,
+.results-list,
+.preview-pane,
+.result-item.active,
+.preview-box,
+.clipboard-delete-btn,
+.app-toast,
+.settings-panel,
+.settings-tab,
+.settings-action-btn,
+.settings-row select,
+.settings-row input[type="number"],
+.shortcut-key {
+  border: 0;
+  box-shadow:
+    0 -2px 0 var(--frame, var(--line)),
+    0 2px 0 var(--frame, var(--line)),
+    -2px 0 0 var(--frame, var(--line)),
+    2px 0 0 var(--frame, var(--line));
+}

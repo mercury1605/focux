@@ -9,43 +9,37 @@
 .settings-header {
     margin-bottom: 10px;
     display: flex;
-    align-items: flex-start;
+    align-items: center;
     justify-content: space-between;
     gap: 12px;
 }
 
 .settings-title {
-    font-size: 1.35rem;
-    font-weight: 700;
-    color: var(--highlight-title-color);
-}
-
-.settings-subtitle {
-    color: var(--text-muted);
-    font-size: 0.85rem;
+    font-family: var(--font-pixel);
+    font-size: 32px;
+    line-height: 1;
+    color: var(--text-color);
 }
 
 .settings-tabs {
     display: grid;
     grid-template-columns: repeat(2, minmax(0, 1fr));
-    gap: 8px;
-    margin-bottom: 10px;
+    gap: 12px;
+    margin-bottom: 12px;
     width: 100%;
 }
 
 .settings-tab {
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    background: rgba(255, 255, 255, 0.04);
+    --frame: var(--border-color);
+    background: var(--panel-color);
     color: var(--text-color);
-    border-radius: 10px;
     padding: 7px 12px;
-    font-size: 0.85rem;
+    font-family: var(--font-pixel);
+    font-size: 19px;
+    line-height: 1;
     width: 100%;
     text-align: center;
-    font-family: inherit;
     cursor: pointer;
-    box-shadow: none;
-    transition: background-color 0.12s ease, border-color 0.12s ease;
 }
 
 .settings-tab:hover {
@@ -53,20 +47,18 @@
 }
 
 .settings-tab.active {
-    background: var(--highlight-selection-bg);
-    border-color: var(--accent-line);
-    color: var(--highlight-title-color);
-    font-weight: 600;
+    --frame: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
 }
 
 .settings-panel {
     display: none;
     flex: 1;
     overflow-y: auto;
-    padding: 12px;
-    border: 1px solid rgba(255, 255, 255, 0.12);
-    border-radius: 12px;
-    background: rgba(255, 255, 255, 0.02);
+    margin: 2px 0;
+    padding: 14px;
+    background: var(--panel-color);
 }
 
 .settings-panel.active {
@@ -88,20 +80,18 @@
 
 .settings-row select,
 .settings-row input[type="number"] {
-    background: rgba(255, 255, 255, 0.06);
+    background-color: var(--panel-hover);
+    font-family: inherit;
     color: var(--text-color);
-    border: 1px solid rgba(255, 255, 255, 0.16);
-    border-radius: 8px;
     height: 30px;
     padding: 0 8px;
-    box-shadow: none;
 }
 
 .settings-row select {
     appearance: none;
     -webkit-appearance: none;
     -moz-appearance: none;
-    color-scheme: dark;
+    color-scheme: light;
     padding-right: 30px;
     background-image:
         linear-gradient(45deg, transparent 50%, var(--text-muted) 50%),
@@ -113,14 +103,8 @@
     background-repeat: no-repeat;
 }
 
-.settings-row select:focus {
-    outline: none;
-    border-color: var(--accent-line);
-    background-color: rgba(255, 255, 255, 0.09);
-}
-
 .settings-row select option {
-    background: rgba(18, 22, 24, 0.98);
+    background: var(--panel-color);
     color: var(--text-color);
 }
 
@@ -134,7 +118,7 @@
 
 .settings-inline-actions {
     display: flex;
-    gap: 8px;
+    gap: 12px;
     flex-wrap: wrap;
 }
 
@@ -153,7 +137,7 @@
     gap: 10px;
     padding: 8px 0;
     align-items: center;
-    border-bottom: 1px solid var(--line-soft);
+    border-bottom: 1px solid var(--line);
 }
 
 .shortcut-guide-item:last-child {
@@ -162,15 +146,14 @@
 
 .shortcut-key {
     justify-self: start;
-    color: var(--path-color);
-    font-family: "Cascadia Mono", Consolas, monospace;
+    --frame: var(--border-color);
+    margin: 2px;
+    color: var(--text-color);
+    font-family: var(--font-mono);
     font-size: 0.76rem;
     font-weight: 600;
     padding: 2px 8px;
-    border: 1px solid var(--line);
-    border-bottom-width: 2px;
-    border-radius: 6px;
-    background: rgba(255, 255, 255, 0.04);
+    background: var(--panel-color);
 }
 
 .shortcut-desc {
@@ -180,52 +163,38 @@
 
 .settings-actions-top {
     display: flex;
-    gap: 8px;
+    gap: 12px;
     flex-wrap: wrap;
     justify-content: flex-end;
 }
 
 .settings-action-btn {
-    border: 1px solid rgba(255, 255, 255, 0.2);
-    background: rgba(255, 255, 255, 0.06);
+    --frame: var(--border-color);
+    background: var(--panel-color);
     color: var(--text-color);
-    border-radius: 9px;
     padding: 8px 12px;
-    font-family: inherit;
-    font-size: 0.82rem;
+    font-family: var(--font-pixel);
+    font-size: 19px;
+    line-height: 1;
     cursor: pointer;
-    box-shadow: none;
-    transition: background-color 0.12s ease, border-color 0.12s ease;
 }
 
 .settings-action-btn:hover {
     background: var(--panel-hover);
-    border-color: rgba(255, 255, 255, 0.3);
 }
 
 .settings-action-btn.primary {
-    border-color: var(--accent-line);
-    background: var(--accent-tint);
-    color: var(--highlight-title-color);
-    font-weight: 600;
-}
-
-.settings-action-btn.primary:hover {
-    background: var(--highlight-selection-bg);
-}
-
-.settings-row input[type="number"]:focus {
-    outline: none;
-    border-color: var(--accent-line);
-    background-color: rgba(255, 255, 255, 0.09);
+    --frame: var(--accent);
+    background: var(--accent);
+    color: var(--on-accent);
 }
 
 .settings-row input[type="checkbox"] {
-    accent-color: var(--highlight-title-color);
+    accent-color: var(--accent);
     justify-self: start;
 }
 /* "Import config" is a <label> styled as a button; keep it out of the muted label style. */
 .settings-row label.settings-action-btn {
     color: var(--text-color);
-    font-size: 0.82rem;
+    font-size: 19px;
 }

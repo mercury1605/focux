@@ -2,7 +2,6 @@ import { LanguageCode, loadConfig } from "./config";
 
 export type MessageKey =
   | "settings.title"
-  | "settings.subtitle"
   | "settings.tab.advanced"
   | "settings.tab.shortcut"
   | "settings.save"
@@ -68,7 +67,6 @@ export type MessageKey =
 const messages: Record<LanguageCode, Record<MessageKey, string>> = {
   en: {
     "settings.title": "Settings",
-    "settings.subtitle": "Configure indexing and shortcuts",
     "settings.tab.advanced": "Advanced",
     "settings.tab.shortcut": "Shortcut",
     "settings.save": "Save config",
@@ -99,7 +97,7 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.tips.clipboard": "↑↓ navigate  •  Enter / Ctrl+C copy  •  Ctrl+D delete",
     "search.tips.folders": "↑↓ navigate  •  Enter open folder",
     "search.tips.files": "↑↓ navigate  •  Enter open  •  ! prefix for full drive scan",
-    "search.mode.apps": "NORMAL",
+    "search.mode.apps": "APP",
     "search.mode.clipboard": "CLIPBOARD",
     "search.mode.folders": "FOLDERS",
     "search.mode.files": "FILES",
@@ -133,7 +131,6 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
   },
   vi: {
     "settings.title": "Cài đặt",
-    "settings.subtitle": "Tùy chỉnh lập chỉ mục và phím tắt",
     "settings.tab.advanced": "Nâng cao",
     "settings.tab.shortcut": "Phím tắt",
     "settings.save": "Lưu cấu hình",
@@ -160,11 +157,11 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.placeholder.clipboard": "Tìm trong lịch sử clipboard...",
     "search.placeholder.folders": "Tìm kiếm thư mục...",
     "search.placeholder.files": "Tìm kiếm tệp...  (! để quét toàn bộ)",
-    "search.tips.apps": "↑↓ điều hướng  •  Enter mở  •  @c clipboard  •  @d thư mục  •  @f tệp  •  @s hệ thống  •  = tính toán",
-    "search.tips.clipboard": "↑↓ điều hướng  •  Enter / Ctrl+C sao chép  •  Ctrl+D xóa",
-    "search.tips.folders": "↑↓ điều hướng  •  Enter mở thư mục",
-    "search.tips.files": "↑↓ điều hướng  •  Enter mở  •  ! để quét toàn bộ ổ đĩa",
-    "search.mode.apps": "THƯỜNG",
+    "search.tips.apps": "↑↓ chọn  •  Enter mở  •  @c clipboard  •  @d thư mục  •  @f tệp  •  @s hệ thống  •  = tính toán",
+    "search.tips.clipboard": "↑↓ chọn  •  Enter / Ctrl+C sao chép  •  Ctrl+D xóa",
+    "search.tips.folders": "↑↓ chọn  •  Enter mở thư mục",
+    "search.tips.files": "↑↓ chọn  •  Enter mở  •  ! để quét toàn bộ ổ đĩa",
+    "search.mode.apps": "ỨNG DỤNG",
     "search.mode.clipboard": "CLIPBOARD",
     "search.mode.folders": "THƯ MỤC",
     "search.mode.files": "TỆP",
@@ -174,7 +171,7 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.copyFailed": "Không sao chép được",
     "search.launchFailed": "Không mở được",
     "search.placeholder.system": "Tìm lệnh hệ thống...",
-    "search.tips.system": "↑↓ điều hướng  •  Enter chạy  •  Khởi động lại, Tắt máy, Đăng xuất, Dọn thùng rác cần Enter hai lần",
+    "search.tips.system": "↑↓ chọn  •  Enter chạy  •  Khởi động lại, Tắt máy, Đăng xuất, Dọn thùng rác cần Enter hai lần",
     "search.mode.system": "HỆ THỐNG",
     "system.lock": "Khóa máy",
     "system.sleep": "Ngủ",

@@ -1,5 +1,5 @@
 # Intent: Quiet Graphite redesign
-Author: ThuyNguyen. Status: accepted.
+Author: ThuyNguyen. Status: superseded by `2026-12-22-pocket-phone-redesign` after PR 1.
 
 ## Problem
 The current look (dark glass, phosphor green) has no character the owner wants. The launcher should

@@ -4,28 +4,25 @@
   min-height: 0;
   display: flex;
   overflow: hidden;
-  padding: 0 var(--spacing-default) var(--spacing-default);
-  gap: var(--spacing-small);
+  padding: 4px var(--spacing-default) 8px;
+  gap: 14px;
 }
 
 .results-list,
 .preview-pane {
   min-height: 0;
   overflow-y: auto;
-  border: 1px solid var(--line);
-  border-radius: 14px;
+  background: var(--panel-color);
 }
 
 .results-list {
   width: var(--results-width-percent, 50%);
-  background: rgba(255, 255, 255, 0.03);
   padding: 6px;
 }
 
 .preview-pane {
   width: var(--preview-width-percent, 50%);
   padding: 16px;
-  background: rgba(255, 255, 255, 0.02);
   display: flex;
   flex-direction: column;
   gap: 14px;
@@ -33,19 +30,13 @@
 
 /* ---------- Result rows ---------- */
 .result-item {
+  margin: 2px;
   padding: 7px 10px;
   display: flex;
   align-items: center;
   gap: 12px;
-  border-radius: var(--border-radius-item);
-  border: 1px solid transparent;
   cursor: default;
   user-select: none;
-  transition: background-color 0.12s ease, border-color 0.12s ease;
-}
-
-.result-item + .result-item {
-  margin-top: 2px;
 }
 
 .result-item:hover {
@@ -53,8 +44,18 @@
 }
 
 .result-item.active {
-  background: var(--highlight-selection-bg);
-  border-color: var(--accent-line);
+  --frame: var(--accent);
+  background: var(--accent);
+}
+
+.result-item.active :is(.result-title, .result-kind, .result-dot, .result-path) {
+  color: var(--on-accent);
+}
+
+/* White tile: blue app icons would vanish on the accent. */
+.result-item.active .result-icon {
+  background: var(--panel-color);
+  outline: 2px solid var(--panel-color);
 }
 
 .result-icon {
@@ -70,18 +71,24 @@
 }
 
 .result-title {
-  font-size: 0.92rem;
-  font-weight: 500;
+  font-family: var(--font-pixel);
+  font-size: 21px;
   color: var(--text-color);
-  line-height: 1.3;
+  line-height: 1.1;
+  /* Room for stacked accents (Ế, Ỗ), which overflow: hidden would cut off */
+  margin-top: -0.3em;
+  padding-top: 0.3em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-.result-item.active .result-title {
-  color: var(--highlight-title-color);
+/* Clipboard text is content, not a name: keep it out of the pixel font. */
+.result-title.reading {
+  font-family: var(--font-family);
+  font-size: 14px;
   font-weight: 600;
+  line-height: 1.3;
 }
 
 .result-kind {
@@ -102,8 +109,9 @@
 }
 
 .result-path {
+  font-family: var(--font-mono);
   font-size: 0.72rem;
-  color: var(--path-color);
+  color: var(--text-muted);
   min-width: 0;
   overflow: hidden;
   text-overflow: ellipsis;
@@ -114,7 +122,8 @@
   padding: 24px 12px;
   text-align: center;
   color: var(--text-muted);
-  font-size: 0.85rem;
+  font-family: var(--font-pixel);
+  font-size: 18px;
 }
 
 /* ---------- Preview ---------- */
@@ -137,15 +146,25 @@
 }
 
 .preview-title {
-  font-size: 1.25rem;
-  font-weight: 650;
-  line-height: 1.25;
-  color: var(--highlight-title-color);
+  font-family: var(--font-pixel);
+  font-size: 32px;
+  line-height: 1;
+  /* Room for stacked accents (Ế, Ỗ), which overflow: hidden would cut off */
+  margin-top: -0.3em;
+  padding-top: 0.3em;
+  color: var(--text-color);
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 2;
   -webkit-box-orient: vertical;
   overflow: hidden;
+}
+
+.preview-title.reading {
+  font-family: var(--font-family);
+  font-size: 1.25rem;
+  font-weight: 600;
+  line-height: 1.25;
 }
 
 .preview-meta {
@@ -157,16 +176,8 @@
 }
 
 .preview-pill {
-  display: inline-flex;
-  align-items: center;
-  padding: 1px 9px;
-  border-radius: 999px;
-  font-size: 11px;
-  font-weight: 600;
-  letter-spacing: 0.02em;
-  background: var(--accent-tint);
-  border: 1px solid var(--accent-line);
-  color: var(--highlight-title-color);
+  color: var(--text-muted);
+  font-size: 12px;
 }
 
 .preview-bytes {
@@ -176,21 +187,20 @@
 }
 
 .clipboard-delete-btn {
+  --frame: var(--danger);
   flex: none;
-  border: 1px solid rgba(255, 120, 120, 0.4);
-  background: rgba(120, 10, 10, 0.22);
-  color: #ffc7c7;
-  border-radius: 8px;
+  margin: 2px;
+  background: var(--danger-bg);
+  color: var(--danger);
   padding: 5px 10px;
-  font: inherit;
-  font-size: 12px;
+  font-family: var(--font-pixel);
+  font-size: 19px;
+  line-height: 1;
   cursor: pointer;
-  transition: background-color 0.12s ease, border-color 0.12s ease;
 }
 
 .clipboard-delete-btn:hover {
-  background: rgba(150, 20, 20, 0.4);
-  border-color: rgba(255, 140, 140, 0.6);
+  background: var(--panel-color);
 }
 
 .preview-grid {
@@ -199,7 +209,7 @@
   column-gap: 16px;
   row-gap: 8px;
   padding-top: 14px;
-  border-top: 1px solid var(--line-soft);
+  border-top: 1px solid var(--line);
 }
 
 .preview-label {
@@ -214,22 +224,21 @@
 }
 
 .preview-path {
-  font-family: "Cascadia Mono", Consolas, monospace;
+  font-family: var(--font-mono);
   color: var(--text-muted);
   font-size: 0.76rem;
   line-height: 1.5;
 }
 
 .preview-box {
-  border: 1px solid var(--line);
-  border-radius: 10px;
-  background: rgba(0, 0, 0, 0.18);
+  margin: 2px;
+  background: var(--panel-hover);
   padding: 10px 12px;
 }
 
 .preview-text {
   color: var(--text-color);
-  font-family: "Cascadia Mono", Consolas, monospace;
+  font-family: var(--font-mono);
   font-size: 0.78rem;
   line-height: 1.5;
   white-space: pre-wrap;
@@ -265,13 +274,11 @@
   display: inline-flex;
   align-items: center;
   gap: 8px;
-  border-radius: 10px;
-  border: 1px solid var(--accent-line);
-  background: rgba(12, 16, 14, 0.92);
+  --frame: var(--accent);
+  background: var(--panel-color);
   color: var(--text-color);
   padding: 8px 12px;
   font-size: 12px;
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.35);
   opacity: 0;
   transform: translateY(6px);
   transition: opacity 0.2s cubic-bezier(0.16, 1, 0.3, 1), transform 0.2s cubic-bezier(0.16, 1, 0.3, 1);
@@ -285,21 +292,21 @@
 }
 
 .app-toast.error {
-  border-color: rgba(255, 120, 120, 0.4);
+  --frame: var(--danger);
+  background: var(--danger-bg);
+  color: var(--danger);
 }
 
 .app-toast.error .app-toast-icon {
-  background: rgba(120, 10, 10, 0.22);
-  color: #ffc7c7;
+  background: var(--danger);
 }
 
 .app-toast-icon {
   width: 16px;
   height: 16px;
-  border-radius: 50%;
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--accent-tint);
-  color: var(--highlight-title-color);
+  background: var(--accent);
+  color: var(--on-accent);
 }

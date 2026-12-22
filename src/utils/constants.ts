@@ -17,10 +17,10 @@ export const CLIPBOARD_ICON_DATA_URI =
 
 // Fallback for apps whose icon has not loaded (or has none): neutral 2x2 app grid.
 export const APP_ICON_DATA_URI =
-  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='6' y='6' width='52' height='52' rx='14' fill='%23ffffff' fill-opacity='0.08' stroke='%23ffffff' stroke-opacity='0.28' stroke-width='2'/><g fill='%23ffffff' fill-opacity='0.55'><rect x='18' y='18' width='12' height='12' rx='3'/><rect x='34' y='18' width='12' height='12' rx='3'/><rect x='18' y='34' width='12' height='12' rx='3'/><rect x='34' y='34' width='12' height='12' rx='3' fill-opacity='0.3'/></g></svg>";
+  "data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'><rect x='6' y='6' width='52' height='52' rx='14' fill='%234a5b94' fill-opacity='0.08' stroke='%234a5b94' stroke-opacity='0.28' stroke-width='2'/><g fill='%234a5b94' fill-opacity='0.55'><rect x='18' y='18' width='12' height='12' rx='3'/><rect x='34' y='18' width='12' height='12' rx='3'/><rect x='18' y='34' width='12' height='12' rx='3'/><rect x='34' y='34' width='12' height='12' rx='3' fill-opacity='0.3'/></g></svg>";
 
 // Chiều cao thanh search
-export const SEARCH_BAR_HEIGHT = 45;
+export const SEARCH_BAR_HEIGHT = 56;
 
 export const RESULTS_WIDTH_PERCENT = 40;
 export const PREVIEW_WIDTH_PERCENT = 60;
