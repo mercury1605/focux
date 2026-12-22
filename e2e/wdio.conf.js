@@ -53,7 +53,13 @@ export const config = {
   capabilities: [
     {
       "wdio:enforceWebDriverClassic": true,
-      "tauri:options": { application: resolve(root, "src-tauri/target/debug/focux.exe") },
+      "tauri:options": {
+        application: resolve(root, "src-tauri/target/debug/focux.exe"),
+        // Set in CI, where policy fixes the folder: the driver must watch the same one.
+        ...(process.env.E2E_WEBVIEW_DATA && {
+          webviewOptions: { userDataFolder: process.env.E2E_WEBVIEW_DATA },
+        }),
+      },
     },
   ],
   framework: "mocha",
