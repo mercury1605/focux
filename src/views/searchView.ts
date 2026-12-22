@@ -415,7 +415,7 @@ function buildCallMarkup(app: AppInfo): string {
         <div class="preview-title">${escapeHtml(app.name)}</div>
         <div class="preview-meta">
           <span>${escapeHtml(app.kind)}</span>
-          <span>${size}</span>
+          ${size ? `<span>${size}</span>` : ""}
         </div>
       </div>
       ${filePreview}

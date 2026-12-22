@@ -236,10 +236,17 @@
 }
 
 .preview-info {
+  flex: 1;
+  min-height: 0;
   padding: 16px 20px;
   display: flex;
   flex-direction: column;
   gap: 12px;
+}
+
+/* Only the file content gives way, so the path below it stays in view. */
+.preview-info > * {
+  flex: none;
 }
 
 .preview-title {
@@ -314,6 +321,14 @@
   clip-path: polygon(0 0, 100% 0, 100% 4px, 75% 4px, 75% 8px, 50% 8px, 50% 12px, 0 12px);
 }
 
+/* Without its colours the tail would only cut a gap in the border. */
+@media (forced-colors: active) {
+  .bubble::before,
+  .bubble::after {
+    display: none;
+  }
+}
+
 .message + .preview-info .preview-meta {
   margin: 0;
   justify-content: space-between;
@@ -346,6 +361,13 @@
   line-height: 1.5;
 }
 
+.preview-info > .preview-box {
+  flex: 0 1 auto;
+  min-height: 90px;
+  display: flex;
+  flex-direction: column;
+}
+
 .preview-box {
   margin: 2px;
   background: var(--panel-hover);
@@ -359,6 +381,7 @@
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  min-height: 0;
   max-height: 240px;
   overflow-y: auto;
 }
@@ -366,6 +389,7 @@
 .preview-image {
   display: block;
   max-width: 100%;
+  min-height: 0;
   max-height: 240px;
   object-fit: contain;
   margin: 0 auto;

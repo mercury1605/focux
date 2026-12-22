@@ -144,6 +144,13 @@ the inline property `--since`; `.preview-info`, which holds everything below the
   `.ring` has no animation.
 - [ ] **Step 3:** compare with the mockup side by side, fix differences, and note any departure in this plan.
 
+### Changed during implementation
+- App icons that loaded late were never drawn until the next key press, and went missing after a visit to
+  Settings. Both bugs are older than the redesign, but decision 4 depends on that redraw, so they are fixed here in
+  their own commit.
+- A long file preview shrinks so the path below it stays in view, instead of the whole pane scrolling.
+- High contrast: the bubble has no tail, which would only cut a gap in the border.
+
 ## Risks
 - **Enlarged Windows icons** look blocky on purpose. If one looks bad rather than retro, the fallback is showing
   it at its own size.
