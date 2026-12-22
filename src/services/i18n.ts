@@ -54,6 +54,7 @@ export type MessageKey =
   | "system.failed"
   | "search.deleteClipboard"
   | "search.noResults"
+  | "search.scanning"
   | "search.kind"
   | "search.unknownSize"
   | "search.chars"
@@ -118,6 +119,7 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "system.failed": "Command failed",
     "search.deleteClipboard": "Delete",
     "search.noResults": "No results found",
+    "search.scanning": "Still scanning…",
     "search.kind": "Kind",
     "search.unknownSize": "Unknown size",
     "search.chars": "chars",
@@ -181,6 +183,7 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "system.failed": "Không chạy được lệnh",
     "search.deleteClipboard": "Xóa",
     "search.noResults": "Không có kết quả",
+    "search.scanning": "Đang quét…",
     "search.kind": "Loại",
     "search.unknownSize": "Không rõ dung lượng",
     "search.chars": "ký tự",

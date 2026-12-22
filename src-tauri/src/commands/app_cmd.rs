@@ -1,5 +1,5 @@
 // src-tauri/src/commands/app_cmd.rs
-use crate::system::apps::{get_installed_apps, AppInfo};
+use crate::system::apps::{get_installed_apps, AppInfo, SearchResults};
 use crate::system::clipboard::{copy_clipboard_item, delete_clipboard_item, search_clipboard};
 use crate::system::config_store::{load_config_json, save_config_json};
 use crate::system::files::{get_file_preview, search_files, set_file_index_options, FilePreview};
@@ -29,12 +29,12 @@ pub fn get_app_icon_cmd(path: String) -> Result<Option<String>, String> {
 }
 
 #[tauri::command]
-pub fn search_folders_cmd(query: String) -> Result<Vec<AppInfo>, String> {
+pub fn search_folders_cmd(query: String) -> Result<SearchResults, String> {
     search_folders(&query)
 }
 
 #[tauri::command]
-pub fn search_files_cmd(query: String) -> Result<Vec<AppInfo>, String> {
+pub fn search_files_cmd(query: String) -> Result<SearchResults, String> {
     search_files(&query)
 }
 

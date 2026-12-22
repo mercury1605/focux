@@ -45,13 +45,14 @@ export function renderResultsList(
   apps: AppInfo[],
   selectedIndex: number = 0,
   mascot = false,
+  scanning = false,
 ): AppInfo | null {
   const container = document.getElementById(containerId);
   if (!container) return null;
 
   if (apps.length === 0) {
     const phone = mascot ? `<img src="${PIXEL_ART.phone}" class="mascot" alt="" />` : "";
-    container.innerHTML = `<div class="results-empty">${phone}${t("search.noResults", getCurrentLanguage())}</div>`;
+    container.innerHTML = `<div class="results-empty">${phone}${t(scanning ? "search.scanning" : "search.noResults", getCurrentLanguage())}</div>`;
     return null;
   }
 

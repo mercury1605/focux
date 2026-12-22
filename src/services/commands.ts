@@ -15,6 +15,12 @@ export interface AppInfo {
   clipboardType?: "text" | "image" | string;
 }
 
+// Results from a background index. `scanning`: a scan is running, so more may turn up.
+export interface SearchResults {
+  items: AppInfo[];
+  scanning: boolean;
+}
+
 export interface FilePreview {
   kind: "image" | "text" | "none" | string;
   dataUrl?: string;
@@ -45,21 +51,23 @@ export async function getAppIconFromSystem(
 
 export async function searchFoldersFromSystem(
   query: string,
-): Promise<AppInfo[]> {
+): Promise<SearchResults> {
   try {
-    return await invoke<AppInfo[]>("search_folders_cmd", { query });
+    return await invoke<SearchResults>("search_folders_cmd", { query });
   } catch (error) {
     console.error("Failed to search folders:", error);
-    return [];
+    return { items: [], scanning: false };
   }
 }
 
-export async function searchFilesFromSystem(query: string): Promise<AppInfo[]> {
+export async function searchFilesFromSystem(
+  query: string,
+): Promise<SearchResults> {
   try {
-    return await invoke<AppInfo[]>("search_files_cmd", { query });
+    return await invoke<SearchResults>("search_files_cmd", { query });
   } catch (error) {
     console.error("Failed to search files:", error);
-    return [];
+    return { items: [], scanning: false };
   }
 }
 

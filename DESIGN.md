@@ -220,7 +220,7 @@ Pale blues and white, navy ink, one strong blue, and two small accents. All valu
 
 Top to bottom: search bar (56px), content, footer (34px). The content splits 40% list, 60% preview, with a 14px gap. The side padding is 15px. The window stays 800×650 and transparent; the app is aligned to the top, so the search bar does not move when the panel opens.
 
-With nothing typed, only the search bar shows. With nothing found, the phone replaces both panes. An unfinished sum or a lone `@` keeps the panes, or the phone would flash while typing.
+With nothing typed, only the search bar shows. With nothing found, the phone replaces both panes. While files are still being scanned, a line of text stands there instead, without the phone. An unfinished sum or a lone `@` keeps the panes, or the phone would flash while typing.
 
 Long text never breaks the layout. Row titles and folder paths end in an ellipsis, preview names stop at two lines, and paths and long words wrap anywhere. File and clipboard text scroll inside their box beyond 240px. A file's content shrinks first, so its path stays in view.
 
