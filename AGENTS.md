@@ -38,12 +38,12 @@ Never edit `src-tauri/gen/`, `src-tauri/target/` or `dist/` (generated), or `.en
 
 ## Architecture
 
-Focux is a keyboard-first desktop launcher built with **Tauri 2**. It has two layers:
+Focux is a keyboard-first desktop launcher for Windows, built with **Tauri 2** and vanilla TypeScript (no UI framework). It has two layers:
 
 ### Rust backend (`src-tauri/src/`)
 
 - `lib.rs` — entry point; registers all Tauri commands and sets up the `Alt+Space` global shortcut and autostart plugin.
-- `commands/app_cmd.rs` — thin wrapper layer. Each `#[tauri::command]` function here delegates directly to a `system/` module. Adding a new command requires registering it in both this file and `lib.rs`'s `invoke_handler!`.
+- `commands/app_cmd.rs` — thin wrapper layer. Most `#[tauri::command]` functions here delegate directly to a `system/` module; launching an app and launch-with-Windows are inline. Adding a new command requires registering it in both this file and `lib.rs`'s `invoke_handler!`.
 - `system/` — seven domain modules, plus `index` (shared background-scan state used by `folders` and `files`) and `watch` (file watcher that keeps the fast folder/file indexes current for key user folders; other roots refresh by age on search):
   - `apps` — enumerates Start Menu and Desktop entries
   - `folders` — background-indexed folder search with configurable depth/limit
@@ -55,7 +55,7 @@ Focux is a keyboard-first desktop launcher built with **Tauri 2**. It has two la
 
 ### TypeScript frontend (`src/`)
 
-- `main.ts` — bootstraps the app: sets CSS variables, initializes config, applies folder index options, then renders the first view. Acts as a simple two-state router (`search` | `settings`).
+- `main.ts` — bootstraps the app: sets CSS variables, renders the search view first so the window is never blank, then initializes config and applies folder index options. Acts as a simple two-state router (`search` | `settings`).
 - `views/searchView.ts` — the main view. Holds all search state (`allApps`, `filteredApps`, `selectedIndex`). Dispatches by query prefix (backend, or frontend-only for `=` and `@s` listing); icon and file-preview hydration happen lazily after render.
 - `views/settingsView.ts` — settings UI with three tabs (Appearance, Advanced, Shortcut).
 - `services/commands.ts` — typed wrappers around `invoke()` calls (config and asset commands are still invoked from `config.ts`). The `AppInfo` interface here mirrors the Rust `AppInfo` struct exactly.
@@ -78,7 +78,7 @@ User types query
   → icon/preview hydration patches the DOM asynchronously
 ```
 
-All Rust ↔ TS data exchange uses the `AppInfo` shape. When adding fields, update the Rust struct, the `#[serde]` annotations, and the TS `AppInfo` interface in `commands.ts` together.
+Search results use the `AppInfo` shape; file previews use `FilePreview`, mirrored the same way. When adding fields to `AppInfo`, update the Rust struct, the `#[serde]` annotations, and the TS `AppInfo` interface in `commands.ts` together.
 
 ## Key conventions
 
