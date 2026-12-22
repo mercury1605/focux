@@ -285,13 +285,8 @@ async function hydrateVisibleAppIcons() {
     for (const app of allApps) {
       if (app.path === item.path && !app.icon) {
         app.icon = item.icon;
-      }
-    }
-
-    for (const app of filteredApps) {
-      if (app.path === item.path && !app.icon) {
-        app.icon = item.icon;
-        changed = true;
+        // Results are the same objects as in allApps.
+        changed ||= filteredApps.includes(app);
       }
     }
   }
@@ -505,6 +500,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
 
   // 1. Tải dữ liệu ngầm từ Rust ngay khi màn hình khởi tạo
   allApps = await fetchAppsFromSystem();
+  iconFetchAttempted.clear(); // the new list has none of the icons loaded before
   buildSearchIndex(allApps);
   // Text may have been typed while the apps were loading.
   const initial = await searchWithPrefix(searchInput.value.trim());

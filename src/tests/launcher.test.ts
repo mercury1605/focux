@@ -177,6 +177,38 @@ test("each kind without its own icon gets its pixel icon", async () => {
   expect(icon()).toBe(PIXEL_ART.calc);
 });
 
+test("an icon that loads late shows without another key press, also after Settings", async () => {
+  const icon = () => document.querySelector(".result-icon")?.getAttribute("src");
+  let loadIcon = (_: string) => {};
+  const lateApp = () => ({
+    ...backend,
+    fetch_apps: [{ name: "Late", path: "C:\\late.exe", kind: "App" }],
+    get_app_icon_cmd: new Promise<string>((resolve) => (loadIcon = resolve)),
+  });
+  mockBackend(lateApp());
+  navigateTo("search");
+  await flush();
+  await type("late");
+  expect(icon()).toBe(PIXEL_ART.app);
+  loadIcon("data:,late");
+  await flush();
+  expect(icon()).toBe("data:,late");
+
+  // Settings and back fetches the apps again, without icons.
+  mockBackend(lateApp());
+  navigateTo("settings");
+  navigateTo("search");
+  await flush();
+  await type("late");
+  // Nothing found by now: the icon must not redraw the empty state without its phone.
+  await type("zzzz");
+  loadIcon("data:,again");
+  await flush();
+  expect(document.querySelector(".mascot")).not.toBeNull();
+  await type("late");
+  expect(icon()).toBe("data:,again");
+});
+
 test("the mode tag shows the icon of the mode", async () => {
   const icon = () => document.getElementById("mode-icon");
   await type("a");
