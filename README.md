@@ -69,4 +69,4 @@ src-tauri/src/       Rust backend
   system/            apps, files, folders, clipboard, icons, power, config, file watcher
 ```
 
-See [CLAUDE.md](CLAUDE.md) for architecture and conventions, and [intent/](intent/README.md) for the change workflow.
+See [AGENTS.md](AGENTS.md) for architecture and conventions, and [intent/](intent/README.md) for the change workflow.
