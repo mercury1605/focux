@@ -1,4 +1,4 @@
-import { invoke } from "@tauri-apps/api/core";
+import { loadConfigJson, saveConfigJson } from "./commands";
 
 export type LanguageCode = "en" | "vi";
 
@@ -75,7 +75,7 @@ function decodeBase64(input: string): string {
 
 export async function initConfigStorage(): Promise<AppConfig> {
   try {
-    const rawFromFile = await invoke<string | null>("load_config_json_cmd");
+    const rawFromFile = await loadConfigJson();
     if (rawFromFile) {
       const parsed = JSON.parse(rawFromFile) as Partial<AppConfig>;
       currentConfig = normalizeConfig(parsed);
@@ -114,7 +114,7 @@ export async function saveConfig(config: AppConfig): Promise<void> {
   currentConfig = normalizeConfig(config);
   const json = JSON.stringify(currentConfig, null, 2);
   localStorage.setItem(CONFIG_KEY, JSON.stringify(currentConfig));
-  await invoke<boolean>("save_config_json_cmd", { configJson: json });
+  await saveConfigJson(json);
 }
 
 export async function importConfigJson(
