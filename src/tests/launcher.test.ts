@@ -82,6 +82,32 @@ test("leaving Settings puts focus back in the search bar", async () => {
   expect(document.activeElement).toBe(input());
 });
 
+test("Settings opens on Advanced and has no appearance controls", async () => {
+  await press("s", { ctrlKey: true });
+  const activeTab = document.querySelector<HTMLElement>(".settings-tab.active");
+  expect(activeTab?.dataset.tab).toBe("advanced");
+  expect(document.querySelectorAll(".settings-tab")).toHaveLength(2);
+  expect(
+    document.querySelector('input[type="range"], #theme-select, #bg-image-file, #app-font-file'),
+  ).toBeNull();
+  await press("Escape", {}, document);
+});
+
+test("changing the language stays on the Advanced tab", async () => {
+  const choose = async (value: string) => {
+    const select = document.getElementById("language-select") as HTMLSelectElement;
+    select.value = value;
+    select.dispatchEvent(new Event("change"));
+    await flush();
+  };
+  await press("s", { ctrlKey: true });
+  await choose("vi");
+  expect(document.querySelector<HTMLElement>(".settings-tab.active")?.dataset.tab).toBe("advanced");
+  expect(document.getElementById("settings-back-btn")).not.toBeNull();
+  await choose("en");
+  await press("Escape", {}, document);
+});
+
 test("startup leaves the window size alone", () => {
   expect(startupResizes).toBe(0);
 });

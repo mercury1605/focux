@@ -53,16 +53,16 @@ Focux is a keyboard-first desktop launcher for Windows, built with **Tauri 2** a
   - `files` — two-tier background file indexing (fast: user dirs at limited depth; full: all drives, triggered by `!` prefix in query)
   - `clipboard` — polls the system clipboard and keeps its own in-memory history (100 entries; content marked sensitive is skipped)
   - `icon` — extracts `.exe`/`.lnk` icons as base64, with in-memory cache
-  - `config_store` — reads/writes `config.json` and user assets (background images, fonts) under the Tauri app data directory (`com.nguyen.focux`)
+  - `config_store` — reads/writes `config.json` under the Tauri app data directory (`com.nguyen.focux`)
   - `power` — runs the `@s` system commands (fixed list of ids)
 
 ### TypeScript frontend (`src/`)
 
 - `main.ts` — bootstraps the app: sets CSS variables, renders the search view first so the window is never blank, then initializes config and applies folder index options. Acts as a simple two-state router (`search` | `settings`).
 - `views/searchView.ts` — the main view. Holds all search state (`allApps`, `filteredApps`, `selectedIndex`). Dispatches by query prefix (backend, or frontend-only for `=` and `@s` listing); icon and file-preview hydration happen lazily after render.
-- `views/settingsView.ts` — settings UI with three tabs (Appearance, Advanced, Shortcut).
-- `services/commands.ts` — typed wrappers around `invoke()` calls (config and asset commands are still invoked from `config.ts`). The `AppInfo` interface here mirrors the Rust `AppInfo` struct exactly.
-- `services/config.ts` — in-memory config persisted to `config.json` in the app data directory, with a localStorage copy as fallback; `applyConfigToUI` applies theme/font/etc. to the DOM.
+- `views/settingsView.ts` — settings UI with two tabs (Advanced, Shortcut).
+- `services/commands.ts` — typed wrappers around `invoke()` calls. The `AppInfo` interface here mirrors the Rust `AppInfo` struct exactly.
+- `services/config.ts` — in-memory config persisted to `config.json` in the app data directory, with a localStorage copy as fallback. The look is fixed: there are no theme, colour, background or font settings.
 - `services/i18n.ts` — simple key-value i18n for English and Vietnamese.
 - `services/systemCommands.ts` — the `@s` command list and which ones need a confirming Enter.
 - `services/usage.ts` — app launch history (localStorage) used to rank apps.
@@ -87,6 +87,6 @@ Search results use the `AppInfo` shape; file previews use `FilePreview`, mirrore
 
 - New Rust commands: implement in `system/`, expose via `commands/app_cmd.rs`, register in `lib.rs` `invoke_handler!`.
 - New `invoke()` calls go in `src/services/commands.ts`, not in views or components.
-- User config and uploaded assets live under the Tauri app data directory, not the project directory. Use `AppHandle` and `app.path()` to resolve paths.
+- User config lives under the Tauri app data directory, not the project directory. Use `AppHandle` and `app.path()` to resolve paths.
 - Language is stored in config; always pass `getCurrentLanguage()` to `t()` calls rather than caching the language at module load time.
 - Every user-facing string exists in both English and Vietnamese (`src/services/i18n.ts`).

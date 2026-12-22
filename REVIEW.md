@@ -3,7 +3,7 @@
 ## Passes
 Run three passes and tag each finding with its pass:
 - Bugs: logic errors, broken edge cases, regressions, panics/unwraps on user input in Rust.
-- Security: path traversal in file/folder commands, unsafe asset loading from the app data dir,
+- Security: path traversal in file/folder commands,
   overly broad Tauri capabilities, secrets or user file contents in logs.
 - Compliance: change matches `intent/*/spec.md` and `plan.md` when present, and AGENTS.md conventions.
 

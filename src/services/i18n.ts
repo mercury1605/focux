@@ -3,23 +3,10 @@ import { LanguageCode, loadConfig } from "./config";
 export type MessageKey =
   | "settings.title"
   | "settings.subtitle"
-  | "settings.tab.appearance"
   | "settings.tab.advanced"
   | "settings.tab.shortcut"
   | "settings.save"
   | "settings.back"
-  | "settings.textRed"
-  | "settings.textGreen"
-  | "settings.textBlue"
-  | "settings.textOpacity"
-  | "settings.theme"
-  | "settings.theme.default"
-  | "settings.theme.sky"
-  | "settings.theme.aurora"
-  | "settings.bgImage"
-  | "settings.appFont"
-  | "settings.bgBlur"
-  | "settings.bgOpacity"
   | "settings.indexDepth"
   | "settings.indexLimit"
   | "settings.launchWithWindows"
@@ -81,24 +68,11 @@ export type MessageKey =
 const messages: Record<LanguageCode, Record<MessageKey, string>> = {
   en: {
     "settings.title": "Settings",
-    "settings.subtitle": "Configure appearance, indexing and shortcuts",
-    "settings.tab.appearance": "Appearance",
+    "settings.subtitle": "Configure indexing and shortcuts",
     "settings.tab.advanced": "Advanced",
     "settings.tab.shortcut": "Shortcut",
     "settings.save": "Save config",
     "settings.back": "Back to launcher",
-    "settings.textRed": "Text Red",
-    "settings.textGreen": "Text Green",
-    "settings.textBlue": "Text Blue",
-    "settings.textOpacity": "Text Opacity",
-    "settings.theme": "Theme",
-    "settings.theme.default": "Default",
-    "settings.theme.sky": "Sky",
-    "settings.theme.aurora": "Aurora",
-    "settings.bgImage": "Background image (jpg/png)",
-    "settings.appFont": "App font (ttf/otf/woff/woff2)",
-    "settings.bgBlur": "Background Blur",
-    "settings.bgOpacity": "Background Opacity",
     "settings.indexDepth": "File scan depth",
     "settings.indexLimit": "File scan limit",
     "settings.launchWithWindows": "Launch with Windows",
@@ -159,24 +133,11 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
   },
   vi: {
     "settings.title": "Cài đặt",
-    "settings.subtitle": "Tùy chỉnh giao diện, indexing và phím tắt",
-    "settings.tab.appearance": "Giao diện",
+    "settings.subtitle": "Tùy chỉnh lập chỉ mục và phím tắt",
     "settings.tab.advanced": "Nâng cao",
     "settings.tab.shortcut": "Phím tắt",
     "settings.save": "Lưu cấu hình",
     "settings.back": "Quay lại launcher",
-    "settings.textRed": "Màu chữ - Đỏ",
-    "settings.textGreen": "Màu chữ - Xanh lá",
-    "settings.textBlue": "Màu chữ - Xanh dương",
-    "settings.textOpacity": "Độ mờ chữ",
-    "settings.theme": "Chủ đề",
-    "settings.theme.default": "Mặc định",
-    "settings.theme.sky": "Bầu trời",
-    "settings.theme.aurora": "Cực quang",
-    "settings.bgImage": "Ảnh nền (jpg/png)",
-    "settings.appFont": "Font chữ app (ttf/otf/woff/woff2)",
-    "settings.bgBlur": "Độ nhòe ảnh nền",
-    "settings.bgOpacity": "Độ mờ ảnh nền",
     "settings.indexDepth": "Độ sâu quét thư mục",
     "settings.indexLimit": "Giới hạn số mục quét",
     "settings.launchWithWindows": "Khởi động cùng Windows",

@@ -1,9 +1,7 @@
 // src-tauri/src/commands/app_cmd.rs
 use crate::system::apps::{get_installed_apps, AppInfo};
 use crate::system::clipboard::{copy_clipboard_item, delete_clipboard_item, search_clipboard};
-use crate::system::config_store::{
-    load_config_json, save_background_image_asset, save_config_json, save_font_asset,
-};
+use crate::system::config_store::{load_config_json, save_config_json};
 use crate::system::files::{get_file_preview, search_files, set_file_index_options, FilePreview};
 use crate::system::folders::{search_folders, set_folder_index_options};
 use crate::system::icon::get_icon_base64_cached;
@@ -77,24 +75,6 @@ pub fn save_config_json_cmd(app: AppHandle, config_json: String) -> Result<bool,
 #[tauri::command]
 pub fn load_config_json_cmd(app: AppHandle) -> Result<Option<String>, String> {
     load_config_json(&app)
-}
-
-#[tauri::command]
-pub fn save_background_image_asset_cmd(
-    app: AppHandle,
-    file_name: String,
-    data_base64: String,
-) -> Result<String, String> {
-    save_background_image_asset(&app, &file_name, &data_base64)
-}
-
-#[tauri::command]
-pub fn save_font_asset_cmd(
-    app: AppHandle,
-    file_name: String,
-    data_base64: String,
-) -> Result<String, String> {
-    save_font_asset(&app, &file_name, &data_base64)
 }
 
 #[tauri::command]
