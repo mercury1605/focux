@@ -183,7 +183,7 @@ test("the preview shows the selected item as a call", async () => {
 test("a file gets the small caller screen, then its content, then its path", async () => {
   mockBackend({
     ...backend,
-    search_files_cmd: [{ name: "a.txt", path: "C:\\call\\a.txt", kind: "File", sizeBytes: 5 }],
+    search_files_cmd: { items: [{ name: "a.txt", path: "C:\\call\\a.txt", kind: "File", sizeBytes: 5 }], scanning: false },
     get_file_preview_cmd: { kind: "text", text: "hello", truncated: false },
   });
   await type("@f");
@@ -224,7 +224,7 @@ test("ringing carries on when a file preview loads, and the list is left alone",
   let loadPreview = (_: unknown) => {};
   mockBackend({
     ...backend,
-    search_files_cmd: [{ name: "late.txt", path: "C:\\call\\late.txt", kind: "File", sizeBytes: 5 }],
+    search_files_cmd: { items: [{ name: "late.txt", path: "C:\\call\\late.txt", kind: "File", sizeBytes: 5 }], scanning: false },
     get_file_preview_cmd: new Promise((resolve) => (loadPreview = resolve)),
   });
   await type("@f");
@@ -242,7 +242,7 @@ test("a file preview that fails is asked for once and says so", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   mockBackend({
     ...backend,
-    search_files_cmd: [{ name: "gone.txt", path: "C:\\call\\gone.txt", kind: "File", sizeBytes: 5 }],
+    search_files_cmd: { items: [{ name: "gone.txt", path: "C:\\call\\gone.txt", kind: "File", sizeBytes: 5 }], scanning: false },
     get_file_preview_cmd: new Error("gone"),
   });
   await type("@f");
@@ -369,6 +369,72 @@ test("nothing found shows the phone, and results bring the panes back", async ()
   await type("a");
   expect(document.querySelector(".mascot")).toBeNull();
   expect(app()?.classList.contains("no-results")).toBe(false);
+});
+
+const listText = () => document.getElementById("results-list")?.textContent?.trim();
+const report = { name: "report.txt", path: "C:\\scan\\report.txt", kind: "File", sizeBytes: 5 };
+
+test.each([
+  ["@f report", "search_files_cmd"],
+  ["@d report", "search_folders_cmd"],
+])("%s says it is scanning, then shows what the scan found", async (query, cmd) => {
+  mockBackend({ ...backend, [cmd]: { items: [], scanning: true } });
+  await type(query);
+  expect(listText()).toBe("Still scanning…");
+  expect(document.querySelector(".mascot")).toBeNull();
+
+  mockBackend({ ...backend, [cmd]: { items: [report], scanning: true } });
+  await vi.advanceTimersByTimeAsync(600);
+  expect(titles()).toEqual(["report.txt"]);
+
+  // A list with matches is left alone, even though the scan goes on.
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(argsOf(cmd)).toHaveLength(1);
+});
+
+test("the phone only appears once the scan has ended", async () => {
+  mockBackend({ ...backend, search_files_cmd: { items: [], scanning: true } });
+  await type("@f report");
+  await vi.advanceTimersByTimeAsync(1100);
+  expect(argsOf("search_files_cmd").length).toBeGreaterThan(1);
+  expect(document.querySelector(".mascot")).toBeNull();
+
+  mockBackend({ ...backend, search_files_cmd: { items: [], scanning: false } });
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(listText()).toBe("No results found");
+  expect(document.querySelector(".mascot")).not.toBeNull();
+  expect(argsOf("search_files_cmd")).toHaveLength(1);
+});
+
+test.each([
+  ["typing something else", () => type("a")],
+  ["Esc", () => press("Escape")],
+  ["opening Settings", async () => navigateTo("settings")],
+])("%s stops the repeated search", async (_, leave) => {
+  mockBackend({ ...backend, search_files_cmd: { items: [], scanning: true } });
+  await type("@f report");
+  await leave();
+  const before = argsOf("search_files_cmd").length;
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(argsOf("search_files_cmd")).toHaveLength(before);
+});
+
+test("text typed during the startup search is searched too", async () => {
+  let loadApps = (_: unknown) => {};
+  let answer = (_: unknown) => {};
+  mockBackend({
+    ...backend,
+    fetch_apps: new Promise((resolve) => (loadApps = resolve)),
+    search_files_cmd: new Promise((resolve) => (answer = resolve)),
+  });
+  navigateTo("search");
+  await type("@f rep");
+  loadApps(apps);
+  await flush();
+  await type("@f report");
+  answer({ items: [], scanning: true });
+  await flush();
+  expect(argsOf("search_files_cmd")).toEqual([{ query: "rep" }, { query: "report" }]);
 });
 
 test("a prefix still being typed shows no phone", async () => {
@@ -597,7 +663,8 @@ test.each([
   ["@d src", "search_folders_cmd", "src"],
   ["@f !log", "search_files_cmd", "!log"],
 ])("%s is dispatched to %s", async (query, cmd, want) => {
-  mockBackend({ ...backend, search_folders_cmd: [], search_files_cmd: [] });
+  const found = { items: [], scanning: false };
+  mockBackend({ ...backend, search_folders_cmd: found, search_files_cmd: found });
   await type(query);
   expect(argsOf(cmd)).toEqual([{ query: want }]);
 });

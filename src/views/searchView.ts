@@ -16,6 +16,7 @@ import {
   searchClipboardFromSystem,
   searchFilesFromSystem,
   searchFoldersFromSystem,
+  type SearchResults,
 } from "../services/commands";
 import { iconFor, renderResultsList } from "../components/resultList";
 import {
@@ -43,6 +44,7 @@ let filteredApps: AppInfo[] = []; // Chứa app đang hiển thị
 let selectedIndex = 0; // Vị trí đang highlight
 let appSearchIndex: Fuse<AppInfo> | null = null;
 let searchRequestId = 0;
+let scanning = false; // nothing found yet, but the file or folder scan is still running
 const iconFetchAttempted = new Set<string>();
 const filePreviewCache = new Map<string, FilePreview>();
 const filePreviewPending = new Set<string>();
@@ -52,6 +54,7 @@ let ringingItem = "";
 let ringingStart = 0;
 
 const MAX_VISIBLE_RESULTS = 40;
+const SCAN_RETRY_MS = 500;
 const MAX_ICON_CACHE_SIZE = 500;
 const MAX_FILE_PREVIEW_CACHE_SIZE = 100;
 
@@ -202,12 +205,12 @@ function searchApps(query: string): AppInfo[] {
     .map((r) => r.app);
 }
 
-async function searchWithPrefix(query: string): Promise<AppInfo[]> {
+async function searchWithPrefix(query: string): Promise<SearchResults> {
   const q = query.trim();
 
   if (q.startsWith(CLIPBOARD_SEARCH_PREFIX)) {
     const clipboardQuery = q.slice(CLIPBOARD_SEARCH_PREFIX.length).trim();
-    return searchClipboardFromSystem(clipboardQuery);
+    return { items: await searchClipboardFromSystem(clipboardQuery), scanning: false };
   }
 
   if (q.startsWith(FOLDER_SEARCH_PREFIX)) {
@@ -222,15 +225,16 @@ async function searchWithPrefix(query: string): Promise<AppInfo[]> {
 
   if (q.startsWith(SYSTEM_SEARCH_PREFIX)) {
     const commandQuery = q.slice(SYSTEM_SEARCH_PREFIX.length);
-    return searchSystemCommands(commandQuery, getCurrentLanguage());
+    return { items: searchSystemCommands(commandQuery, getCurrentLanguage()), scanning: false };
   }
 
   if (q.startsWith(CALC_PREFIX)) {
     const value = evaluate(q.slice(CALC_PREFIX.length));
-    return value === null ? [] : [{ name: formatResult(value), path: "", kind: "Calc" }];
+    const items = value === null ? [] : [{ name: formatResult(value), path: "", kind: "Calc" }];
+    return { items, scanning: false };
   }
 
-  return searchApps(q);
+  return { items: searchApps(q), scanning: false };
 }
 
 function scrollActiveResultIntoView() {
@@ -253,7 +257,13 @@ function renderSearchResultsAndPreview() {
   const app = document.getElementById("app");
   app?.classList.toggle("collapsed", !query);
   app?.classList.toggle("no-results", noResults);
-  const active = renderResultsList("results-list", filteredApps, selectedIndex, noResults);
+  const active = renderResultsList(
+    "results-list",
+    filteredApps,
+    selectedIndex,
+    noResults && !scanning,
+    scanning,
+  );
   renderPreviewPane(active);
   scrollActiveResultIntoView();
   void hydrateVisibleAppIcons();
@@ -517,17 +527,44 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
     renderSearchResultsAndPreview();
   };
 
+  const isCurrent = (requestId: number, query: string) =>
+    searchInput.isConnected &&
+    requestId === searchRequestId &&
+    searchInput.value.trim() === query;
+
+  const showResults = (query: string, results: SearchResults) => {
+    filteredApps = results.items;
+    selectedIndex = 0;
+    scanning = results.scanning && results.items.length === 0;
+    renderSearchResultsAndPreview();
+    if (!scanning) return;
+    const requestId = searchRequestId;
+    setTimeout(() => {
+      if (isCurrent(requestId, query)) void runSearch(query);
+    }, SCAN_RETRY_MS);
+  };
+
+  const runSearch = async (query: string) => {
+    const requestId = ++searchRequestId;
+    const results = await searchWithPrefix(query);
+    // Drop results for text no longer in the box, e.g. cleared by a reset while searching.
+    // The same goes for a view that has been replaced since.
+    if (isCurrent(requestId, query)) showResults(query, results);
+  };
+
   // 1. Tải dữ liệu ngầm từ Rust ngay khi màn hình khởi tạo
   allApps = await fetchAppsFromSystem();
   iconFetchAttempted.clear(); // the new list has none of the icons loaded before
   buildSearchIndex(allApps);
   // Text may have been typed while the apps were loading.
-  const initial = await searchWithPrefix(searchInput.value.trim());
+  const initialQuery = searchInput.value.trim();
+  const initial = await searchWithPrefix(initialQuery);
   // A newer view replaced this one while loading: it owns the shared state now.
   if (!searchInput.isConnected) return;
-  filteredApps = initial;
-  selectedIndex = 0;
-  renderSearchResultsAndPreview();
+  // Nothing listens for typing yet, so search again for text that changed in the meantime.
+  const typed = searchInput.value.trim();
+  if (typed === initialQuery) showResults(initialQuery, initial);
+  else void runSearch(typed);
 
   const openSelected = async () => {
     const selectedApp = filteredApps[selectedIndex];
@@ -611,17 +648,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
 
   // 2. Xử lý gõ phím tìm kiếm
   // H7: removed redundant requestAnimationFrame wrapper; debounce already batches input
-  const handleSearch = debounce(async (query: string) => {
-    const requestId = ++searchRequestId;
-    const results = await searchWithPrefix(query);
-    // Drop results for text no longer in the box, e.g. cleared by a reset while searching.
-    // The same goes for a view that has been replaced since.
-    if (!searchInput.isConnected) return;
-    if (requestId !== searchRequestId || searchInput.value.trim() !== query) return;
-    filteredApps = results;
-    selectedIndex = 0;
-    renderSearchResultsAndPreview();
-  }, 35);
+  const handleSearch = debounce(runSearch, 35);
 
   setupSearchBar(searchInput, handleSearch);
 

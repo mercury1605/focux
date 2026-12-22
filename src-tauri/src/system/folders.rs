@@ -1,4 +1,4 @@
-use super::apps::AppInfo;
+use super::apps::{AppInfo, SearchResults};
 use super::index::{live_depth, merge_changes, Change, Entry, Index, IndexOptions};
 use directories::UserDirs;
 use std::collections::HashSet;
@@ -490,16 +490,16 @@ fn rank_entries(entries: &[FolderEntry], q: &str) -> Vec<AppInfo> {
         .collect()
 }
 
-pub fn search_folders(query: &str) -> Result<Vec<AppInfo>, String> {
+pub fn search_folders(query: &str) -> Result<SearchResults, String> {
     let (is_full_scan, q) = parse_query(query);
 
     FOLDERS.ensure_indexing(is_full_scan);
-    let mut results = FOLDERS
+    let (mut items, scanning) = FOLDERS
         .index(is_full_scan)
-        .read(|entries| rank_entries(entries, &q))?;
+        .read_with_status(|entries| rank_entries(entries, &q))?;
     // The index may still list folders deleted since the last scan.
-    results.retain(|r| Path::new(&r.path).exists());
-    Ok(results)
+    items.retain(|r| Path::new(&r.path).exists());
+    Ok(SearchResults { items, scanning })
 }
 
 #[cfg(test)]

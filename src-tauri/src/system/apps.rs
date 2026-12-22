@@ -29,6 +29,13 @@ pub struct AppInfo {
     pub clipboard_type: Option<String>,
 }
 
+/// Results from a background index. `scanning`: a scan is running, so more may turn up.
+#[derive(Debug, Serialize)]
+pub struct SearchResults {
+    pub items: Vec<AppInfo>,
+    pub scanning: bool,
+}
+
 pub fn get_installed_apps() -> Vec<AppInfo> {
     let mut apps = Vec::new();
 

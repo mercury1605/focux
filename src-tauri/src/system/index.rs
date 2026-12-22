@@ -148,8 +148,14 @@ impl<T> Index<T> {
 
     /// Read access to the entries; never waits for a running scan.
     pub fn read<R>(&self, f: impl FnOnce(&[T]) -> R) -> Result<R, String> {
+        self.read_with_status(f).map(|(result, _)| result)
+    }
+
+    /// Like `read`, and says whether a scan is running. Both come from one lock: a scan that ends
+    /// in between must not make outdated entries look final.
+    pub fn read_with_status<R>(&self, f: impl FnOnce(&[T]) -> R) -> Result<(R, bool), String> {
         let state = self.state.read().map_err(|_| "index lock poisoned")?;
-        Ok(f(&state.entries))
+        Ok((f(&state.entries), state.status == Status::Building))
     }
 }
 
@@ -339,6 +345,26 @@ mod tests {
         index.reset().unwrap();
         assert!(!index.publish(rescan, vec![2]));
         assert!(entries(&index).is_empty());
+    }
+
+    #[test]
+    fn status_says_whether_a_scan_is_running() {
+        let index = Index::new();
+        let scanning = |index: &Index<u8>| index.read_with_status(|_| ()).unwrap().1;
+
+        let first = begin(&index).unwrap();
+        assert!(scanning(&index));
+        index.publish(first, vec![1]);
+        assert!(!scanning(&index));
+
+        index.mark_stale();
+        begin(&index).unwrap();
+        assert_eq!(
+            index.read_with_status(|e| e.to_vec()).unwrap(),
+            (vec![1], true)
+        );
+        index.reset().unwrap();
+        assert!(!scanning(&index));
     }
 
     #[test]

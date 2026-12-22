@@ -77,7 +77,7 @@ Focux is a keyboard-first desktop launcher for Windows, built with **Tauri 2** a
 User types query
   → searchView.ts detects prefix
   → calls commands.ts invoke wrapper
-  → Rust system module returns Vec<AppInfo>
+  → Rust system module returns Vec<AppInfo>; file and folder search return SearchResults (items + scanning)
   → renderResultsList() + renderPreviewPane()
   → icon/preview hydration patches the DOM asynchronously
 ```
