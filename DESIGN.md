@@ -1,236 +1,301 @@
 ---
 name: Focux
-description: A keyboard-first Windows launcher drawn as a smoked-glass console over the desktop.
+description: A keyboard-first Windows launcher drawn as a pocket phone from around 2000.
 colors:
-  smoked-glass: "rgba(0, 0, 0, 0.68)"
-  phosphor-frame: "rgba(157, 255, 124, 0.71)"
-  phosphor-green: "#8fe46a"
-  phosphor-wash: "rgba(180, 255, 120, 0.13)"
-  lamplight-amber: "#d4ae6f"
-  lichen-text: "#d7e8cc"
-  sage-muted: "#8aa47a"
-  glass-panel: "rgba(255, 255, 255, 0.04)"
-  glass-panel-hover: "rgba(255, 255, 255, 0.07)"
-  hairline: "rgba(255, 255, 255, 0.12)"
-  hairline-soft: "rgba(255, 255, 255, 0.07)"
-  ember-text: "#ffc7c7"
-  ember-fill: "rgba(120, 10, 10, 0.22)"
+  ink: "#1c2c6e"
+  ink-soft: "#4a5b94"
+  cobalt: "#2b57e8"
+  paper: "#ffffff"
+  ice: "#eaf4ff"
+  casing: "#5f8bee"
+  outline: "#a9c8f7"
+  butter: "#ffe95c"
+  rose: "#c2185b"
+  rose-wash: "#ffe1ec"
+  morning-sky: "#c3dfff"
+  high-sky: "#7fb9ff"
 typography:
   headline:
-    fontFamily: "Segoe UI, -apple-system, Roboto, Helvetica, Arial, sans-serif"
-    fontSize: "1.35rem"
-    fontWeight: 700
+    fontFamily: "VT323, Segoe UI, sans-serif"
+    fontSize: "32px"
+    fontWeight: 400
+    lineHeight: 1
+  message:
+    fontFamily: "VT323, Segoe UI, sans-serif"
+    fontSize: "26px"
+    fontWeight: 400
+  input:
+    fontFamily: "VT323, Segoe UI, sans-serif"
+    fontSize: "24px"
+    fontWeight: 400
   title:
-    fontFamily: "Segoe UI, -apple-system, Roboto, Helvetica, Arial, sans-serif"
-    fontSize: "1.25rem"
-    fontWeight: 650
-    lineHeight: 1.25
-  body:
-    fontFamily: "Segoe UI, -apple-system, Roboto, Helvetica, Arial, sans-serif"
-    fontSize: "0.92rem"
-    fontWeight: 500
+    fontFamily: "VT323, Segoe UI, sans-serif"
+    fontSize: "21px"
+    fontWeight: 400
+    lineHeight: 1.1
+  badge:
+    fontFamily: "VT323, Segoe UI, sans-serif"
+    fontSize: "20px"
+    fontWeight: 400
+  button:
+    fontFamily: "VT323, Segoe UI, sans-serif"
+    fontSize: "19px"
+    fontWeight: 400
+    lineHeight: 1
+  hint:
+    fontFamily: "VT323, Segoe UI, sans-serif"
+    fontSize: "18px"
+    fontWeight: 400
+  key:
+    fontFamily: "VT323, Segoe UI, sans-serif"
+    fontSize: "17px"
+    fontWeight: 400
+    lineHeight: 1
+  reading:
+    fontFamily: "Segoe UI, sans-serif"
+    fontSize: "14px"
+    fontWeight: 600
     lineHeight: 1.3
   label:
-    fontFamily: "Segoe UI, -apple-system, Roboto, Helvetica, Arial, sans-serif"
+    fontFamily: "Segoe UI, sans-serif"
     fontSize: "0.72rem"
     fontWeight: 400
     lineHeight: 1.4
-  badge:
-    fontFamily: "Segoe UI, -apple-system, Roboto, Helvetica, Arial, sans-serif"
-    fontSize: "10px"
-    fontWeight: 600
-    letterSpacing: "0.06em"
+  form:
+    fontFamily: "Segoe UI, sans-serif"
+    fontSize: "0.83rem"
+    fontWeight: 400
+  credit:
+    fontFamily: "Segoe UI, sans-serif"
+    fontSize: "11px"
+    fontWeight: 400
   mono:
     fontFamily: "Cascadia Mono, Consolas, monospace"
-    fontSize: "0.76rem"
+    fontSize: "0.78rem"
     fontWeight: 400
     lineHeight: 1.5
 rounded:
-  window: "15px"
-  pane: "14px"
-  row: "12px"
-  box: "10px"
-  control: "8px"
-  badge: "6px"
-  pill: "999px"
+  none: "0"
 spacing:
-  sm: "10px"
-  md: "15px"
+  frame: "2px"
+  hint: "12px"
+  pane-gap: "14px"
+  edge: "15px"
   footer: "34px"
-  search-bar: "45px"
+  search-bar: "56px"
 components:
   search-input:
-    backgroundColor: "{colors.glass-panel}"
-    textColor: "{colors.lichen-text}"
-    rounded: "{rounded.pane}"
-    height: "34px"
-    padding: "0 88px 0 12px"
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    typography: "{typography.input}"
+    rounded: "{rounded.none}"
+    height: "36px"
+    padding: "0 12px"
+  mode-tag:
+    backgroundColor: "{colors.butter}"
+    textColor: "{colors.ink}"
+    typography: "{typography.badge}"
+    rounded: "{rounded.none}"
+    height: "36px"
+    padding: "0 12px"
   result-row:
-    textColor: "{colors.lichen-text}"
-    typography: "{typography.body}"
-    rounded: "{rounded.row}"
+    textColor: "{colors.ink}"
+    typography: "{typography.title}"
+    rounded: "{rounded.none}"
     padding: "7px 10px"
   result-row-hover:
-    backgroundColor: "{colors.glass-panel-hover}"
+    backgroundColor: "{colors.ice}"
   result-row-active:
-    backgroundColor: "{colors.phosphor-wash}"
-    textColor: "{colors.phosphor-green}"
-  kind-pill:
-    textColor: "{colors.phosphor-green}"
-    rounded: "{rounded.pill}"
-    padding: "1px 9px"
+    backgroundColor: "{colors.cobalt}"
+    textColor: "{colors.paper}"
   button-secondary:
-    backgroundColor: "{colors.glass-panel}"
-    textColor: "{colors.lichen-text}"
-    rounded: "{rounded.control}"
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    typography: "{typography.button}"
+    rounded: "{rounded.none}"
     padding: "8px 12px"
   button-primary:
-    textColor: "{colors.phosphor-green}"
-    rounded: "{rounded.control}"
+    backgroundColor: "{colors.cobalt}"
+    textColor: "{colors.paper}"
+    typography: "{typography.button}"
+    rounded: "{rounded.none}"
     padding: "8px 12px"
   button-danger:
-    backgroundColor: "{colors.ember-fill}"
-    textColor: "{colors.ember-text}"
-    rounded: "{rounded.control}"
+    backgroundColor: "{colors.rose-wash}"
+    textColor: "{colors.rose}"
+    typography: "{typography.button}"
+    rounded: "{rounded.none}"
     padding: "5px 10px"
-  key-cap:
-    textColor: "{colors.lamplight-amber}"
+  speech-bubble:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
     typography: "{typography.mono}"
-    rounded: "{rounded.badge}"
-    padding: "2px 8px"
+    rounded: "{rounded.none}"
+    padding: "14px 16px"
+  key-cap:
+    backgroundColor: "{colors.paper}"
+    textColor: "{colors.ink}"
+    typography: "{typography.key}"
+    rounded: "{rounded.none}"
+    padding: "2px 5px"
 ---
 
 # Design System: Focux
 
 ## Overview
 
-**Creative North Star: "The Glass Console"**
+**Creative North Star: "The Pocket Phone"**
 
-Focux is a smoked-glass instrument panel that appears over whatever the user is doing. The desktop shows faintly through it; the readout glows. One phosphor-green frame marks the edge of the console, and inside it everything is quiet: dark translucent panes, hairline borders and pale text, with colour reserved for the thing the user is about to act on.
+Focux looks like a small phone from around 2000: a pale sky, chunky pixel lettering and hard square edges. The item you select is calling you. A clipboard entry is a text message. When nothing is found, a flip phone looks sad about it.
 
-The surface is dense and fixed-size (800×650, frameless and transparent). It is an operating surface, not a showcase: it opens as a single search bar, and typing unfolds a result list and a preview pane below, with a single line of key hints at the bottom. Hierarchy comes from tint and weight, never from size jumps or decoration. Every visual decision serves the summon, find, act, vanish loop.
+The mood is playful, the layout is not. Focux is a dense, fixed-size tool (800×650, frameless) that opens as a single search bar; typing unfolds a result list, a preview and one line of key hints. The play lives in the preview, the icons and the empty state, where it costs no time. The search bar and the list stay plain, because that is where people work.
 
-The look is user-adjustable by design: three themes (default, sky, aurora), user text colour and opacity, a background image with blur and opacity, and a custom font. The system is built so those overrides re-skin it without breaking hierarchy, because every surface reads its colour from a small set of variables.
+There is one look: light, opaque, with no themes and no appearance settings.
 
 **Key Characteristics:**
-- Dark, translucent, layered glass with a single bright frame
-- Colour means "selected" or "act here"; everything else is neutral
-- Hairline borders and tonal steps instead of shadows
-- Keyboard state (selection, focus) is always visible
-- Themeable through CSS variables, never hard-coded colours
+- Icy blue and white, with a soft gradient behind the panels
+- Pixel lettering for names and controls, a normal font for anything longer
+- Square elements with a hard 2px frame and empty corner pixels
+- Original pixel art, drawn as text grids in the code
+- Solid blue means "selected" or "the main action"
 
 ## Colors
 
-A near-black glass palette with one luminous green and one warm amber, both used sparingly.
+Pale blues and white, navy ink, one strong blue, and two small accents. All values live in `src/styles/variables.css`; the names below map to its variables.
 
 ### Primary
-- **Phosphor Green** (`phosphor-green`): the active result's title, the preview title, the mode badge, the primary button, the kind pill, selection highlights and the caret. It marks the one thing the user is about to act on.
-- **Phosphor Frame** (`phosphor-frame`): the 2px window border. The only place the accent runs at full strength around a shape.
-- **Phosphor Wash** (`phosphor-wash`): fill behind the selected result row and the active settings tab.
+- **Cobalt** (`--accent`): the selected row, the active tab, the primary button, the focused search bar, focus outlines, the caret, the speech bubble's frame. Text on it is Paper (`--on-accent`).
 
 ### Secondary
-- **Lamplight Amber** (`lamplight-amber`): location and key information: folder paths in result rows and keyboard key caps in settings. Never used for actions or selection.
+- **Butter** (`--mode-color`): the mode tag and selected text. Nothing else.
+- **Rose** on **Rose Wash** (`--danger`, `--danger-bg`): delete buttons and error messages only.
 
 ### Neutral
-- **Smoked Glass** (`smoked-glass`): the window body, under a faint top-down white gradient and a 10px backdrop blur.
-- **Glass Panel / Hover** (`glass-panel`, `glass-panel-hover`): input and control fills, and the hover step for rows and buttons.
-- **Lichen Text** (`lichen-text`): default text. Overridable per user via the text-colour sliders.
-- **Sage Muted** (`sage-muted`): secondary text: kinds, labels, hints, placeholders, file paths in the preview.
-- **Hairline / Hairline Soft** (`hairline`, `hairline-soft`): 1px borders on panes, inputs and boxes; the soft one for dividers inside a pane.
-- **Ember** (`ember-text` on `ember-fill`): destructive actions only (delete clipboard item).
+- **Ink** (`--text-color`): text, and the outline of the pixel art (clouds are plain white).
+- **Soft Ink** (`--text-muted`): kinds, sizes, paths, placeholder, credit.
+- **Paper** (`--panel-color`): list, preview, inputs, buttons, keycaps.
+- **Ice** (`--panel-hover`): hover, file content, Settings inputs.
+- **Casing** (`--border-color`): the window edge, buttons, keycaps, scrollbars.
+- **Outline** (`--line`): frames of panes, dividers.
 
-### Theme variants
-Themes override the same variables on `:root` (`src/services/config.ts`). Sky swaps to a navy glass (`rgba(7, 21, 44, 0.72)`) with ice-blue accent `#b9e6ff`; Aurora to a teal-black glass (`rgba(10, 18, 22, 0.75)`) with mint accent `#8cf6bf`. Tints (`--accent-tint`, `--accent-line`) are derived from the accent with `color-mix`, so they follow the theme automatically.
+### Gradients
+- **Window** (`--window-bg`): Morning Sky (`--window-top`) at the top, through white, to a hint of butter at the bottom. With only the search bar showing, the window is flat Morning Sky.
+- **Sky** (`--sky-bg`): High Sky at the top, fading out downwards. Only behind the caller screen and the speech bubble. No text sits directly on it.
 
 ### Named Rules
-**The One Glow Rule.** Only the current selection, the active mode and the primary action glow green. If two unrelated things on screen are green, one of them is wrong.
+**The One File Rule.** Colour values live in `variables.css`, and in the `PALETTE` of `pixelArt.ts` for the drawings. A test fails if one appears in any other stylesheet.
 
-**The Variable-Only Rule.** Components read colour from CSS variables, never from literal values, so themes and user overrides re-skin everything. A new colour is a new variable plus a value in every theme.
+**The 4.5 Rule.** Every text colour reaches 4.5:1 on every surface it sits on. A new pair goes into `contrast.test.ts` before it ships.
+
+**The Solid Blue Rule.** A solid Cobalt fill means selected, active or the main action. Nothing decorative is filled with it. The one exception is the small icon tile in the success toast.
 
 ## Typography
 
-**Body Font:** the system UI stack (Segoe UI on Windows), user-replaceable with an uploaded font.
+**Pixel Font:** VT323, bundled with the app (SIL OFL 1.1), Latin and Vietnamese. Falls back to Segoe UI.
+**Reading Font:** Segoe UI.
 **Mono Font:** Cascadia Mono, falling back to Consolas.
 
-**Character:** native Windows text for everything readable; monospace only for real data: file paths, file and clipboard contents, and key names.
+**Character:** names and controls speak like a phone display. Anything a person reads as content does not.
 
 ### Hierarchy
-- **Headline** (700, 1.35rem): the settings screen title only.
-- **Title** (650, 1.25rem, 1.25): the preview pane's item name, clamped to two lines.
-- **Body** (500, 0.92rem, 1.3): result row titles; 600 and green when selected. Search input text is 1rem.
-- **Label** (400, 0.72–0.85rem): kinds, metadata, settings labels, footer hints (12px).
-- **Badge** (600, 10px, 0.06em, uppercase): the mode badge inside the search bar.
-- **Mono** (400, 0.76–0.78rem, 1.5): paths, previews, key caps.
+- **Headline** (32px): the item name in the preview, clamped to two lines, and the Settings title.
+- **Message** (26px): the line under the phone when nothing is found.
+- **Input** (24px): the search bar.
+- **Title** (21px): row titles, on one line.
+- **Badge** (20px): the mode tag, in capitals.
+- **Button** (19px): buttons and tabs.
+- **Hint** (18px) and **Key** (17px): the footer.
+- **Reading** (600, 14px): clipboard titles in the list.
+- **Label** (0.72rem): the kind in list rows; the preview's kind, size and character count, and the toast, are 12px. **Form** (0.83rem): Settings labels. **Credit** (11px): the footer credit.
+- **Mono** (0.72–0.78rem): paths, file contents, clipboard text.
 
 ### Named Rules
-**The Weight-Not-Size Rule.** Selection is shown with weight and colour, never with a size change; rows never shift when the selection moves.
+**The Names, Not Content Rule.** VT323 is for names, buttons and hints. Paths, file contents and anything copied stay in a normal font.
+
+**The No Bold Rule.** VT323 has one weight. Emphasis comes from size or a filled background, never from `font-weight`.
+
+**The Accent Room Rule.** Stacked Vietnamese accents (Ế, Ỗ) rise above the line. Pixel text that `overflow: hidden` would clip needs `margin-top: -0.3em; padding-top: 0.3em`. The footer hints are the exception: their line has room, so 2px for the keycap frames is enough.
 
 ## Layout
 
-A fixed, flex-column window: search bar (45px) on top, content in the middle filling the remaining height, footer (34px) at the bottom. The content row splits 40% result list / 60% preview with a 10px gap. Outer padding is 15px; inner pane padding is 6px (list) and 16px (preview). Spacing steps are 10px and 15px; rows sit 2px apart.
+Top to bottom: search bar (56px), content, footer (34px). The content splits 40% list, 60% preview, with a 14px gap. The side padding is 15px. The window stays 800×650 and transparent; the app is aligned to the top, so the search bar does not move when the panel opens.
 
-With nothing typed, only the search bar shows: the frame shrinks to fit it, and the content row and footer are hidden. The window itself stays 800×650 and transparent, and the console is top-aligned so the search bar does not move when the panel opens.
+With nothing typed, only the search bar shows. With nothing found, the phone replaces both panes. An unfinished sum or a lone `@` keeps the panes, or the phone would flash while typing.
 
-Long text never breaks layout: row titles and paths truncate with an ellipsis, the preview title clamps to two lines, long paths wrap anywhere. Panes scroll internally with a thin, theme-tinted scrollbar.
+Long text never breaks the layout. Row titles and folder paths end in an ellipsis, preview names stop at two lines, and paths and long words wrap anywhere. File and clipboard text scroll inside their box beyond 240px. A file's content shrinks first, so its path stays in view.
+
+The footer is nearly full: the longest hint has 8px to spare. A longer one needs a shorter word, not a smaller font.
 
 ## Elevation & Depth
 
-Depth is tonal, not shadowed. The window carries the only structural shadow (`0 16px 50px rgba(0, 0, 0, 0.58)`) to lift the console off the desktop. Inside, layers are told apart by a step of white tint (0.02 to 0.08) plus a 1px hairline.
-
-The copy/saved toast is the one exception: it floats above the panes and keeps a small offset shadow (`0 8px 20px rgba(0, 0, 0, 0.35)`).
+Flat. There are no blurs, soft shadows or transparency. Layers are told apart by a frame and a fill: gradient window, white panel, pale blue box.
 
 ### Named Rules
-**The Hairline Rule.** A layer inside the window is separated by a tint step and a 1px hairline, never by a shadow or glow.
+**The Hard Edge Rule.** `box-shadow` draws pixel frames and nothing else.
 
 ## Shapes
 
-Soft, consistent rounding that tightens as elements get smaller: window 15px, panes and the search input 14px, rows 12px, preview boxes 10px, controls 8px, key caps and the mode badge 6px, pills fully round. Borders are always 1px (the window frame is 2px). Key caps carry a 2px bottom border to read as physical keys.
+Everything is square. The signature shape is the **pixel frame**: four hard 2px edges with the corner pixels left empty. It is one shared rule in `frame.css`; an element joins by being listed there, and sets `--frame` for its colour. The window has its own 3px version in `main.css`.
+
+The frame is drawn outside the element, so leave 2px around it, also inside anything with `overflow: hidden`.
+
+### Pixel art
+Icons, arrows, clouds, ringing marks and the phone are text grids in `src/utils/pixelArt.ts`, with a six-colour palette. Icons are 12×12, outlined in Ink. Show them at whole multiples of the grid: 24px in rows, 60px or 72px in the preview. App icons from Windows are kept as they are, at 32px in rows and doubled to 64px in the preview.
+
+All art is original. Do not add third-party characters, logos or icons.
 
 ## Components
 
-### Search input
-- **Shape:** 14px radius, 34px tall, `glass-panel` fill, hairline border.
-- **Focus:** border shifts to the accent line (45% accent) and the fill lightens; no outline ring.
-- **Mode badge:** right-aligned inside the input; accent text on an accent tint with an accent-line border.
+### Search bar
+- White, 36px tall inside the 56px bar. The frame turns Cobalt on focus; there is no extra outline.
+- **Mode tag:** to its right, Butter with an Ink frame, with the mode's pixel icon and name.
 
-### Result rows (signature)
-- **Default:** icon (28px), title in body type, kind or folder path beneath in label type (path in Lamplight Amber).
-- **Hover:** `glass-panel-hover` fill.
-- **Selected:** Phosphor Wash fill, accent-line border, title 600 in Phosphor Green.
-- **Behavior:** arrow keys or Tab move the selection; click selects, double-click opens. The input keeps focus.
+### Result rows
+- 32px icon area, title, and the kind below; folders add their location.
+- **Hover:** Ice. **Selected:** solid Cobalt with white text, and the icon on a white tile so blue icons stay visible.
+- Rows never change size when the selection moves.
 
-### Preview pane
-- **Header:** 44px icon, title, then a kind pill and a size or character count (tabular numerals).
-- **Body:** a path row in mono over a soft hairline divider; file and clipboard content in a 10px-radius box on a darker fill (`rgba(0, 0, 0, 0.18)`).
+### Caller screen (signature)
+- For apps, folders, system commands and calculations: 206px of sky with two clouds, and the icon between ringing marks. Below it: name, kind and size, then the path under a dotted line. System commands and calculations have no size, and an empty path is left out.
+- **Files:** 124px, without clouds; the content comes before the path.
+- **Motion:** the marks step in once per selection, within 0.64s. They carry on when a file preview loads, and do not move under reduced motion.
 
-### Buttons
-- **Secondary:** `glass-panel` fill, white hairline (0.2), 8–9px radius; hover lightens the fill and border.
-- **Primary:** accent tint fill, accent-line border, Phosphor Green text, 600 weight.
-- **Danger:** Ember text on Ember fill with a red hairline; only for deleting clipboard items.
-- **Focus:** a 2px accent-line outline with a 2px offset (`:focus-visible`).
+### Speech bubble (signature)
+- A clipboard entry, as text or image, in a white bubble with a Cobalt frame and a stepped tail, on the sky.
+- Below: the number of characters on the left (none for an image), Delete on the right. The name is not repeated.
 
-### Settings tabs
-- **Style:** three equal-width tab buttons; the active one gets Phosphor Wash, accent-line border and accent text.
+### Buttons and tabs
+- **Secondary:** Paper with a Casing frame; Ice on hover. **Primary and active tab:** solid Cobalt.
+- **Danger:** Rose on Rose Wash with a Rose frame.
+- **Focus:** a 2px Cobalt outline, 4px out, so it clears the frame.
 
-### Key caps
-- **Style:** mono, Lamplight Amber, hairline border with a 2px bottom edge, faint fill.
+### Keycaps
+- Paper with a Casing frame. In `i18n.ts` a key is written in square brackets; `renderTips` does the rest.
+- Arrow keys are pixel art with a text alternative. The Shortcut tab uses the mono font.
+
+### Nothing found
+- The sad flip phone with one line below it, centred, without panes. Its image has an empty `alt`; the text carries the message.
 
 ### Toast
-- **Style:** bottom-right above the footer, dark fill (0.92), accent-line border, check icon in an accent circle; slides up 6px and fades in with an exponential ease-out (0.2s).
+- Bottom right above the footer: Paper with a Cobalt frame, or Rose on Rose Wash for errors. A small filled tile holds a line-drawn tick or cross, not pixel art. Fades in and rises 6px in 0.2s.
+
+### High contrast
+- Windows high-contrast mode removes box shadows, so frames become real borders and the selection an outline. Pixel art keeps a light backing, and the caller screen keeps its colours because it holds no text.
 
 ## Do's and Don'ts
 
 ### Do:
-- **Do** read every colour from a CSS variable and add new ones to all three themes.
-- **Do** keep the selected row and keyboard focus visible at all times.
-- **Do** separate layers with a tint step and a 1px hairline.
-- **Do** escape every user- or system-provided string before it reaches `innerHTML`.
-- **Do** use monospace only for paths, file and clipboard contents, and key names.
-- **Do** truncate or clamp long names instead of letting them resize rows.
+- **Do** put new colours in `variables.css` and new text pairs in `contrast.test.ts`.
+- **Do** list a new framed element in `frame.css` and leave 2px around it.
+- **Do** check new text in Vietnamese, with stacked accents, at 800px.
+- **Do** give decorative art an empty `alt`, and images that are content a real one. A file's image preview counts as decorative, because its name is right above it.
+- **Do** escape every name, path and clipboard text before it reaches `innerHTML`.
+- **Do** swap a late picture in place instead of redrawing the list.
 
 ### Don't:
-- **Don't** hard-code accent colours in components; the themes can't reach them.
-- **Don't** add shadows or glows inside the window (the toast is the only exception).
-- **Don't** use green for anything that isn't the selection, the active mode or the primary action.
-- **Don't** use emoji or Unicode glyphs as icons; draw SVG.
-- **Don't** hide scrollbars; keep them thin and theme-tinted.
+- **Don't** use `border-radius`, blurs, soft shadows or see-through panels.
+- **Don't** set paths, file contents or copied text in the pixel font.
+- **Don't** add decoration to the search bar or the result list.
+- **Don't** use emoji or Unicode symbols as icons; draw a grid.
+- **Don't** let an animation delay a result, repeat by itself or ignore reduced motion.
+- **Don't** add theme or appearance settings.
