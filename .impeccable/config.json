@@ -26,6 +26,15 @@
         ],
         "createdAt": "2026-12-22T09:14:52.258Z",
         "reason": "user confirmed: approved the Pocket Phone mockup, which uses VT323; DESIGN.md is updated in redesign PR 4"
+      },
+      {
+        "rule": "design-system-font",
+        "value": "vt323",
+        "files": [
+          "src/styles/fonts.css"
+        ],
+        "createdAt": "2026-12-22T09:28:45.877Z",
+        "reason": "user confirmed: approved the Pocket Phone spec, which bundles VT323; DESIGN.md is updated in redesign PR 4"
       }
     ]
   }
