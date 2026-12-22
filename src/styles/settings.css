@@ -81,6 +81,7 @@
 .settings-row select,
 .settings-row input[type="number"] {
     background-color: var(--panel-hover);
+    font-family: inherit;
     color: var(--text-color);
     height: 30px;
     padding: 0 8px;

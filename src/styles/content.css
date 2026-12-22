@@ -75,6 +75,9 @@
   font-size: 21px;
   color: var(--text-color);
   line-height: 1.1;
+  /* Room for stacked accents (Ế, Ỗ), which overflow: hidden would cut off */
+  margin-top: -0.3em;
+  padding-top: 0.3em;
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
@@ -146,6 +149,9 @@
   font-family: var(--font-pixel);
   font-size: 32px;
   line-height: 1;
+  /* Room for stacked accents (Ế, Ỗ), which overflow: hidden would cut off */
+  margin-top: -0.3em;
+  padding-top: 0.3em;
   color: var(--text-color);
   overflow-wrap: anywhere;
   display: -webkit-box;
