@@ -1,4 +1,5 @@
 /* src/styles/main.css */
+@import './fonts.css';
 @import './variables.css';
 
 *,
@@ -16,9 +17,9 @@ html {
   overflow: hidden;
   display: flex;
   justify-content: center;
-  align-items: center;
-  background: rgba(0, 0, 0, 0.2);
-  /* Nền trong suốt ngoài cửa sổ */
+  /* Top-aligned so the search bar does not move when the panel opens */
+  align-items: flex-start;
+  background: transparent;
   font-family: var(--font-family);
   color: var(--text-color);
   font-size: var(--font-size-default);
@@ -28,43 +29,45 @@ html {
   width: 100%;
   height: 100%;
   overflow: hidden;
-  border: 2px solid var(--border-color);
-  border-radius: var(--border-radius-main);
-  padding: 1px;
 }
 
 #app {
   /* Luôn khớp theo kích thước cửa sổ thực tế */
-  width: 100%;
-  height: 100%;
+  width: calc(100% - 6px);
+  height: calc(100% - 6px);
+  /* Room for the 3px window edge */
+  margin: 3px;
   position: relative;
-  background:
-    linear-gradient(180deg, rgba(255, 255, 255, 0.05), rgba(255, 255, 255, 0.015)),
-    var(--bg-color);
-  border-radius: var(--border-radius-main);
-  backdrop-filter: blur(10px);
-  -webkit-backdrop-filter: blur(10px);
+  background: var(--window-bg);
   overflow: hidden;
-  /* Cắt góc */
   display: flex;
   flex-direction: column;
-  box-shadow: 0 16px 50px rgba(0, 0, 0, 0.58);
+  box-shadow:
+    0 -3px 0 var(--border-color),
+    0 3px 0 var(--border-color),
+    -3px 0 0 var(--border-color),
+    3px 0 0 var(--border-color);
   isolation: isolate;
+
+  @media (forced-colors: active) {
+    outline: 2px solid CanvasText;
+  }
 }
 
-#app::before {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background-image: var(--app-bg-image, none);
-  background-size: cover;
-  background-position: center;
-  background-repeat: no-repeat;
-  opacity: var(--app-bg-opacity, 0);
-  filter: blur(var(--app-bg-blur, 0px));
-  transform: scale(1.04);
-  z-index: 0;
-  pointer-events: none;
+/* Nothing typed: only the search bar. */
+#app-container:has(#app.collapsed),
+#app.collapsed {
+  height: auto;
+}
+
+/* Flat: the whole gradient squeezed into the search bar would show its yellow end. */
+#app.collapsed {
+  background: var(--window-top);
+}
+
+#app.collapsed>.content-container,
+#app.collapsed>.footer {
+  display: none;
 }
 
 #app>* {
@@ -74,22 +77,23 @@ html {
 
 /* Browser surfaces: themed from the palette */
 ::selection {
-  background: var(--accent-tint);
-  color: var(--highlight-title-color);
+  background: var(--mode-color);
+  color: var(--text-color);
 }
 
 input {
-  caret-color: var(--highlight-title-color);
+  caret-color: var(--accent);
 }
 
 * {
   scrollbar-width: thin;
-  scrollbar-color: rgba(255, 255, 255, 0.16) transparent;
+  scrollbar-color: var(--border-color) transparent;
 }
 
 :focus-visible {
-  outline: 2px solid var(--accent-line);
-  outline-offset: 2px;
+  outline: 2px solid var(--accent);
+  /* Past the 2px pixel frame, with a gap */
+  outline-offset: 4px;
 }
 
 @media (prefers-reduced-motion: reduce) {

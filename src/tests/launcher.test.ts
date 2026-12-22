@@ -1,7 +1,9 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { clip, hide, invoke, mockBackend, setSize } from "./setup";
+import { clip, hide, invoke, mockBackend, onFocusChanged, setSize } from "./setup";
 import { USAGE_KEY } from "../services/usage";
+import { renderTips } from "../utils/html";
+import { PIXEL_ART } from "../utils/pixelArt";
 
 const apps = ["Alpha", "Beta", "Gamma"].map((name) => ({
   name,
@@ -27,6 +29,9 @@ await vi.waitFor(() =>
 );
 // Mock call history is cleared before each test, so record startup resizes now.
 const startupResizes = setSize.mock.calls.length;
+const focusChanged = onFocusChanged.mock.calls[0][0];
+const collapsed = () =>
+  document.getElementById("app")?.classList.contains("collapsed");
 
 const input = () => document.getElementById("search-bar") as HTMLInputElement;
 const titles = () =>
@@ -73,18 +78,49 @@ afterEach(() => {
   vi.restoreAllMocks();
 });
 
+test("leaving Settings puts focus back in the search bar", async () => {
+  await press("s", { ctrlKey: true });
+  await press("Escape", {}, document);
+  expect(document.activeElement).toBe(input());
+});
+
+test("Settings opens on Advanced and has no appearance controls", async () => {
+  await press("s", { ctrlKey: true });
+  const activeTab = document.querySelector<HTMLElement>(".settings-tab.active");
+  expect(activeTab?.dataset.tab).toBe("advanced");
+  expect(document.querySelectorAll(".settings-tab")).toHaveLength(2);
+  expect(
+    document.querySelector('input[type="range"], #theme-select, #bg-image-file, #app-font-file'),
+  ).toBeNull();
+  await press("Escape", {}, document);
+});
+
+test("changing the language stays on the Advanced tab", async () => {
+  const choose = async (value: string) => {
+    const select = document.getElementById("language-select") as HTMLSelectElement;
+    select.value = value;
+    select.dispatchEvent(new Event("change"));
+    await flush();
+  };
+  await press("s", { ctrlKey: true });
+  await choose("vi");
+  expect(document.querySelector<HTMLElement>(".settings-tab.active")?.dataset.tab).toBe("advanced");
+  expect(document.getElementById("settings-back-btn")).not.toBeNull();
+  await choose("en");
+  await press("Escape", {}, document);
+});
+
 test("startup leaves the window size alone", () => {
   expect(startupResizes).toBe(0);
 });
 
-test("Enter in @c copies the original entry by id and shows the toast", async () => {
+test("Enter in @c copies the original entry by id and hides", async () => {
   await type("@c");
   await press("ArrowDown");
   await press("Enter");
   expect(argsOf("copy_clipboard_item_cmd")).toEqual([{ entryId: "clip-2" }]);
-  expect(document.getElementById("app-toast")?.textContent).toBe(
-    "Copied successfully",
-  );
+  expect(hide).toHaveBeenCalled();
+  expect(input().value).toBe("");
   expect(argsOf("launch_app")).toEqual([]);
 });
 
@@ -92,23 +128,326 @@ test("Ctrl+C in @c copies the original entry by id", async () => {
   await type("@c");
   await press("c", { ctrlKey: true });
   expect(argsOf("copy_clipboard_item_cmd")).toEqual([{ entryId: "clip-1" }]);
+  expect(hide).toHaveBeenCalled();
 });
 
-test("a failed copy shows no success toast", async () => {
+test("a failed copy shows an error and stays open", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   mockBackend({ ...backend, copy_clipboard_item_cmd: new Error("busy") });
   await type("@c");
   await press("Enter");
   expect(argsOf("copy_clipboard_item_cmd")).toHaveLength(1);
-  expect(document.getElementById("app-toast")).toBeNull();
+  expect(hide).not.toHaveBeenCalled();
+  expect(input().value).toBe("@c");
+  expect(document.getElementById("app-toast")?.textContent).toBe("Could not copy");
+  expect(document.getElementById("app-toast")?.classList.contains("error")).toBe(true);
 });
 
-test("Esc with zero results hides the launcher and restores the list", async () => {
+test("double-click on a clipboard row copies and hides", async () => {
+  await type("@c");
+  document.querySelector(".result-item")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  await flush();
+  expect(hide).toHaveBeenCalled();
+});
+
+test("Esc with zero results hides the launcher and collapses the panel", async () => {
   await type("zzzzzz");
   expect(titles()).toEqual([]);
   await press("Escape");
   expect(hide).toHaveBeenCalledOnce();
-  expect(titles()).toEqual(["Alpha", "Beta", "Gamma"]);
+  expect(collapsed()).toBe(true);
+});
+
+test("clipboard titles use the reading font, app titles do not", async () => {
+  await type("@c");
+  expect(document.querySelector(".result-title")?.classList.contains("reading")).toBe(true);
+  await type("a");
+  expect(document.querySelectorAll(".result-title").length).toBeGreaterThan(0);
+  expect(document.querySelector(".result-title.reading")).toBeNull();
+});
+
+const since = () => document.querySelector<HTMLElement>(".caller")?.style.getPropertyValue("--since");
+
+test("the preview shows the selected item as a call", async () => {
+  await type("a");
+  const caller = document.querySelector(".caller")!;
+  expect(caller.classList.contains("small")).toBe(false);
+  expect(caller.querySelectorAll(".cloud")).toHaveLength(2);
+  expect(caller.querySelectorAll(".ring")).toHaveLength(4);
+  expect([...caller.querySelectorAll("img")].every((img) => img.getAttribute("alt") === "")).toBe(true);
+  expect(document.querySelector(".preview-title")?.textContent).toBe("Alpha");
+  await type("@c");
+  expect(document.querySelector(".caller")).toBeNull();
+});
+
+test("a file gets the small caller screen, then its content, then its path", async () => {
+  mockBackend({
+    ...backend,
+    search_files_cmd: { items: [{ name: "a.txt", path: "C:\\call\\a.txt", kind: "File", sizeBytes: 5 }], scanning: false },
+    get_file_preview_cmd: { kind: "text", text: "hello", truncated: false },
+  });
+  await type("@f");
+  expect(document.querySelector(".caller.small")).not.toBeNull();
+  expect(document.querySelector(".cloud")).toBeNull();
+  const box = document.querySelector(".preview-box")!;
+  expect(box.textContent).toBe("hello");
+  const path = document.querySelector(".preview-path")!;
+  expect(box.compareDocumentPosition(path) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("ringing restarts on a new selection and a late icon only swaps the pictures", async () => {
+  let loadIcon = (_: string) => {};
+  mockBackend({
+    ...backend,
+    fetch_apps: ["Ring one", "Ring two"].map((name) => ({ name, path: `C:\\${name}.exe`, kind: "App" })),
+    get_app_icon_cmd: new Promise<string>((resolve) => (loadIcon = resolve)),
+  });
+  navigateTo("search");
+  await flush();
+  await type("ring");
+  expect(since()).toBe("0ms");
+  const [caller, row] = [document.querySelector(".caller"), document.querySelector(".result-item")];
+  loadIcon("data:,ring");
+  await flush();
+  const icon = document.querySelector(".preview-icon");
+  expect(icon?.getAttribute("src")).toBe("data:,ring");
+  expect(icon?.classList.contains("art")).toBe(false);
+  // The same elements: a redraw would lose the scroll position and a click in progress.
+  expect(document.querySelector(".caller")).toBe(caller);
+  expect(document.querySelector(".result-item")).toBe(row);
+  await vi.advanceTimersByTimeAsync(200);
+  await press("ArrowDown");
+  expect(since()).toBe("0ms");
+});
+
+test("ringing carries on when a file preview loads, and the list is left alone", async () => {
+  let loadPreview = (_: unknown) => {};
+  mockBackend({
+    ...backend,
+    search_files_cmd: { items: [{ name: "late.txt", path: "C:\\call\\late.txt", kind: "File", sizeBytes: 5 }], scanning: false },
+    get_file_preview_cmd: new Promise((resolve) => (loadPreview = resolve)),
+  });
+  await type("@f");
+  expect(since()).toBe("0ms");
+  const row = document.querySelector(".result-item");
+  await vi.advanceTimersByTimeAsync(200);
+  loadPreview({ kind: "text", text: "hello", truncated: false });
+  await flush();
+  expect(document.querySelector(".preview-box")?.textContent).toBe("hello");
+  expect(parseFloat(since()!)).toBeLessThanOrEqual(-200);
+  expect(document.querySelector(".result-item")).toBe(row);
+});
+
+test("a file preview that fails is asked for once and says so", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  mockBackend({
+    ...backend,
+    search_files_cmd: { items: [{ name: "gone.txt", path: "C:\\call\\gone.txt", kind: "File", sizeBytes: 5 }], scanning: false },
+    get_file_preview_cmd: new Error("gone"),
+  });
+  await type("@f");
+  expect(argsOf("get_file_preview_cmd")).toHaveLength(1);
+  expect(document.querySelector(".preview-box")?.textContent).toBe("Preview not available");
+});
+
+test("every visible app gets its icon, not only the first ten", async () => {
+  mockBackend({
+    ...backend,
+    fetch_apps: Array.from({ length: 25 }, (_, i) => ({ name: `Many ${i}`, path: `C:\\many${i}.exe`, kind: "App" })),
+    get_app_icon_cmd: "data:,many",
+  });
+  navigateTo("search");
+  await flush();
+  await type("m");
+  const icons = [...document.querySelectorAll(".result-icon")].map((img) => img.getAttribute("src"));
+  expect(icons.length).toBeGreaterThan(10);
+  expect(new Set(icons)).toEqual(new Set(["data:,many"]));
+});
+
+test("the Delete button gives focus back to the search bar", async () => {
+  await type("@c");
+  const button = document.getElementById("clipboard-delete-btn")!;
+  button.focus();
+  button.click();
+  await flush();
+  expect(document.activeElement).toBe(input());
+});
+
+test("searching again for the same item rings again", async () => {
+  await type("a");
+  await vi.advanceTimersByTimeAsync(1000);
+  await press("Escape");
+  await type("a");
+  expect(since()).toBe("0ms");
+});
+
+test("a clipboard entry is a text message", async () => {
+  mockBackend({ ...backend, search_clipboard_cmd: [{ ...clip("m1", "<b>hi</b>"), charCount: 9 }] });
+  await type("@c");
+  const bubble = document.querySelector(".bubble")!;
+  expect(bubble.textContent).toBe("<b>hi</b>");
+  expect(bubble.querySelector("b")).toBeNull();
+  expect(document.querySelector(".preview-title")).toBeNull();
+  const info = document.querySelector(".preview-info")!;
+  expect(info.textContent).toContain("9 chars");
+  expect(info.querySelector("#clipboard-delete-btn")).not.toBeNull();
+});
+
+test("an image entry shows the picture and no character count", async () => {
+  const image = {
+    ...clip("m2", ""),
+    name: "Image",
+    clipboardType: "image",
+    clipboardImageDataUrl: "data:,pic",
+    charCount: 0,
+  };
+  mockBackend({ ...backend, search_clipboard_cmd: [image] });
+  await type("@c");
+  const picture = document.querySelector(".bubble img");
+  expect(picture?.getAttribute("src")).toBe("data:,pic");
+  expect(picture?.getAttribute("alt")).toBe("Image");
+  expect(document.querySelector(".preview-info")?.textContent).not.toContain("chars");
+});
+
+test("each kind without its own icon gets its pixel icon", async () => {
+  const icon = () => document.querySelector(".result-icon")?.getAttribute("src");
+  await type("@c");
+  expect(icon()).toBe(PIXEL_ART.clipboard);
+  await type("@s");
+  expect(icon()).toBe(PIXEL_ART.system);
+  await type("= 1 + 1");
+  expect(icon()).toBe(PIXEL_ART.calc);
+});
+
+test("an icon that loads late shows without another key press, also after Settings", async () => {
+  const icon = () => document.querySelector(".result-icon")?.getAttribute("src");
+  let loadIcon = (_: string) => {};
+  const lateApp = () => ({
+    ...backend,
+    fetch_apps: [{ name: "Late", path: "C:\\late.exe", kind: "App" }],
+    get_app_icon_cmd: new Promise<string>((resolve) => (loadIcon = resolve)),
+  });
+  mockBackend(lateApp());
+  navigateTo("search");
+  await flush();
+  await type("late");
+  expect(icon()).toBe(PIXEL_ART.app);
+  loadIcon("data:,late");
+  await flush();
+  expect(icon()).toBe("data:,late");
+
+  // Settings and back fetches the apps again, without icons.
+  mockBackend(lateApp());
+  navigateTo("settings");
+  navigateTo("search");
+  await flush();
+  await type("late");
+  // Nothing found by now: the icon must not redraw the empty state without its phone.
+  await type("zzzz");
+  loadIcon("data:,again");
+  await flush();
+  expect(document.querySelector(".mascot")).not.toBeNull();
+  await type("late");
+  expect(icon()).toBe("data:,again");
+});
+
+test("the mode tag shows the icon of the mode", async () => {
+  const icon = () => document.getElementById("mode-icon");
+  await type("a");
+  expect(icon()?.getAttribute("src")).toBe(PIXEL_ART.app);
+  expect(icon()?.getAttribute("alt")).toBe("");
+  await type("@s");
+  expect(icon()?.getAttribute("src")).toBe(PIXEL_ART.system);
+});
+
+test("nothing found shows the phone, and results bring the panes back", async () => {
+  const app = () => document.getElementById("app");
+  await type("zzzz");
+  expect(document.querySelector(".mascot")?.getAttribute("alt")).toBe("");
+  expect(app()?.classList.contains("no-results")).toBe(true);
+  expect(document.getElementById("results-list")?.textContent?.trim()).toBe("No results found");
+  await type("a");
+  expect(document.querySelector(".mascot")).toBeNull();
+  expect(app()?.classList.contains("no-results")).toBe(false);
+});
+
+const listText = () => document.getElementById("results-list")?.textContent?.trim();
+const report = { name: "report.txt", path: "C:\\scan\\report.txt", kind: "File", sizeBytes: 5 };
+
+test.each([
+  ["@f report", "search_files_cmd"],
+  ["@d report", "search_folders_cmd"],
+])("%s says it is scanning, then shows what the scan found", async (query, cmd) => {
+  mockBackend({ ...backend, [cmd]: { items: [], scanning: true } });
+  await type(query);
+  expect(listText()).toBe("Still scanning…");
+  expect(document.querySelector(".mascot")).toBeNull();
+
+  mockBackend({ ...backend, [cmd]: { items: [report], scanning: true } });
+  await vi.advanceTimersByTimeAsync(600);
+  expect(titles()).toEqual(["report.txt"]);
+
+  // A list with matches is left alone, even though the scan goes on.
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(argsOf(cmd)).toHaveLength(1);
+});
+
+test("the phone only appears once the scan has ended", async () => {
+  mockBackend({ ...backend, search_files_cmd: { items: [], scanning: true } });
+  await type("@f report");
+  await vi.advanceTimersByTimeAsync(1100);
+  expect(argsOf("search_files_cmd").length).toBeGreaterThan(1);
+  expect(document.querySelector(".mascot")).toBeNull();
+
+  mockBackend({ ...backend, search_files_cmd: { items: [], scanning: false } });
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(listText()).toBe("No results found");
+  expect(document.querySelector(".mascot")).not.toBeNull();
+  expect(argsOf("search_files_cmd")).toHaveLength(1);
+});
+
+test.each([
+  ["typing something else", () => type("a")],
+  ["Esc", () => press("Escape")],
+  ["opening Settings", async () => navigateTo("settings")],
+])("%s stops the repeated search", async (_, leave) => {
+  mockBackend({ ...backend, search_files_cmd: { items: [], scanning: true } });
+  await type("@f report");
+  await leave();
+  const before = argsOf("search_files_cmd").length;
+  await vi.advanceTimersByTimeAsync(2000);
+  expect(argsOf("search_files_cmd")).toHaveLength(before);
+});
+
+test("text typed during the startup search is searched too", async () => {
+  let loadApps = (_: unknown) => {};
+  let answer = (_: unknown) => {};
+  mockBackend({
+    ...backend,
+    fetch_apps: new Promise((resolve) => (loadApps = resolve)),
+    search_files_cmd: new Promise((resolve) => (answer = resolve)),
+  });
+  navigateTo("search");
+  await type("@f rep");
+  loadApps(apps);
+  await flush();
+  await type("@f report");
+  answer({ items: [], scanning: true });
+  await flush();
+  expect(argsOf("search_files_cmd")).toEqual([{ query: "rep" }, { query: "report" }]);
+});
+
+test("a prefix still being typed shows no phone", async () => {
+  await type("@");
+  expect(document.querySelector(".mascot")).toBeNull();
+  expect(document.getElementById("app")?.classList.contains("no-results")).toBe(false);
+});
+
+test("an unfinished sum shows no phone", async () => {
+  await type("= 1 +");
+  expect(document.getElementById("results-list")?.textContent?.trim()).toBe("No results found");
+  expect(document.querySelector(".mascot")).toBeNull();
+  expect(document.getElementById("app")?.classList.contains("no-results")).toBe(false);
 });
 
 test("Esc resets the mode badge, tips and placeholder to app search", async () => {
@@ -121,9 +460,9 @@ test("Esc resets the mode badge, tips and placeholder to app search", async () =
   expect(document.getElementById("mode-badge")?.textContent).toBe(
     t("search.mode.apps", "en"),
   );
-  expect(document.getElementById("footer-tips")?.textContent).toBe(
-    t("search.tips.apps", "en"),
-  );
+  const tips = document.createElement("div");
+  tips.innerHTML = renderTips(t("search.tips.apps", "en"));
+  expect(document.getElementById("footer-tips")?.innerHTML).toBe(tips.innerHTML);
   expect(input().placeholder).toBe(t("search.placeholder.apps", "en"));
 });
 
@@ -137,17 +476,20 @@ test("a search still running when Esc is pressed does not replace the list", asy
   await press("Escape");
   answer([clip("clip-9", "late")]);
   await flush();
-  expect(titles()).toEqual(["Alpha", "Beta", "Gamma"]);
+  expect(titles()).not.toContain("late");
+  expect(collapsed()).toBe(true);
 });
 
 test("a search not yet started when Esc is pressed does not replace the list", async () => {
   input().value = "Gam";
   input().dispatchEvent(new Event("input"));
   await press("Escape");
-  expect(titles()).toEqual(["Alpha", "Beta", "Gamma"]);
+  expect(titles()).toEqual([]);
+  expect(collapsed()).toBe(true);
 });
 
 test("Esc with results hides the launcher", async () => {
+  await type("a");
   await press("Escape");
   expect(hide).toHaveBeenCalledOnce();
 });
@@ -161,6 +503,7 @@ test("Esc in settings returns to the launcher", async () => {
 });
 
 test("arrows and Tab wrap around the list", async () => {
+  await type("a");
   await press("ArrowUp");
   expect(active()).toBe("Gamma");
   await press("Tab");
@@ -170,13 +513,14 @@ test("arrows and Tab wrap around the list", async () => {
 });
 
 test("Enter launches the selected app and hides the window", async () => {
+  await type("a");
   await press("ArrowDown");
   await press("Enter");
   expect(argsOf("launch_app")).toEqual([{ path: "C:\\Beta.exe" }]);
   expect(hide).toHaveBeenCalledOnce();
 });
 
-test("= shows the result and Enter copies it without hiding the window", async () => {
+test("= shows the result and Enter copies it and hides", async () => {
   const writeText = vi.fn(async () => {});
   Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
   await type("=2+3*4");
@@ -184,9 +528,22 @@ test("= shows the result and Enter copies it without hiding the window", async (
   expect(document.getElementById("mode-badge")?.textContent).toBe("CALC");
   await press("Enter");
   expect(writeText).toHaveBeenCalledWith("14");
-  expect(document.getElementById("app-toast")?.textContent).toBe("Copied successfully");
   expect(argsOf("launch_app")).toEqual([]);
+  expect(hide).toHaveBeenCalled();
+  expect(input().value).toBe("");
+});
+
+test("a failed calculator copy shows an error and stays open", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  const writeText = vi.fn(async () => {
+    throw new Error("denied");
+  });
+  Object.defineProperty(navigator, "clipboard", { value: { writeText }, configurable: true });
+  await type("=2+3*4");
+  await press("Enter");
   expect(hide).not.toHaveBeenCalled();
+  expect(input().value).toBe("=2+3*4");
+  expect(document.getElementById("app-toast")?.textContent).toBe("Could not copy");
 });
 
 test("an incomplete calculation shows no result", async () => {
@@ -260,11 +617,29 @@ test("a failed command shows a toast and keeps the launcher open", async () => {
   expect(hide).not.toHaveBeenCalled();
 });
 
-test("a launched app moves to the top of the default list", async () => {
-  await press("ArrowUp");
+test("a failed launch stays open, says so and records no usage", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  mockBackend({ ...backend, launch_app: new Error("path not found") });
+  await type("a");
   await press("Enter");
-  expect(argsOf("launch_app")).toEqual([{ path: "C:\\Gamma.exe" }]);
-  expect(titles()).toEqual(["Gamma", "Alpha", "Beta"]);
+  expect(hide).not.toHaveBeenCalled();
+  expect(input().value).toBe("a");
+  expect(toast()).toBe("Could not open");
+  expect(localStorage.getItem(USAGE_KEY)).toBeNull();
+  await press("Enter");
+  expect(argsOf("launch_app")).toHaveLength(2);
+});
+
+test("a slow launch does not wipe what was typed meanwhile", async () => {
+  let finish = () => {};
+  mockBackend({ ...backend, launch_app: new Promise<void>((resolve) => (finish = resolve)) });
+  await type("a");
+  await press("Enter");
+  await type("be");
+  finish();
+  await flush();
+  expect(hide).not.toHaveBeenCalled();
+  expect(input().value).toBe("be");
 });
 
 test("a launched app ranks first among short-query matches", async () => {
@@ -288,7 +663,8 @@ test.each([
   ["@d src", "search_folders_cmd", "src"],
   ["@f !log", "search_files_cmd", "!log"],
 ])("%s is dispatched to %s", async (query, cmd, want) => {
-  mockBackend({ ...backend, search_folders_cmd: [], search_files_cmd: [] });
+  const found = { items: [], scanning: false };
+  mockBackend({ ...backend, search_folders_cmd: found, search_files_cmd: found });
   await type(query);
   expect(argsOf(cmd)).toEqual([{ query: want }]);
 });
@@ -304,4 +680,96 @@ test("clipboard content is rendered as text, not HTML", async () => {
   await type("@c");
   expect(document.getElementById("pwn")).toBeNull();
   expect(titles()).toEqual([name]);
+});
+
+test("an empty query shows only the search bar and Enter launches nothing", async () => {
+  expect(collapsed()).toBe(true);
+  expect(titles()).toEqual([]);
+  await press("Enter");
+  expect(argsOf("launch_app")).toEqual([]);
+});
+
+test("typing expands the panel and clearing collapses it at once", async () => {
+  await type("a");
+  expect(collapsed()).toBe(false);
+  input().value = "";
+  input().dispatchEvent(new Event("input"));
+  expect(collapsed()).toBe(true);
+  expect(titles()).toEqual([]);
+});
+
+test("a bare prefix expands the panel", async () => {
+  await type("@c");
+  expect(collapsed()).toBe(false);
+  expect(titles()).toEqual(["first", "second"]);
+});
+
+test("losing focus resets and hides the launcher", async () => {
+  await type("a");
+  await focusChanged({ payload: false });
+  expect(hide).toHaveBeenCalledOnce();
+  expect(input().value).toBe("");
+  expect(collapsed()).toBe(true);
+});
+
+test("losing focus in settings does not hide", async () => {
+  await press("s", { ctrlKey: true });
+  await focusChanged({ payload: false });
+  expect(hide).not.toHaveBeenCalled();
+  await press("Escape", {}, document.body);
+});
+
+test("a click outside the launcher hides it, a click inside does not", () => {
+  input().dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  expect(hide).not.toHaveBeenCalled();
+  document.body.dispatchEvent(new MouseEvent("mousedown", { bubbles: true }));
+  expect(hide).toHaveBeenCalledOnce();
+});
+
+test("a search finishing after Settings opens leaves Settings full height", async () => {
+  let answer: (value: unknown) => void = () => {};
+  mockBackend({
+    ...backend,
+    search_clipboard_cmd: new Promise((resolve) => (answer = resolve)),
+  });
+  await type("@c");
+  await press("s", { ctrlKey: true });
+  answer([clip("clip-9", "late")]);
+  await flush();
+  expect(collapsed()).toBe(false);
+  await press("Escape", {}, document.body);
+});
+
+test("a search from a replaced view cannot fill the closed panel", async () => {
+  let answer: (value: unknown) => void = () => {};
+  mockBackend({
+    ...backend,
+    search_clipboard_cmd: new Promise((resolve) => (answer = resolve)),
+  });
+  await type("@c");
+  await press("s", { ctrlKey: true });
+  await press("Escape", {}, document.body);
+  answer([clip("clip-9", "late")]);
+  await flush();
+  await press("Enter");
+  expect(titles()).not.toContain("late");
+  expect(argsOf("copy_clipboard_item_cmd")).toEqual([]);
+});
+
+test("a slow startup of a replaced view cannot fill the closed panel", async () => {
+  let answer: (value: unknown) => void = () => {};
+  mockBackend({
+    ...backend,
+    fetch_apps: new Promise((resolve) => (answer = resolve)),
+  });
+  navigateTo("search");
+  input().value = "a";
+  mockBackend(backend);
+  navigateTo("search");
+  await flush();
+  answer(apps);
+  await flush();
+  await press("Enter");
+  expect(titles()).toEqual([]);
+  expect(argsOf("launch_app")).toEqual([]);
 });

@@ -1,70 +1,266 @@
 {
   "schemaVersion": 2,
-  "generatedAt": "2026-11-30T00:00:00Z",
+  "generatedAt": "2026-12-23T00:00:00Z",
   "title": "Design System: Focux",
   "extensions": {
     "colorMeta": {
-      "phosphor-green": { "role": "primary", "displayName": "Phosphor Green", "tonalRamp": ["#24391b", "#406730", "#5d9445", "#7ac25a", "#8fe46a", "#b1ec97", "#cdf3bc", "#e9fae1"] },
-      "phosphor-frame": { "role": "primary", "displayName": "Phosphor Frame" },
-      "phosphor-wash": { "role": "primary", "displayName": "Phosphor Wash" },
-      "lamplight-amber": { "role": "secondary", "displayName": "Lamplight Amber", "tonalRamp": ["#352c1c", "#5f4e32", "#8a7148", "#b4945e", "#d4ae6f", "#e1c69a", "#ecdbbe", "#f6efe2"] },
-      "smoked-glass": { "role": "neutral", "displayName": "Smoked Glass" },
-      "lichen-text": { "role": "neutral", "displayName": "Lichen Text", "tonalRamp": ["#363a33", "#61685c", "#8c9785", "#b7c5ad", "#d7e8cc", "#e3efdb", "#edf5e8", "#f7faf5"] },
-      "sage-muted": { "role": "neutral", "displayName": "Sage Muted", "tonalRamp": ["#23291f", "#3e4a37", "#5a6b4f", "#758b68", "#8aa47a", "#adbfa2", "#cad6c3", "#e8ede4"] },
-      "glass-panel": { "role": "neutral", "displayName": "Glass Panel" },
-      "glass-panel-hover": { "role": "neutral", "displayName": "Glass Panel Hover" },
-      "hairline": { "role": "neutral", "displayName": "Hairline" },
-      "hairline-soft": { "role": "neutral", "displayName": "Hairline Soft" },
-      "ember-text": { "role": "error", "displayName": "Ember Text" },
-      "ember-fill": { "role": "error", "displayName": "Ember Fill" }
+      "ink": {
+        "role": "neutral",
+        "displayName": "Ink",
+        "tonalRamp": [
+          "#080d21",
+          "#0e1637",
+          "#141f4d",
+          "#18255e",
+          "#1c2c6e",
+          "#606b9a",
+          "#a4abc5",
+          "#dddfe9"
+        ]
+      },
+      "ink-soft": {
+        "role": "neutral",
+        "displayName": "Soft Ink",
+        "tonalRamp": [
+          "#161b2c",
+          "#252e4a",
+          "#344068",
+          "#3f4d7e",
+          "#4a5b94",
+          "#808cb4",
+          "#b7bdd4",
+          "#e4e6ef"
+        ]
+      },
+      "cobalt": {
+        "role": "primary",
+        "displayName": "Cobalt",
+        "tonalRamp": [
+          "#0d1a46",
+          "#162c74",
+          "#1e3da2",
+          "#254ac5",
+          "#2b57e8",
+          "#6b89ef",
+          "#aabcf6",
+          "#dfe6fc"
+        ]
+      },
+      "paper": {
+        "role": "neutral",
+        "displayName": "Paper"
+      },
+      "ice": {
+        "role": "neutral",
+        "displayName": "Ice",
+        "tonalRamp": [
+          "#46494d",
+          "#757a80",
+          "#a4abb2",
+          "#c7cfd9",
+          "#eaf4ff",
+          "#f0f7ff",
+          "#f7fbff",
+          "#fcfdff"
+        ]
+      },
+      "casing": {
+        "role": "neutral",
+        "displayName": "Casing",
+        "tonalRamp": [
+          "#1d2a47",
+          "#304677",
+          "#4261a7",
+          "#5176ca",
+          "#5f8bee",
+          "#8faef3",
+          "#bfd1f8",
+          "#e7eefc"
+        ]
+      },
+      "outline": {
+        "role": "neutral",
+        "displayName": "Outline",
+        "tonalRamp": [
+          "#333c4a",
+          "#54647c",
+          "#768cad",
+          "#90aad2",
+          "#a9c8f7",
+          "#c3d8f9",
+          "#dde9fc",
+          "#f2f7fe"
+        ]
+      },
+      "butter": {
+        "role": "secondary",
+        "displayName": "Butter",
+        "tonalRamp": [
+          "#4d461c",
+          "#80742e",
+          "#b2a340",
+          "#d9c64e",
+          "#ffe95c",
+          "#fff08d",
+          "#fff6be",
+          "#fffce7"
+        ]
+      },
+      "rose": {
+        "role": "error",
+        "displayName": "Rose",
+        "tonalRamp": [
+          "#3a071b",
+          "#610c2e",
+          "#881140",
+          "#a5144d",
+          "#c2185b",
+          "#d45d8c",
+          "#e7a3bd",
+          "#f6dce6"
+        ]
+      },
+      "rose-wash": {
+        "role": "error",
+        "displayName": "Rose Wash",
+        "tonalRamp": [
+          "#4d4447",
+          "#807076",
+          "#b29ea5",
+          "#d9bfc9",
+          "#ffe1ec",
+          "#ffeaf2",
+          "#fff3f7",
+          "#fffafc"
+        ]
+      },
+      "morning-sky": {
+        "role": "neutral",
+        "displayName": "Morning Sky",
+        "tonalRamp": [
+          "#3b434d",
+          "#627080",
+          "#889cb2",
+          "#a6bed9",
+          "#c3dfff",
+          "#d5e9ff",
+          "#e7f2ff",
+          "#f6faff"
+        ]
+      },
+      "high-sky": {
+        "role": "neutral",
+        "displayName": "High Sky",
+        "tonalRamp": [
+          "#26384d",
+          "#405c80",
+          "#5982b2",
+          "#6c9dd9",
+          "#7fb9ff",
+          "#a5ceff",
+          "#cce3ff",
+          "#ecf4ff"
+        ]
+      }
     },
     "typographyMeta": {
-      "headline": { "displayName": "Headline", "purpose": "Settings screen title only." },
-      "title": { "displayName": "Title", "purpose": "Preview pane item name, clamped to two lines." },
-      "body": { "displayName": "Body", "purpose": "Result row titles; 600 and green when selected." },
-      "label": { "displayName": "Label", "purpose": "Kinds, metadata, settings labels, footer hints." },
-      "badge": { "displayName": "Badge", "purpose": "Uppercase mode badge in the search bar." },
-      "mono": { "displayName": "Mono", "purpose": "Paths, file and clipboard previews, key caps." }
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "Preview item name and the Settings title."
+      },
+      "message": {
+        "displayName": "Message",
+        "purpose": "The line under the phone when nothing is found."
+      },
+      "input": {
+        "displayName": "Input",
+        "purpose": "The search bar."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Result row titles."
+      },
+      "badge": {
+        "displayName": "Badge",
+        "purpose": "The mode tag."
+      },
+      "button": {
+        "displayName": "Button",
+        "purpose": "Buttons and Settings tabs."
+      },
+      "hint": {
+        "displayName": "Hint",
+        "purpose": "Footer key hints."
+      },
+      "key": {
+        "displayName": "Key",
+        "purpose": "Keycaps in the footer."
+      },
+      "form": {
+        "displayName": "Form",
+        "purpose": "Settings labels."
+      },
+      "credit": {
+        "displayName": "Credit",
+        "purpose": "The footer credit."
+      },
+      "reading": {
+        "displayName": "Reading",
+        "purpose": "Clipboard titles in the list."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "The kind in list rows."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Paths, file contents and clipboard text."
+      }
     },
     "shadows": [
-      { "name": "window-lift", "value": "0 16px 50px rgba(0, 0, 0, 0.58)", "purpose": "Lifts the whole console off the desktop. The only structural shadow." },
-      { "name": "toast", "value": "0 8px 20px rgba(0, 0, 0, 0.35)", "purpose": "The floating copy/saved toast; the one exception inside the window." }
+      {
+        "name": "pixel-frame",
+        "value": "0 -2px 0 #a9c8f7,0 2px 0 #a9c8f7,-2px 0 0 #a9c8f7,2px 0 0 #a9c8f7",
+        "purpose": "The 2px frame with empty corners. Colour comes from --frame. The window edge is a separate 3px version; box-shadow draws nothing else."
+      }
     ],
     "motion": [
-      { "name": "state", "value": "0.12s ease", "purpose": "Hover and selection fills on rows, tabs and buttons." },
-      { "name": "focus", "value": "0.2s ease", "purpose": "Search input border and fill on focus." },
-      { "name": "toast-in", "value": "0.2s cubic-bezier(0.16, 1, 0.3, 1)", "purpose": "Toast fade and 6px rise; disabled under reduced motion." }
-    ],
-    "themes": [
-      { "name": "default", "glass": "rgba(0, 0, 0, 0.68)", "accent": "#8fe46a", "frame": "rgba(157, 255, 124, 0.71)", "muted": "#8aa47a" },
-      { "name": "sky", "glass": "rgba(7, 21, 44, 0.72)", "accent": "#b9e6ff", "frame": "rgba(129, 200, 246, 0.82)", "muted": "#8db3cf" },
-      { "name": "aurora", "glass": "rgba(10, 18, 22, 0.75)", "accent": "#8cf6bf", "frame": "rgba(130, 255, 160, 0.78)", "muted": "#85bca0" }
+      {
+        "name": "ring",
+        "value": "0.5s steps(2, jump-none), second mark 0.14s later",
+        "purpose": "Ringing marks, once per selection; off under reduced motion."
+      },
+      {
+        "name": "toast-in",
+        "value": "0.2s cubic-bezier(0.16, 1, 0.3, 1)",
+        "purpose": "Toast fade and 6px rise."
+      }
     ]
   },
   "components": [
     {
-      "name": "Search Input",
+      "name": "Search Bar",
       "kind": "input",
       "refersTo": "search-input",
-      "description": "The single launcher input with the right-aligned mode badge.",
-      "html": "<div class=\"ds-search\"><input class=\"ds-search-input\" placeholder=\"Search apps...\" /><span class=\"ds-mode-badge\">NORMAL</span></div>",
-      "css": ".ds-search{position:relative;width:360px;font-family:\"Segoe UI\",-apple-system,Roboto,Helvetica,Arial,sans-serif}.ds-search-input{width:100%;height:34px;padding:0 88px 0 12px;font:inherit;font-size:1rem;color:#d7e8cc;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.12);border-radius:14px;outline:none;caret-color:#8fe46a;transition:border-color .2s ease,background-color .2s ease}.ds-search-input::placeholder{color:#8aa47a}.ds-search-input:focus{border-color:rgba(143,228,106,.45);background:rgba(255,255,255,.08)}.ds-mode-badge{position:absolute;right:10px;top:50%;transform:translateY(-50%);font-size:10px;font-weight:600;letter-spacing:.06em;padding:2px 8px;border-radius:6px;background:rgba(143,228,106,.16);border:1px solid rgba(143,228,106,.45);color:#8fe46a}"
+      "description": "The single input with the mode tag to its right.",
+      "html": "<div class=\"ds-search\"><input class=\"ds-search-input\" placeholder=\"Search apps...\" /><span class=\"ds-mode\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 12 12\" shape-rendering=\"crispEdges\" aria-hidden=\"true\"><rect x=\"1\" y=\"0\" width=\"4\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"0\" width=\"4\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"1\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"1\" width=\"4\" height=\"1\" fill=\"#2b57e8\"/><rect x=\"5\" y=\"1\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"1\" width=\"4\" height=\"1\" fill=\"#9ccbff\"/><rect x=\"11\" y=\"1\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"2\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"2\" width=\"4\" height=\"1\" fill=\"#2b57e8\"/><rect x=\"5\" y=\"2\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"2\" width=\"4\" height=\"1\" fill=\"#9ccbff\"/><rect x=\"11\" y=\"2\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"3\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"3\" width=\"4\" height=\"1\" fill=\"#2b57e8\"/><rect x=\"5\" y=\"3\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"3\" width=\"4\" height=\"1\" fill=\"#9ccbff\"/><rect x=\"11\" y=\"3\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"4\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"4\" width=\"4\" height=\"1\" fill=\"#2b57e8\"/><rect x=\"5\" y=\"4\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"4\" width=\"4\" height=\"1\" fill=\"#9ccbff\"/><rect x=\"11\" y=\"4\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"5\" width=\"4\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"5\" width=\"4\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"6\" width=\"4\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"6\" width=\"4\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"7\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"7\" width=\"4\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"5\" y=\"7\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"7\" width=\"4\" height=\"1\" fill=\"#ff8fb8\"/><rect x=\"11\" y=\"7\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"8\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"8\" width=\"4\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"5\" y=\"8\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"8\" width=\"4\" height=\"1\" fill=\"#ff8fb8\"/><rect x=\"11\" y=\"8\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"9\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"9\" width=\"4\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"5\" y=\"9\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"9\" width=\"4\" height=\"1\" fill=\"#ff8fb8\"/><rect x=\"11\" y=\"9\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"10\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"10\" width=\"4\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"5\" y=\"10\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"10\" width=\"4\" height=\"1\" fill=\"#ff8fb8\"/><rect x=\"11\" y=\"10\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"11\" width=\"4\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"11\" width=\"4\" height=\"1\" fill=\"#1c2c6e\"/></svg>APP</span></div>",
+      "css": ".ds-search{display:flex;gap:14px;width:420px;padding:10px;background:#c3dfff}.ds-search-input{flex:1;min-width:0;height:36px;padding:0 12px;border:0;outline:0;font:24px VT323,\"Segoe UI\",sans-serif;color:#1c2c6e;background:#ffffff;caret-color:#2b57e8;box-shadow:0 -2px 0 #a9c8f7,0 2px 0 #a9c8f7,-2px 0 0 #a9c8f7,2px 0 0 #a9c8f7}.ds-search-input:focus{box-shadow:0 -2px 0 #2b57e8,0 2px 0 #2b57e8,-2px 0 0 #2b57e8,2px 0 0 #2b57e8}.ds-search-input::placeholder{color:#4a5b94;opacity:1}.ds-mode{display:inline-flex;align-items:center;gap:8px;height:36px;padding:0 12px;font:20px VT323,\"Segoe UI\",sans-serif;color:#1c2c6e;background:#ffe95c;box-shadow:0 -2px 0 #1c2c6e,0 2px 0 #1c2c6e,-2px 0 0 #1c2c6e,2px 0 0 #1c2c6e}"
     },
     {
       "name": "Result Row",
       "kind": "custom",
       "refersTo": "result-row",
-      "description": "Signature list row: icon, title, kind or amber path. The selected row glows.",
-      "html": "<div class=\"ds-rows\"><div class=\"ds-row\"><span class=\"ds-ico\"></span><div><div class=\"ds-row-title\">Downloads</div><div class=\"ds-row-meta\">Folder · <span class=\"ds-row-path\">C:/Users/me</span></div></div></div><div class=\"ds-row ds-row-active\"><span class=\"ds-ico\"></span><div><div class=\"ds-row-title\">Visual Studio Code</div><div class=\"ds-row-meta\">App</div></div></div></div>",
-      "css": ".ds-rows{width:280px;padding:6px;background:rgba(0,0,0,.68);border:1px solid rgba(255,255,255,.12);border-radius:14px;font-family:\"Segoe UI\",-apple-system,Roboto,Helvetica,Arial,sans-serif}.ds-row{display:flex;align-items:center;gap:12px;padding:7px 10px;border-radius:12px;border:1px solid transparent;transition:background-color .12s ease,border-color .12s ease}.ds-row+.ds-row{margin-top:2px}.ds-row:hover{background:rgba(255,255,255,.07)}.ds-row-active{background:rgba(180,255,120,.13);border-color:rgba(143,228,106,.45)}.ds-ico{width:28px;height:28px;border-radius:8px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.28)}.ds-row-title{font-size:.92rem;font-weight:500;color:#d7e8cc;line-height:1.3}.ds-row-active .ds-row-title{color:#8fe46a;font-weight:600}.ds-row-meta{font-size:.72rem;color:#8aa47a}.ds-row-path{color:#d4ae6f}"
+      "description": "Icon, name and kind. The selected row is solid blue.",
+      "html": "<div class=\"ds-rows\"><div class=\"ds-row ds-row-active\"><span class=\"ds-ico\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 12 12\" shape-rendering=\"crispEdges\" aria-hidden=\"true\"><rect x=\"1\" y=\"0\" width=\"4\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"0\" width=\"4\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"1\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"1\" width=\"4\" height=\"1\" fill=\"#2b57e8\"/><rect x=\"5\" y=\"1\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"1\" width=\"4\" height=\"1\" fill=\"#9ccbff\"/><rect x=\"11\" y=\"1\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"2\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"2\" width=\"4\" height=\"1\" fill=\"#2b57e8\"/><rect x=\"5\" y=\"2\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"2\" width=\"4\" height=\"1\" fill=\"#9ccbff\"/><rect x=\"11\" y=\"2\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"3\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"3\" width=\"4\" height=\"1\" fill=\"#2b57e8\"/><rect x=\"5\" y=\"3\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"3\" width=\"4\" height=\"1\" fill=\"#9ccbff\"/><rect x=\"11\" y=\"3\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"4\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"4\" width=\"4\" height=\"1\" fill=\"#2b57e8\"/><rect x=\"5\" y=\"4\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"4\" width=\"4\" height=\"1\" fill=\"#9ccbff\"/><rect x=\"11\" y=\"4\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"5\" width=\"4\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"5\" width=\"4\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"6\" width=\"4\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"6\" width=\"4\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"7\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"7\" width=\"4\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"5\" y=\"7\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"7\" width=\"4\" height=\"1\" fill=\"#ff8fb8\"/><rect x=\"11\" y=\"7\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"8\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"8\" width=\"4\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"5\" y=\"8\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"8\" width=\"4\" height=\"1\" fill=\"#ff8fb8\"/><rect x=\"11\" y=\"8\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"9\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"9\" width=\"4\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"5\" y=\"9\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"9\" width=\"4\" height=\"1\" fill=\"#ff8fb8\"/><rect x=\"11\" y=\"9\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"10\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"10\" width=\"4\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"5\" y=\"10\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"10\" width=\"4\" height=\"1\" fill=\"#ff8fb8\"/><rect x=\"11\" y=\"10\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"11\" width=\"4\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"7\" y=\"11\" width=\"4\" height=\"1\" fill=\"#1c2c6e\"/></svg></span><div><div class=\"ds-row-title\">Visual Studio Code</div><div class=\"ds-row-kind\">App</div></div></div><div class=\"ds-row\"><span class=\"ds-ico\"><svg width=\"24\" height=\"24\" viewBox=\"0 0 12 12\" shape-rendering=\"crispEdges\" aria-hidden=\"true\"><rect x=\"1\" y=\"1\" width=\"4\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"2\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"2\" width=\"4\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"5\" y=\"2\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"3\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"3\" width=\"5\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"6\" y=\"3\" width=\"5\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"4\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"4\" width=\"10\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"11\" y=\"4\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"5\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"5\" width=\"10\" height=\"1\" fill=\"#ffffff\"/><rect x=\"11\" y=\"5\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"6\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"6\" width=\"10\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"11\" y=\"6\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"7\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"7\" width=\"10\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"11\" y=\"7\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"8\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"8\" width=\"10\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"11\" y=\"8\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"9\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"9\" width=\"10\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"11\" y=\"9\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"10\" width=\"10\" height=\"1\" fill=\"#1c2c6e\"/></svg></span><div><div class=\"ds-row-title\">Downloads</div><div class=\"ds-row-kind\">Folder</div></div></div></div>",
+      "css": ".ds-rows{width:290px;margin:2px;padding:6px;background:#ffffff;box-shadow:0 -2px 0 #a9c8f7,0 2px 0 #a9c8f7,-2px 0 0 #a9c8f7,2px 0 0 #a9c8f7}.ds-row{display:flex;align-items:center;gap:12px;margin:2px;padding:7px 10px;color:#1c2c6e}.ds-row:hover{background:#eaf4ff}.ds-row-active,.ds-row-active:hover{background:#2b57e8;color:#ffffff;box-shadow:0 -2px 0 #2b57e8,0 2px 0 #2b57e8,-2px 0 0 #2b57e8,2px 0 0 #2b57e8}.ds-ico{width:32px;height:32px;display:grid;place-items:center}.ds-row-active .ds-ico{background:#ffffff;outline:2px solid #ffffff}.ds-row-title{font:21px/1.1 VT323,\"Segoe UI\",sans-serif}.ds-row-kind{font:.72rem/1.4 \"Segoe UI\",sans-serif;color:#4a5b94}.ds-row-active .ds-row-kind{color:#ffffff}"
     },
     {
       "name": "Primary Button",
       "kind": "button",
       "refersTo": "button-primary",
-      "description": "The save action in settings.",
+      "description": "The save action in Settings.",
       "html": "<button class=\"ds-btn-primary\">Save config</button>",
-      "css": ".ds-btn-primary{font-family:\"Segoe UI\",-apple-system,Roboto,Helvetica,Arial,sans-serif;font-size:.82rem;font-weight:600;padding:8px 12px;border-radius:9px;color:#8fe46a;background:rgba(143,228,106,.16);border:1px solid rgba(143,228,106,.45);cursor:pointer;transition:background-color .12s ease}.ds-btn-primary:hover{background:rgba(180,255,120,.22)}.ds-btn-primary:focus-visible{outline:2px solid rgba(143,228,106,.45);outline-offset:2px}"
+      "css": ".ds-btn-primary{font:19px/1 VT323,\"Segoe UI\",sans-serif;padding:8px 12px;margin:2px;border:0;color:#ffffff;background:#2b57e8;box-shadow:0 -2px 0 #2b57e8,0 2px 0 #2b57e8,-2px 0 0 #2b57e8,2px 0 0 #2b57e8;cursor:pointer}.ds-btn-primary:hover{background:#2b57e8}.ds-btn-primary:focus-visible{outline:2px solid #2b57e8;outline-offset:4px}"
     },
     {
       "name": "Secondary Button",
@@ -72,71 +268,116 @@
       "refersTo": "button-secondary",
       "description": "Neutral actions: back, export, import.",
       "html": "<button class=\"ds-btn\">Back to launcher</button>",
-      "css": ".ds-btn{font-family:\"Segoe UI\",-apple-system,Roboto,Helvetica,Arial,sans-serif;font-size:.82rem;padding:8px 12px;border-radius:9px;color:#d7e8cc;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.2);cursor:pointer;transition:background-color .12s ease,border-color .12s ease}.ds-btn:hover{background:rgba(255,255,255,.1);border-color:rgba(255,255,255,.3)}.ds-btn:focus-visible{outline:2px solid rgba(143,228,106,.45);outline-offset:2px}"
+      "css": ".ds-btn{font:19px/1 VT323,\"Segoe UI\",sans-serif;padding:8px 12px;margin:2px;border:0;color:#1c2c6e;background:#ffffff;box-shadow:0 -2px 0 #5f8bee,0 2px 0 #5f8bee,-2px 0 0 #5f8bee,2px 0 0 #5f8bee;cursor:pointer}.ds-btn:hover{background:#eaf4ff}.ds-btn:focus-visible{outline:2px solid #2b57e8;outline-offset:4px}"
     },
     {
       "name": "Danger Button",
       "kind": "button",
       "refersTo": "button-danger",
-      "description": "Deleting a clipboard item; the only destructive action.",
+      "description": "Deletes a clipboard entry.",
       "html": "<button class=\"ds-btn-danger\">Delete</button>",
-      "css": ".ds-btn-danger{font-family:\"Segoe UI\",-apple-system,Roboto,Helvetica,Arial,sans-serif;font-size:12px;padding:5px 10px;border-radius:8px;color:#ffc7c7;background:rgba(120,10,10,.22);border:1px solid rgba(255,120,120,.4);cursor:pointer;transition:background-color .12s ease,border-color .12s ease}.ds-btn-danger:hover{background:rgba(150,20,20,.4);border-color:rgba(255,140,140,.6)}.ds-btn-danger:focus-visible{outline:2px solid rgba(143,228,106,.45);outline-offset:2px}"
+      "css": ".ds-btn-danger{font:19px/1 VT323,\"Segoe UI\",sans-serif;padding:5px 10px;margin:2px;border:0;color:#c2185b;background:#ffe1ec;box-shadow:0 -2px 0 #c2185b,0 2px 0 #c2185b,-2px 0 0 #c2185b,2px 0 0 #c2185b;cursor:pointer}.ds-btn-danger:hover{background:#ffffff}.ds-btn-danger:focus-visible{outline:2px solid #2b57e8;outline-offset:4px}"
     },
     {
-      "name": "Kind Pill",
-      "kind": "chip",
-      "refersTo": "kind-pill",
-      "description": "Item kind in the preview header.",
-      "html": "<span class=\"ds-pill\">Folder</span>",
-      "css": ".ds-pill{display:inline-flex;align-items:center;padding:1px 9px;border-radius:999px;font-family:\"Segoe UI\",-apple-system,Roboto,Helvetica,Arial,sans-serif;font-size:11px;font-weight:600;letter-spacing:.02em;color:#8fe46a;background:rgba(143,228,106,.16);border:1px solid rgba(143,228,106,.45)}"
+      "name": "Caller Screen",
+      "kind": "custom",
+      "description": "The selected item as an incoming call. The marks step in once.",
+      "html": "<div class=\"ds-call\"><div class=\"ds-sky\"><span class=\"ds-rings ds-left\"><svg width=\"12\" height=\"24\" viewBox=\"0 0 4 8\" shape-rendering=\"crispEdges\" aria-hidden=\"true\"><rect x=\"0\" y=\"0\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"1\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"2\" y=\"2\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"2\" y=\"3\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"2\" y=\"4\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"2\" y=\"5\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"6\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"7\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/></svg><svg width=\"18\" height=\"36\" viewBox=\"0 0 6 12\" shape-rendering=\"crispEdges\" aria-hidden=\"true\"><rect x=\"0\" y=\"0\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"1\" width=\"3\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"3\" y=\"2\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"4\" y=\"3\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"4\" y=\"4\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"4\" y=\"5\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"4\" y=\"6\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"4\" y=\"7\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"4\" y=\"8\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"3\" y=\"9\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"10\" width=\"3\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"11\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/></svg></span><svg width=\"72\" height=\"72\" viewBox=\"0 0 12 12\" shape-rendering=\"crispEdges\" aria-hidden=\"true\"><rect x=\"1\" y=\"1\" width=\"4\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"2\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"2\" width=\"4\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"5\" y=\"2\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"3\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"3\" width=\"5\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"6\" y=\"3\" width=\"5\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"4\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"4\" width=\"10\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"11\" y=\"4\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"5\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"5\" width=\"10\" height=\"1\" fill=\"#ffffff\"/><rect x=\"11\" y=\"5\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"6\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"6\" width=\"10\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"11\" y=\"6\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"7\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"7\" width=\"10\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"11\" y=\"7\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"8\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"8\" width=\"10\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"11\" y=\"8\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"9\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"9\" width=\"10\" height=\"1\" fill=\"#ffe95c\"/><rect x=\"11\" y=\"9\" width=\"1\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"10\" width=\"10\" height=\"1\" fill=\"#1c2c6e\"/></svg><span class=\"ds-rings\"><svg width=\"12\" height=\"24\" viewBox=\"0 0 4 8\" shape-rendering=\"crispEdges\" aria-hidden=\"true\"><rect x=\"0\" y=\"0\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"1\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"2\" y=\"2\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"2\" y=\"3\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"2\" y=\"4\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"2\" y=\"5\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"6\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"7\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/></svg><svg width=\"18\" height=\"36\" viewBox=\"0 0 6 12\" shape-rendering=\"crispEdges\" aria-hidden=\"true\"><rect x=\"0\" y=\"0\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"1\" width=\"3\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"3\" y=\"2\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"4\" y=\"3\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"4\" y=\"4\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"4\" y=\"5\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"4\" y=\"6\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"4\" y=\"7\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"4\" y=\"8\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"3\" y=\"9\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"1\" y=\"10\" width=\"3\" height=\"1\" fill=\"#1c2c6e\"/><rect x=\"0\" y=\"11\" width=\"2\" height=\"1\" fill=\"#1c2c6e\"/></svg></span></div><div class=\"ds-name\">Downloads</div><div class=\"ds-meta\">Folder</div></div>",
+      "css": ".ds-call{width:360px;margin:2px;padding-bottom:16px;text-align:center;background:#ffffff;box-shadow:0 -2px 0 #a9c8f7,0 2px 0 #a9c8f7,-2px 0 0 #a9c8f7,2px 0 0 #a9c8f7}.ds-sky{height:206px;display:flex;align-items:center;justify-content:center;gap:20px;background:linear-gradient(180deg, #7fb9ff, #c9e5ff 75%, #eef7ff)}.ds-rings{display:flex;align-items:center;gap:8px}.ds-left{transform:scaleX(-1)}.ds-rings svg{animation:ds-ring .5s steps(2,jump-none) backwards}.ds-rings svg+svg{animation-delay:.14s}@keyframes ds-ring{from{opacity:.15}}@media (prefers-reduced-motion:reduce){.ds-rings svg{animation:none}}.ds-name{margin-top:16px;font:32px/1 VT323,\"Segoe UI\",sans-serif;color:#1c2c6e}.ds-meta{margin-top:6px;font:12px \"Segoe UI\",sans-serif;color:#4a5b94}"
+    },
+    {
+      "name": "Speech Bubble",
+      "kind": "custom",
+      "refersTo": "speech-bubble",
+      "description": "A clipboard entry as a text message.",
+      "html": "<div class=\"ds-msg\"><div class=\"ds-bubble\">see you at 6</div></div>",
+      "css": ".ds-msg{width:360px;padding:26px 26px 38px;background:linear-gradient(180deg, #7fb9ff, #c9e5ff 75%, #eef7ff)}.ds-bubble{position:relative;padding:14px 16px;font:.78rem/1.5 \"Cascadia Mono\",Consolas,monospace;color:#1c2c6e;background:#ffffff;box-shadow:0 -2px 0 #2b57e8,0 2px 0 #2b57e8,-2px 0 0 #2b57e8,2px 0 0 #2b57e8}.ds-bubble::before,.ds-bubble::after{content:\"\";position:absolute;top:100%}.ds-bubble::before{z-index:1;left:24px;width:10px;height:8px;background:#ffffff;clip-path:polygon(0 0,100% 0,100% 2px,70% 2px,70% 6px,0 6px)}.ds-bubble::after{left:22px;width:16px;height:14px;background:#2b57e8;clip-path:polygon(0 0,100% 0,100% 4px,75% 4px,75% 8px,50% 8px,50% 12px,0 12px)}"
     },
     {
       "name": "Settings Tabs",
       "kind": "nav",
-      "refersTo": "settings-tab",
-      "description": "Three equal-width tabs; the active one glows.",
-      "html": "<div class=\"ds-tabs\"><button class=\"ds-tab ds-tab-active\">Appearance</button><button class=\"ds-tab\">Advanced</button><button class=\"ds-tab\">Shortcut</button></div>",
-      "css": ".ds-tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:420px}.ds-tab{font-family:\"Segoe UI\",-apple-system,Roboto,Helvetica,Arial,sans-serif;font-size:.85rem;padding:7px 12px;border-radius:10px;color:#d7e8cc;background:rgba(255,255,255,.04);border:1px solid rgba(255,255,255,.16);cursor:pointer;transition:background-color .12s ease,border-color .12s ease}.ds-tab:hover{background:rgba(255,255,255,.07)}.ds-tab-active{background:rgba(180,255,120,.13);border-color:rgba(143,228,106,.45);color:#8fe46a;font-weight:600}.ds-tab:focus-visible{outline:2px solid rgba(143,228,106,.45);outline-offset:2px}"
+      "description": "Two equal tabs; the active one is solid blue.",
+      "html": "<div class=\"ds-tabs\"><button class=\"ds-tab ds-tab-active\">Advanced</button><button class=\"ds-tab\">Shortcut</button></div>",
+      "css": ".ds-tabs{display:grid;grid-template-columns:repeat(2,1fr);gap:12px;width:420px;padding:2px}.ds-tab{padding:7px 12px;border:0;font:19px/1 VT323,\"Segoe UI\",sans-serif;color:#1c2c6e;background:#ffffff;box-shadow:0 -2px 0 #5f8bee,0 2px 0 #5f8bee,-2px 0 0 #5f8bee,2px 0 0 #5f8bee;cursor:pointer}.ds-tab:hover{background:#eaf4ff}.ds-tab-active,.ds-tab-active:hover{color:#ffffff;background:#2b57e8;box-shadow:0 -2px 0 #2b57e8,0 2px 0 #2b57e8,-2px 0 0 #2b57e8,2px 0 0 #2b57e8}.ds-tab:focus-visible{outline:2px solid #2b57e8;outline-offset:4px}"
     },
     {
-      "name": "Key Cap",
+      "name": "Keycap",
       "kind": "custom",
       "refersTo": "key-cap",
-      "description": "A keyboard key in the shortcut guide.",
-      "html": "<kbd class=\"ds-key\">Alt + Space</kbd>",
-      "css": ".ds-key{display:inline-block;font-family:\"Cascadia Mono\",Consolas,monospace;font-size:.76rem;font-weight:600;color:#d4ae6f;padding:2px 8px;border:1px solid rgba(255,255,255,.12);border-bottom-width:2px;border-radius:6px;background:rgba(255,255,255,.04)}"
+      "description": "A key and its label in the footer.",
+      "html": "<span class=\"ds-tip\"><kbd class=\"ds-key\">Enter</kbd>open</span>",
+      "css": ".ds-tip{display:inline-flex;align-items:center;gap:3px;font:18px VT323,\"Segoe UI\",sans-serif;color:#1c2c6e}.ds-key{margin:2px;padding:2px 5px;font:17px/1 VT323,\"Segoe UI\",sans-serif;background:#ffffff;box-shadow:0 -2px 0 #5f8bee,0 2px 0 #5f8bee,-2px 0 0 #5f8bee,2px 0 0 #5f8bee}"
+    },
+    {
+      "name": "Toast",
+      "kind": "custom",
+      "description": "Saved, copied or failed; bottom right above the footer.",
+      "html": "<div class=\"ds-toast\"><span class=\"ds-toast-icon\"><svg width=\"10\" height=\"10\" viewBox=\"0 0 16 16\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\"><path d=\"M3 8.5l3 3 7-7\"/></svg></span>Copied</div>",
+      "css": ".ds-toast{display:inline-flex;align-items:center;gap:8px;margin:2px;padding:8px 12px;font:12px \"Segoe UI\",sans-serif;color:#1c2c6e;background:#ffffff;box-shadow:0 -2px 0 #2b57e8,0 2px 0 #2b57e8,-2px 0 0 #2b57e8,2px 0 0 #2b57e8}.ds-toast-icon{width:16px;height:16px;display:inline-flex;align-items:center;justify-content:center;color:#ffffff;background:#2b57e8}"
     }
   ],
   "narrative": {
-    "northStar": "The Glass Console",
-    "overview": "Focux is a smoked-glass instrument panel that appears over whatever the user is doing. The desktop shows faintly through it; the readout glows. One phosphor-green frame marks the edge of the console, and inside it everything is quiet: dark translucent panes, hairline borders and pale text, with colour reserved for the thing the user is about to act on.\n\nThe surface is dense and fixed-size (800×600 by default, frameless and transparent). It is an operating surface, not a showcase: one input on top, a result list and a preview pane below, a single line of key hints at the bottom. Hierarchy comes from tint and weight, never from size jumps or decoration. Every visual decision serves the summon, find, act, vanish loop.\n\nThe look is user-adjustable by design: three themes (default, sky, aurora), user text colour and opacity, a background image with blur and opacity, and a custom font. The system is built so those overrides re-skin it without breaking hierarchy, because every surface reads its colour from a small set of variables.",
+    "northStar": "The Pocket Phone",
+    "overview": "Focux looks like a small phone from around 2000: a pale sky, chunky pixel lettering and hard square edges. The item you select is calling you. A clipboard entry is a text message. When nothing is found, a flip phone looks sad about it.\n\nThe mood is playful, the layout is not. Focux is a dense, fixed-size tool (800×650, frameless) that opens as a single search bar; typing unfolds a result list, a preview and one line of key hints. The play lives in the preview, the icons and the empty state, where it costs no time. The search bar and the list stay plain, because that is where people work.\n\nThere is one look: light, opaque, with no themes and no appearance settings.",
     "keyCharacteristics": [
-      "Dark, translucent, layered glass with a single bright frame",
-      "Colour means \"selected\" or \"act here\"; everything else is neutral",
-      "Hairline borders and tonal steps instead of shadows",
-      "Keyboard state (selection, focus) is always visible",
-      "Themeable through CSS variables, never hard-coded colours"
+      "Icy blue and white, with a soft gradient behind the panels",
+      "Pixel lettering for names and controls, a normal font for anything longer",
+      "Square elements with a hard 2px frame and empty corner pixels",
+      "Original pixel art, drawn as text grids in the code",
+      "Solid blue means \"selected\" or \"the main action\""
     ],
     "rules": [
-      { "name": "The One Glow Rule", "body": "Only the current selection, the active mode and the primary action glow green. If two unrelated things on screen are green, one of them is wrong.", "section": "colors" },
-      { "name": "The Variable-Only Rule", "body": "Components read colour from CSS variables, never from literal values, so themes and user overrides re-skin everything. A new colour is a new variable plus a value in every theme.", "section": "colors" },
-      { "name": "The Weight-Not-Size Rule", "body": "Selection is shown with weight and colour, never with a size change; rows never shift when the selection moves.", "section": "typography" },
-      { "name": "The Hairline Rule", "body": "A layer inside the window is separated by a tint step and a 1px hairline, never by a shadow or glow.", "section": "elevation" }
+      {
+        "name": "The One File Rule",
+        "body": "Colour values live in `variables.css`, and in the `PALETTE` of `pixelArt.ts` for the drawings. A test fails if one appears in any other stylesheet.",
+        "section": "colors"
+      },
+      {
+        "name": "The 4.5 Rule",
+        "body": "Every text colour reaches 4.5:1 on every surface it sits on. A new pair goes into `contrast.test.ts` before it ships.",
+        "section": "colors"
+      },
+      {
+        "name": "The Solid Blue Rule",
+        "body": "A solid Cobalt fill means selected, active or the main action. Nothing decorative is filled with it. The one exception is the small icon tile in the success toast.",
+        "section": "colors"
+      },
+      {
+        "name": "The Names, Not Content Rule",
+        "body": "VT323 is for names, buttons and hints. Paths, file contents and anything copied stay in a normal font.",
+        "section": "typography"
+      },
+      {
+        "name": "The No Bold Rule",
+        "body": "VT323 has one weight. Emphasis comes from size or a filled background, never from `font-weight`.",
+        "section": "typography"
+      },
+      {
+        "name": "The Accent Room Rule",
+        "body": "Stacked Vietnamese accents (Ế, Ỗ) rise above the line. Pixel text that `overflow: hidden` would clip needs `margin-top: -0.3em; padding-top: 0.3em`. The footer hints are the exception: their line has room, so 2px for the keycap frames is enough.",
+        "section": "typography"
+      },
+      {
+        "name": "The Hard Edge Rule",
+        "body": "`box-shadow` draws pixel frames and nothing else.",
+        "section": "elevation"
+      }
     ],
     "dos": [
-      "**Do** read every colour from a CSS variable and add new ones to all three themes.",
-      "**Do** keep the selected row and keyboard focus visible at all times.",
-      "**Do** separate layers with a tint step and a 1px hairline.",
-      "**Do** escape every user- or system-provided string before it reaches `innerHTML`.",
-      "**Do** use monospace only for paths, file and clipboard contents, and key names.",
-      "**Do** truncate or clamp long names instead of letting them resize rows."
+      "**Do** put new colours in `variables.css` and new text pairs in `contrast.test.ts`.",
+      "**Do** list a new framed element in `frame.css` and leave 2px around it.",
+      "**Do** check new text in Vietnamese, with stacked accents, at 800px.",
+      "**Do** give decorative art an empty `alt`, and images that are content a real one. A file's image preview counts as decorative, because its name is right above it.",
+      "**Do** escape every name, path and clipboard text before it reaches `innerHTML`.",
+      "**Do** swap a late picture in place instead of redrawing the list."
     ],
     "donts": [
-      "**Don't** hard-code accent colours in components; the themes can't reach them.",
-      "**Don't** add shadows or glows inside the window (the toast is the only exception).",
-      "**Don't** use green for anything that isn't the selection, the active mode or the primary action.",
-      "**Don't** use emoji or Unicode glyphs as icons; draw SVG.",
-      "**Don't** hide scrollbars; keep them thin and theme-tinted."
+      "**Don't** use `border-radius`, blurs, soft shadows or see-through panels.",
+      "**Don't** set paths, file contents or copied text in the pixel font.",
+      "**Don't** add decoration to the search bar or the result list.",
+      "**Don't** use emoji or Unicode symbols as icons; draw a grid.",
+      "**Don't** let an animation delay a result, repeat by itself or ignore reduced motion.",
+      "**Don't** add theme or appearance settings."
     ]
   }
 }

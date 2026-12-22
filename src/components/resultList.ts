@@ -1,11 +1,7 @@
 // src/components/resultsList.ts
 import { AppInfo } from "../services/commands";
-import {
-  APP_ICON_DATA_URI,
-  CLIPBOARD_ICON_DATA_URI,
-  FOLDER_ICON_DATA_URI,
-} from "../utils/constants";
 import { escapeHtml } from "../utils/html";
+import { PIXEL_ART, PixelArtName } from "../utils/pixelArt";
 import { getCurrentLanguage, t } from "../services/i18n";
 
 function formatDisplayPath(fullPath: string): string {
@@ -32,23 +28,31 @@ function formatDisplayPath(fullPath: string): string {
   return `.../${parentParts.slice(-3).join("/")}`;
 }
 
+const KIND_ART: Record<string, PixelArtName> = {
+  Folder: "folder",
+  File: "file",
+  Clipboard: "clipboard",
+  System: "system",
+  Calc: "calc",
+};
+
 export function iconFor(app: AppInfo): string {
-  if (app.icon) return app.icon;
-  if (app.kind === "Folder") return FOLDER_ICON_DATA_URI;
-  if (app.kind === "Clipboard") return CLIPBOARD_ICON_DATA_URI;
-  return APP_ICON_DATA_URI;
+  return app.icon || PIXEL_ART[KIND_ART[app.kind] ?? "app"];
 }
 
 export function renderResultsList(
   containerId: string,
   apps: AppInfo[],
   selectedIndex: number = 0,
+  mascot = false,
+  scanning = false,
 ): AppInfo | null {
   const container = document.getElementById(containerId);
   if (!container) return null;
 
   if (apps.length === 0) {
-    container.innerHTML = `<div class="results-empty">${t("search.noResults", getCurrentLanguage())}</div>`;
+    const phone = mascot ? `<img src="${PIXEL_ART.phone}" class="mascot" alt="" />` : "";
+    container.innerHTML = `<div class="results-empty">${phone}${t(scanning ? "search.scanning" : "search.noResults", getCurrentLanguage())}</div>`;
     return null;
   }
 
@@ -70,7 +74,7 @@ export function renderResultsList(
       <div class="result-item${isActive ? " active" : ""}" role="option" aria-selected="${isActive}" data-index="${index}">
         <img src="${iconFor(app)}" class="result-icon" alt="" />
         <div class="result-text">
-          <div class="result-title">${escapeHtml(app.name)}</div>
+          <div class="result-title${app.kind === "Clipboard" ? " reading" : ""}">${escapeHtml(app.name)}</div>
           ${metaMarkup}
         </div>
       </div>

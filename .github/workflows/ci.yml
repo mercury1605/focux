@@ -20,3 +20,31 @@ jobs:
           workspaces: src-tauri
       - run: npm ci
       - run: npm test
+
+  e2e:
+    runs-on: windows-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: npm
+      - uses: dtolnay/rust-toolchain@stable
+      - uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri
+      - run: npm ci
+      - run: cargo install tauri-driver --version 2.2.0 --locked
+      # The runner is elevated, and WebView2 150+ ignores WEBVIEW2_* variables in elevated processes
+      # (WebView2Feedback#5640). msedgedriver relies on them, so set the same values by HKLM policy.
+      - name: Let msedgedriver control WebView2
+        shell: pwsh
+        run: |
+          $data = "$env:RUNNER_TEMP\focux-e2e-webview"
+          $policy = "HKLM:\SOFTWARE\Policies\Microsoft\Edge\WebView2"
+          New-Item "$policy\AdditionalBrowserArguments", "$policy\UserDataFolder" -Force | Out-Null
+          Set-ItemProperty "$policy\AdditionalBrowserArguments" "focux.exe" "--remote-debugging-port=0"
+          Set-ItemProperty "$policy\UserDataFolder" "focux.exe" $data
+          "E2E_WEBVIEW_DATA=$data" >> $env:GITHUB_ENV
+      - run: npm run test:e2e

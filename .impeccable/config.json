@@ -2,13 +2,6 @@
   "detector": {
     "ignoreRules": [],
     "ignoreFiles": [],
-    "ignoreValues": [
-      {
-        "rule": "design-system-font",
-        "value": "focuxuserfont",
-        "createdAt": "2026-11-29T19:47:19.104Z",
-        "reason": "Claude: FocuxUserFont is the @font-face alias for the user-uploaded app font (settings feature, documented in DESIGN.md Typography), not a design-system font"
-      }
-    ]
+    "ignoreValues": []
   }
 }

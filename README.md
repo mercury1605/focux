@@ -1,87 +1,71 @@
 # Focux
 
-Focux is a keyboard-first desktop launcher built with Tauri 2, Rust, TypeScript, and Vite.
+A keyboard-first desktop launcher for Windows, built with Tauri 2, Rust, TypeScript and Vite.
 
-It focuses on fast local search, modern glass-style UI, and practical daily workflows (apps, folders, clipboard, and settings).
+Press `Alt + Space`, type, press `Enter`.
 
-## Current Features
+## Install
 
-- App search with fuzzy matching
-- Folder mode with `@d` prefix
-  - Background indexing
-  - Ranking by name relevance + modified time
-- Clipboard mode with `@c` prefix
-  - Text/image preview
-  - Delete item with button or `Ctrl + D`
-- Windows icon extraction with cache and shortcut target resolution (`.lnk`)
-- Settings screen with 3 tabs
-  - Appearance: text color controls + theme
-  - Advanced: background image, app font, indexing limits, language, launch with Windows, config import/export
-  - Shortcut: key guide
-- Language support: English / Vietnamese
-- Local app storage for user assets and config
-  - Config JSON stored in app data
-  - Uploaded background/font files copied into app asset folders
+Download the installer (`-setup.exe` or `.msi`) from the [latest release](https://github.com/mercury1605/focux/releases/latest).
 
-## Tech Stack
+## Search Modes
 
-- Tauri 2
-- Rust (backend commands, indexing, clipboard, storage)
-- TypeScript (UI logic)
-- Vite
-- CSS (custom UI styling)
+| Input | Mode | `Enter` |
+| --- | --- | --- |
+| *(text)* | Apps | Launches the app |
+| `@f` | Files, with text and image preview | Opens the file |
+| `@d` | Folders | Opens the folder |
+| `@c` | Clipboard history (text and images) | Copies the entry again |
+| `@s` | System commands | Runs the command |
+| `=` | Calculator | Copies the result |
 
-## Run Locally
-
-Prerequisites:
-
-- Node.js 22.12+
-- Rust stable
-- Tauri prerequisites for your OS
-
-Development:
-
-1. `npm install`
-2. `npm run tauri dev`
-
-Build:
-
-1. `npm run build`
-2. `npm run tauri build`
+- **Apps:** fuzzy matching. Apps you launch often and recently rank higher.
+- **Files and folders:** common user folders are indexed by default. Add `!` to search all drives, e.g. `@f !report`.
+- **Clipboard:** keeps up to 100 entries, in memory only. Content marked as sensitive by the source app is not recorded.
+- **System:** Lock, Sleep, Restart, Shut down, Sign out, Empty Recycle Bin. All except Lock and Sleep need a second `Enter` within 3 seconds.
+- **Calculator:** `+ - * / % ^` and parentheses, e.g. `=2+3*4`.
 
 ## Keyboard Shortcuts
 
-- `Alt + Space`: show/hide launcher
-- `Ctrl + S` (default): open settings (customizable in app)
-- `Tab` / `Shift + Tab`: move selection
-- `Enter`: open selected app/folder
-- `Ctrl + D`: delete selected clipboard item in `@c`
-- `Esc`: hide launcher
+| Keys | Action |
+| --- | --- |
+| `Alt + Space` | Show or hide the launcher |
+| `↑` `↓`, `Tab` / `Shift + Tab` | Move selection |
+| `Enter` | Run the selected item |
+| `Ctrl + C` | Copy the selected clipboard entry |
+| `Ctrl + D` | Delete the selected clipboard entry |
+| `Ctrl + S` | Open settings (also `Alt + S` or `Ctrl + ,`, chosen in Settings) |
+| `Esc` | Hide the launcher, or leave Settings |
 
-## Project Structure
+## Settings
 
-```text
-focux/
-├── src-tauri/
-│   ├── Cargo.toml
-│   ├── tauri.conf.json
-│   └── src/
-│       ├── lib.rs
-│       ├── commands/
-│       └── system/
-├── src/
-│   ├── main.ts
-│   ├── views/
-│   ├── components/
-│   ├── services/
-│   ├── styles/
-│   └── utils/
-├── index.html
-├── package.json
-└── vite.config.ts
+- **Advanced:** config import/export, index depth and limit, language (English / Vietnamese), launch with Windows, settings shortcut.
+- **Shortcut:** key guide.
+
+Config is stored in the app data directory (`com.nguyen.focux`).
+
+## Development
+
+Prerequisites: Node.js 22.12+, Rust stable, and the [Tauri prerequisites for Windows](https://tauri.app/start/prerequisites/).
+
+```bash
+npm install
+npm run tauri dev     # run the app
+npm run check         # type-check TypeScript and Rust
+npm test              # check, frontend tests, Rust tests (needs the MSVC linker)
+npm run tauri build   # build installers
 ```
 
-## Notes
+```text
+src/                 TypeScript frontend
+  views/             search and settings screens
+  components/        search bar, result list
+  services/          Tauri calls, config, i18n, usage ranking
+  utils/             calculator, constants, helpers
+  tests/             Vitest tests
+src-tauri/src/       Rust backend
+  commands/          Tauri command layer
+  system/            apps, files, folders, clipboard, icons, power, config, file watcher
+```
 
-- User config and copied assets are stored under app data directory (`com.nguyen.focux`).
-- Build artifacts and generated files are excluded by `.gitignore`.
+See [AGENTS.md](AGENTS.md) for architecture and conventions, and [intent/](intent/README.md) for the change workflow.

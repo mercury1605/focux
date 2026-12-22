@@ -1,4 +1,4 @@
-use super::apps::AppInfo;
+use super::apps::{AppInfo, SearchResults};
 use super::index::{live_depth, merge_changes, Change, Entry, Index, IndexOptions};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use directories::UserDirs;
@@ -682,16 +682,16 @@ fn rank_entries(entries: &[FileEntry], q: &str) -> Vec<AppInfo> {
         .collect()
 }
 
-pub fn search_files(query: &str) -> Result<Vec<AppInfo>, String> {
+pub fn search_files(query: &str) -> Result<SearchResults, String> {
     let (is_full_scan, q) = parse_query(query);
 
     FILES.ensure_indexing(is_full_scan);
-    let mut results = FILES
+    let (mut items, scanning) = FILES
         .index(is_full_scan)
-        .read(|entries| rank_entries(entries, &q))?;
+        .read_with_status(|entries| rank_entries(entries, &q))?;
     // The index may still list files deleted since the last scan.
-    results.retain(|r| Path::new(&r.path).exists());
-    Ok(results)
+    items.retain(|r| Path::new(&r.path).exists());
+    Ok(SearchResults { items, scanning })
 }
 
 #[cfg(test)]

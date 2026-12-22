@@ -5,6 +5,7 @@ import type { AppInfo } from "../services/commands";
 export const invoke = vi.fn();
 export const hide = vi.fn(async () => {});
 export const setSize = vi.fn(async () => {});
+export const onFocusChanged = vi.fn();
 
 export function clip(id: string, text: string): AppInfo {
   return {
@@ -34,7 +35,7 @@ vi.mock("@tauri-apps/api/window", () => ({
     show: vi.fn(),
     setResizable: vi.fn(),
     setSize,
-    onFocusChanged: vi.fn(),
+    onFocusChanged,
   }),
 }));
 

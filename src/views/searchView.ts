@@ -16,6 +16,7 @@ import {
   searchClipboardFromSystem,
   searchFilesFromSystem,
   searchFoldersFromSystem,
+  type SearchResults,
 } from "../services/commands";
 import { iconFor, renderResultsList } from "../components/resultList";
 import {
@@ -25,13 +26,17 @@ import {
   FOLDER_SEARCH_PREFIX,
   SYSTEM_SEARCH_PREFIX,
 } from "../utils/constants";
-import { escapeHtml, showToast } from "../utils/html";
+import { escapeHtml, renderTips, showToast } from "../utils/html";
 import { getCurrentLanguage, t } from "../services/i18n";
 import { evaluate, formatResult } from "../utils/calc";
+import { PIXEL_ART, PixelArtName } from "../utils/pixelArt";
 import { needsConfirmation, searchSystemCommands } from "../services/systemCommands";
 import { recordLaunch, usageScores } from "../services/usage";
 
 const appWindow = getCurrentWindow();
+
+// Clears the query and closes the panel; assigned once the search view is on screen.
+export let resetSearchUI: () => void = () => {};
 
 // Biến lưu trữ (State) của màn hình Search
 let allApps: AppInfo[] = []; // Chứa toàn bộ app lấy từ hệ thống
@@ -39,12 +44,17 @@ let filteredApps: AppInfo[] = []; // Chứa app đang hiển thị
 let selectedIndex = 0; // Vị trí đang highlight
 let appSearchIndex: Fuse<AppInfo> | null = null;
 let searchRequestId = 0;
+let scanning = false; // nothing found yet, but the file or folder scan is still running
 const iconFetchAttempted = new Set<string>();
 const filePreviewCache = new Map<string, FilePreview>();
 const filePreviewPending = new Set<string>();
 let activeFilePreviewPath: string | null = null;
+// The item on the caller screen and when it began to ring.
+let ringingItem = "";
+let ringingStart = 0;
 
 const MAX_VISIBLE_RESULTS = 40;
+const SCAN_RETRY_MS = 500;
 const MAX_ICON_CACHE_SIZE = 500;
 const MAX_FILE_PREVIEW_CACHE_SIZE = 100;
 
@@ -65,13 +75,13 @@ function detectMode(query: string): SearchMode {
   return "apps";
 }
 
-const MODE_KEYS: Record<SearchMode, { placeholder: Parameters<typeof t>[0]; tips: Parameters<typeof t>[0]; badge: Parameters<typeof t>[0] }> = {
-  apps:      { placeholder: "search.placeholder.apps",      tips: "search.tips.apps",      badge: "search.mode.apps" },
-  clipboard: { placeholder: "search.placeholder.clipboard", tips: "search.tips.clipboard", badge: "search.mode.clipboard" },
-  folders:   { placeholder: "search.placeholder.folders",   tips: "search.tips.folders",   badge: "search.mode.folders" },
-  files:     { placeholder: "search.placeholder.files",     tips: "search.tips.files",     badge: "search.mode.files" },
-  calc:      { placeholder: "search.placeholder.calc",      tips: "search.tips.calc",      badge: "search.mode.calc" },
-  system:    { placeholder: "search.placeholder.system",    tips: "search.tips.system",    badge: "search.mode.system" },
+const MODE_KEYS: Record<SearchMode, { placeholder: Parameters<typeof t>[0]; tips: Parameters<typeof t>[0]; badge: Parameters<typeof t>[0]; icon: PixelArtName }> = {
+  apps:      { placeholder: "search.placeholder.apps",      tips: "search.tips.apps",      badge: "search.mode.apps", icon: "app" },
+  clipboard: { placeholder: "search.placeholder.clipboard", tips: "search.tips.clipboard", badge: "search.mode.clipboard", icon: "clipboard" },
+  folders:   { placeholder: "search.placeholder.folders",   tips: "search.tips.folders",   badge: "search.mode.folders", icon: "folder" },
+  files:     { placeholder: "search.placeholder.files",     tips: "search.tips.files",     badge: "search.mode.files", icon: "file" },
+  calc:      { placeholder: "search.placeholder.calc",      tips: "search.tips.calc",      badge: "search.mode.calc", icon: "calc" },
+  system:    { placeholder: "search.placeholder.system",    tips: "search.tips.system",    badge: "search.mode.system", icon: "system" },
 };
 
 function updateSearchModeUI(query: string) {
@@ -79,30 +89,40 @@ function updateSearchModeUI(query: string) {
   const lang = getCurrentLanguage();
   const keys = MODE_KEYS[mode];
 
-  const badge = document.getElementById("mode-badge");
+  const icon  = document.getElementById("mode-icon") as HTMLImageElement | null;
+  const name  = document.getElementById("mode-name");
   const tips  = document.getElementById("footer-tips");
   const input = document.getElementById("search-bar") as HTMLInputElement | null;
 
-  if (badge) badge.textContent = t(keys.badge, lang);
-  if (tips)  tips.textContent  = t(keys.tips, lang);
+  if (icon)  icon.src          = PIXEL_ART[keys.icon];
+  if (name)  name.textContent  = t(keys.badge, lang);
+  if (tips)  tips.innerHTML    = renderTips(t(keys.tips, lang));
   if (input) input.placeholder = t(keys.placeholder, lang);
 }
 
+async function hideAfterCopy(): Promise<void> {
+  resetSearchUI();
+  await appWindow.hide();
+}
+
 async function copyCalcResult(item: AppInfo): Promise<void> {
-  const lang = getCurrentLanguage();
   try {
     await navigator.clipboard.writeText(item.name);
-    showToast(t("search.copySuccess", lang));
   } catch (error) {
     console.error("Could not copy the result:", error);
-    showToast(t("search.copyFailed", lang));
+    showToast(t("search.copyFailed", getCurrentLanguage()), "error");
+    return;
   }
+  await hideAfterCopy();
 }
 
 // Copies the original entry held by the backend; the preview here may be truncated or a thumbnail.
 async function copyClipboardEntry(item: AppInfo): Promise<void> {
-  if (item.entryId && (await copyClipboardItem(item.entryId))) {
-    showToast(t("search.copySuccess", getCurrentLanguage()));
+  if (!item.entryId) return;
+  if (await copyClipboardItem(item.entryId)) {
+    await hideAfterCopy();
+  } else {
+    showToast(t("search.copyFailed", getCurrentLanguage()), "error");
   }
 }
 
@@ -158,9 +178,8 @@ function byUsage(apps: AppInfo[], scores: Map<string, number>): AppInfo[] {
 function searchApps(query: string): AppInfo[] {
   const q = query.trim();
   const scores = usageScores();
-  if (!q) {
-    return byUsage(allApps, scores).slice(0, MAX_VISIBLE_RESULTS);
-  }
+  // Nothing typed, nothing listed: the panel is closed, so nothing hidden may be launched.
+  if (!q) return [];
 
   // Với query rất ngắn, ưu tiên contains để cảm giác tức thì hơn
   if (q.length < 2) {
@@ -186,12 +205,12 @@ function searchApps(query: string): AppInfo[] {
     .map((r) => r.app);
 }
 
-async function searchWithPrefix(query: string): Promise<AppInfo[]> {
+async function searchWithPrefix(query: string): Promise<SearchResults> {
   const q = query.trim();
 
   if (q.startsWith(CLIPBOARD_SEARCH_PREFIX)) {
     const clipboardQuery = q.slice(CLIPBOARD_SEARCH_PREFIX.length).trim();
-    return searchClipboardFromSystem(clipboardQuery);
+    return { items: await searchClipboardFromSystem(clipboardQuery), scanning: false };
   }
 
   if (q.startsWith(FOLDER_SEARCH_PREFIX)) {
@@ -206,15 +225,16 @@ async function searchWithPrefix(query: string): Promise<AppInfo[]> {
 
   if (q.startsWith(SYSTEM_SEARCH_PREFIX)) {
     const commandQuery = q.slice(SYSTEM_SEARCH_PREFIX.length);
-    return searchSystemCommands(commandQuery, getCurrentLanguage());
+    return { items: searchSystemCommands(commandQuery, getCurrentLanguage()), scanning: false };
   }
 
   if (q.startsWith(CALC_PREFIX)) {
     const value = evaluate(q.slice(CALC_PREFIX.length));
-    return value === null ? [] : [{ name: formatResult(value), path: "", kind: "Calc" }];
+    const items = value === null ? [] : [{ name: formatResult(value), path: "", kind: "Calc" }];
+    return { items, scanning: false };
   }
 
-  return searchApps(q);
+  return { items: searchApps(q), scanning: false };
 }
 
 function scrollActiveResultIntoView() {
@@ -226,7 +246,24 @@ function scrollActiveResultIntoView() {
 }
 
 function renderSearchResultsAndPreview() {
-  const active = renderResultsList("results-list", filteredApps, selectedIndex);
+  // Only the search bar is shown until something is typed.
+  const input = document.getElementById("search-bar") as HTMLInputElement | null;
+  // No search bar means Settings is on screen, and its root is also #app: leave it alone.
+  if (!input) return;
+  const query = input.value.trim();
+  // An unfinished sum or prefix has no results yet: the phone would flash while typing.
+  const unfinished = query === "@" || detectMode(query) === "calc";
+  const noResults = !!query && filteredApps.length === 0 && !unfinished;
+  const app = document.getElementById("app");
+  app?.classList.toggle("collapsed", !query);
+  app?.classList.toggle("no-results", noResults);
+  const active = renderResultsList(
+    "results-list",
+    filteredApps,
+    selectedIndex,
+    noResults && !scanning,
+    scanning,
+  );
   renderPreviewPane(active);
   scrollActiveResultIntoView();
   void hydrateVisibleAppIcons();
@@ -254,32 +291,32 @@ async function hydrateVisibleAppIcons() {
     })),
   );
 
-  let changed = false;
   for (const item of loaded) {
     if (!item.icon) continue;
 
     for (const app of allApps) {
       if (app.path === item.path && !app.icon) {
-        app.icon = item.icon;
-      }
-    }
-
-    for (const app of filteredApps) {
-      if (app.path === item.path && !app.icon) {
-        app.icon = item.icon;
-        changed = true;
+        app.icon = item.icon; // results are the same objects
       }
     }
   }
 
-  if (changed) {
-    const active = renderResultsList(
-      "results-list",
-      filteredApps,
-      selectedIndex,
-    );
-    renderPreviewPane(active);
-    scrollActiveResultIntoView();
+  showLoadedIcons();
+  void hydrateVisibleAppIcons(); // next batch, if any
+}
+
+// Swaps the pictures in place: a redraw would lose the scroll position and a click in progress.
+function showLoadedIcons() {
+  document.querySelectorAll<HTMLImageElement>(".result-icon").forEach((img, index) => {
+    const icon = filteredApps[index]?.icon;
+    if (icon && img.getAttribute("src") !== icon) img.src = icon;
+  });
+
+  const icon = filteredApps[selectedIndex]?.icon;
+  const previewIcon = document.querySelector<HTMLImageElement>(".preview-icon.art");
+  if (icon && previewIcon) {
+    previewIcon.src = icon;
+    previewIcon.classList.remove("art");
   }
 }
 
@@ -290,22 +327,15 @@ async function hydrateFilePreview(path: string) {
   const preview = await getFilePreviewFromSystem(path);
   filePreviewPending.delete(path);
 
-  if (preview) {
-    // H5: evict cache to bound memory in long sessions
-    if (filePreviewCache.size >= MAX_FILE_PREVIEW_CACHE_SIZE) {
-      filePreviewCache.clear();
-    }
-    filePreviewCache.set(path, preview);
+  // H5: evict cache to bound memory in long sessions
+  if (filePreviewCache.size >= MAX_FILE_PREVIEW_CACHE_SIZE) {
+    filePreviewCache.clear();
   }
+  // Remember a failure too, or the redraw below would ask again, forever.
+  filePreviewCache.set(path, preview ?? { kind: "none" });
 
   if (activeFilePreviewPath === path) {
-    const active = renderResultsList(
-      "results-list",
-      filteredApps,
-      selectedIndex,
-    );
-    renderPreviewPane(active);
-    scrollActiveResultIntoView();
+    renderPreviewPane(filteredApps[selectedIndex] ?? null);
   }
 }
 
@@ -354,69 +384,86 @@ function buildFilePreviewMarkup(preview: FilePreview | null): string {
   )}</div>`;
 }
 
-function renderPreviewPane(app: AppInfo | null) {
-  const preview = document.getElementById("preview-pane");
-  if (!preview) return;
-
-  if (!app) {
-    activeFilePreviewPath = null;
-    preview.innerHTML = "";
-    return;
+function buildCallerMarkup(app: AppInfo): string {
+  const item = [app.kind, app.path, app.name].join("|");
+  if (item !== ringingItem) {
+    ringingItem = item;
+    ringingStart = performance.now();
   }
+  // The pane is rebuilt when a file preview loads: carry on from there instead of ringing again.
+  const since = Math.round(ringingStart - performance.now());
+  const isFile = app.kind === "File";
+  const cloud = `<img src="${PIXEL_ART.cloud}" class="cloud" alt="" />`;
+  const rings = `<img src="${PIXEL_ART.ringSmall}" class="ring" alt="" /><img src="${PIXEL_ART.ringLarge}" class="ring large" alt="" />`;
+  return `
+    <div class="caller${isFile ? " small" : ""}" style="--since:${since}ms">
+      ${isFile ? "" : cloud + cloud}
+      <span class="rings left">${rings}</span>
+      <img src="${iconFor(app)}" class="preview-icon${app.icon ? "" : " art"}" alt="" />
+      <span class="rings">${rings}</span>
+    </div>`;
+}
 
-  const lang = getCurrentLanguage();
-  const metric =
-    app.kind === "Clipboard"
-      ? formatCharCount(app.charCount)
-      : app.kind === "Calc" || app.kind === "System"
-        ? ""
-        : formatResultSize(app.sizeBytes);
-
-  const clipboardPreview =
-    app.kind !== "Clipboard"
-      ? ""
-      : app.clipboardType === "image" && app.clipboardImageDataUrl
-        ? `<div class="preview-box"><img src="${app.clipboardImageDataUrl}" class="preview-image" alt="" /></div>`
-        : `<div class="preview-box preview-text">${escapeHtml(app.clipboardText || "")}</div>`;
+function buildCallMarkup(app: AppInfo): string {
+  const size = app.kind === "Calc" || app.kind === "System" ? "" : formatResultSize(app.sizeBytes);
 
   let filePreview = "";
   if (app.kind === "File") {
-    activeFilePreviewPath = app.path;
     const previewData = filePreviewCache.get(app.path) ?? null;
     if (!previewData) {
       void hydrateFilePreview(app.path);
     }
     filePreview = buildFilePreviewMarkup(previewData);
-  } else {
-    activeFilePreviewPath = null;
   }
 
-  const clipboardActions =
-    app.kind === "Clipboard"
-      ? `<button id="clipboard-delete-btn" class="clipboard-delete-btn" type="button" title="${t("search.deleteClipboard", lang)} (Ctrl+D)">${t("search.deleteClipboard", lang)}</button>`
-      : "";
-
-  const pathRow = app.path
-    ? `<div class="preview-label">${t("search.path", lang)}</div>
-       <div class="preview-value preview-path">${escapeHtml(app.path)}</div>`
-    : "";
-
-  preview.innerHTML = `
-    <div class="preview-header">
-      <img src="${iconFor(app)}" class="preview-icon" alt="" />
-      <div class="preview-heading">
+  return `
+    ${buildCallerMarkup(app)}
+    <div class="preview-info">
+      <div>
         <div class="preview-title">${escapeHtml(app.name)}</div>
         <div class="preview-meta">
-          <span class="preview-pill">${escapeHtml(app.kind)}</span>
-          <span class="preview-bytes">${metric}</span>
+          <span>${escapeHtml(app.kind)}</span>
+          ${size ? `<span>${size}</span>` : ""}
         </div>
       </div>
-      ${clipboardActions}
+      ${filePreview}
+      ${app.path ? `<div class="preview-path">${escapeHtml(app.path)}</div>` : ""}
     </div>
-    ${pathRow ? `<div class="preview-grid">${pathRow}</div>` : ""}
-    ${clipboardPreview}
-    ${filePreview}
   `;
+}
+
+function buildMessageMarkup(app: AppInfo): string {
+  const isImage = app.clipboardType === "image" && !!app.clipboardImageDataUrl;
+  const content = isImage
+    ? `<img src="${app.clipboardImageDataUrl}" class="preview-image" alt="${escapeHtml(app.name)}" />`
+    : `<div class="preview-text">${escapeHtml(app.clipboardText || "")}</div>`;
+  const deleteLabel = t("search.deleteClipboard", getCurrentLanguage());
+
+  return `
+    <div class="message"><div class="bubble">${content}</div></div>
+    <div class="preview-info">
+      <div class="preview-meta">
+        <span>${app.clipboardType === "image" ? "" : formatCharCount(app.charCount)}</span>
+        <button id="clipboard-delete-btn" class="clipboard-delete-btn" type="button" title="${deleteLabel} (Ctrl+D)">${deleteLabel}</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderPreviewPane(app: AppInfo | null) {
+  const preview = document.getElementById("preview-pane");
+  if (!preview) return;
+
+  // Collapsed, the pane is out of sight: the next search has to ring again.
+  if (!app || document.getElementById("app")?.classList.contains("collapsed")) {
+    activeFilePreviewPath = null;
+    ringingItem = "";
+    preview.innerHTML = "";
+    return;
+  }
+
+  activeFilePreviewPath = app.kind === "File" ? app.path : null;
+  preview.innerHTML = app.kind === "Clipboard" ? buildMessageMarkup(app) : buildCallMarkup(app);
 
   if (app.kind === "Clipboard" && app.entryId) {
     const deleteButton = document.getElementById("clipboard-delete-btn");
@@ -429,6 +476,7 @@ function renderPreviewPane(app: AppInfo | null) {
         selectedIndex = Math.max(0, filteredApps.length - 1);
       }
       renderSearchResultsAndPreview();
+      document.getElementById("search-bar")?.focus(); // the button is gone
     });
   }
 }
@@ -437,12 +485,12 @@ export function getSearchView(): string {
   const lang = getCurrentLanguage();
 
   return `
-    <div id="app">
+    <div id="app" class="collapsed">
       <div class="search-container">
         <div class="search-input-wrapper">
           <input type="text" id="search-bar" aria-label="${t("search.placeholder.apps", lang)}" placeholder="${t("search.placeholder.apps", lang)}" autocomplete="off" autocorrect="off" autocapitalize="off" spellcheck="false" data-lpignore="true" autofocus />
-          <span id="mode-badge" class="mode-badge">${t("search.mode.apps", lang)}</span>
         </div>
+        <span id="mode-badge" class="mode-badge"><img id="mode-icon" src="${PIXEL_ART.app}" alt="" /><span id="mode-name">${t("search.mode.apps", lang)}</span></span>
       </div>
       <div class="content-container">
         <div id="results-list" class="results-list" role="listbox" aria-labelledby="search-bar">
@@ -451,7 +499,7 @@ export function getSearchView(): string {
         <div id="preview-pane" class="preview-pane" aria-live="polite"></div>
       </div>
       <div class="footer">
-        <div id="footer-tips" class="footer-tips">${t("search.tips.apps", lang)}</div>
+        <div id="footer-tips" class="footer-tips">${renderTips(t("search.tips.apps", lang))}</div>
         <div class="footer-credit">made by mercury</div>
       </div>
     </div>
@@ -467,23 +515,56 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   searchInput.setAttribute("autocapitalize", "off");
   searchInput.setAttribute("spellcheck", "false");
   searchInput.setAttribute("name", "focux-search");
+  // `autofocus` does not fire again when the view is re-rendered, e.g. back from Settings.
+  searchInput.focus();
 
-  // 1. Tải dữ liệu ngầm từ Rust ngay khi màn hình khởi tạo
-  allApps = await fetchAppsFromSystem();
-  buildSearchIndex(allApps);
-  filteredApps = searchApps("");
-  selectedIndex = 0;
-  renderSearchResultsAndPreview();
-
-  // --- THÊM HÀM RESET TRẠNG THÁI UI Ở ĐÂY ---
-  const resetSearchUI = () => {
+  resetSearchUI = () => {
     armedCommand = null;
     searchInput.value = ""; // Xóa chữ trên thanh search
-    filteredApps = searchApps(""); // Trả lại danh sách mặc định, app hay dùng lên đầu
+    filteredApps = [];
     selectedIndex = 0; // Đưa highlight về mục trên cùng
     updateSearchModeUI("");
     renderSearchResultsAndPreview();
   };
+
+  const isCurrent = (requestId: number, query: string) =>
+    searchInput.isConnected &&
+    requestId === searchRequestId &&
+    searchInput.value.trim() === query;
+
+  const showResults = (query: string, results: SearchResults) => {
+    filteredApps = results.items;
+    selectedIndex = 0;
+    scanning = results.scanning && results.items.length === 0;
+    renderSearchResultsAndPreview();
+    if (!scanning) return;
+    const requestId = searchRequestId;
+    setTimeout(() => {
+      if (isCurrent(requestId, query)) void runSearch(query);
+    }, SCAN_RETRY_MS);
+  };
+
+  const runSearch = async (query: string) => {
+    const requestId = ++searchRequestId;
+    const results = await searchWithPrefix(query);
+    // Drop results for text no longer in the box, e.g. cleared by a reset while searching.
+    // The same goes for a view that has been replaced since.
+    if (isCurrent(requestId, query)) showResults(query, results);
+  };
+
+  // 1. Tải dữ liệu ngầm từ Rust ngay khi màn hình khởi tạo
+  allApps = await fetchAppsFromSystem();
+  iconFetchAttempted.clear(); // the new list has none of the icons loaded before
+  buildSearchIndex(allApps);
+  // Text may have been typed while the apps were loading.
+  const initialQuery = searchInput.value.trim();
+  const initial = await searchWithPrefix(initialQuery);
+  // A newer view replaced this one while loading: it owns the shared state now.
+  if (!searchInput.isConnected) return;
+  // Nothing listens for typing yet, so search again for text that changed in the meantime.
+  const typed = searchInput.value.trim();
+  if (typed === initialQuery) showResults(initialQuery, initial);
+  else void runSearch(typed);
 
   const openSelected = async () => {
     const selectedApp = filteredApps[selectedIndex];
@@ -501,8 +582,17 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       return;
     }
 
-    await launchApp(selectedApp.path);
+    const query = searchInput.value;
+    try {
+      await launchApp(selectedApp.path);
+    } catch (error) {
+      console.error("Launch failed:", error);
+      showToast(t("search.launchFailed", getCurrentLanguage()), "error");
+      return;
+    }
     if (selectedApp.kind === "App") recordLaunch(selectedApp.path);
+    // The launch may have been slow: leave a newer query or view alone.
+    if (!searchInput.isConnected || searchInput.value !== query) return;
     resetSearchUI();
     await appWindow.hide();
   };
@@ -529,7 +619,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       await runSystemCommand(id);
     } catch (error) {
       console.error("System command failed:", error);
-      showToast(t("system.failed", lang));
+      showToast(t("system.failed", lang), "error");
       return;
     }
     if (confirm) {
@@ -558,23 +648,21 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
 
   // 2. Xử lý gõ phím tìm kiếm
   // H7: removed redundant requestAnimationFrame wrapper; debounce already batches input
-  const handleSearch = debounce(async (query: string) => {
-    const requestId = ++searchRequestId;
-    const results = await searchWithPrefix(query);
-    // Drop results for text no longer in the box, e.g. cleared by a reset while searching.
-    if (requestId !== searchRequestId || searchInput.value.trim() !== query) return;
-    filteredApps = results;
-    selectedIndex = 0;
-    renderSearchResultsAndPreview();
-  }, 35);
+  const handleSearch = debounce(runSearch, 35);
 
   setupSearchBar(searchInput, handleSearch);
 
   searchInput.addEventListener("input", () => {
     armedCommand = null;
     updateSearchModeUI(searchInput.value);
+    // Closing does not wait for the debounce.
+    if (!searchInput.value.trim()) {
+      filteredApps = [];
+      selectedIndex = 0;
+      renderSearchResultsAndPreview();
+    }
   });
-  updateSearchModeUI("");
+  updateSearchModeUI(searchInput.value);
 
   // LẮNG NGHE ĐIỀU HƯỚNG BÀN PHÍM
   searchInput.addEventListener("keydown", async (e) => {
