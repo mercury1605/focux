@@ -148,6 +148,11 @@ the inline property `--since`; `.preview-info`, which holds everything below the
 - App icons that loaded late were never drawn until the next key press, and went missing after a visit to
   Settings. Both bugs are older than the redesign, but decision 4 depends on that redraw, so they are fixed here in
   their own commit.
+- A late icon swaps only the pictures, so the ringing simply carries on. A redraw pulled the list back to the
+  selection and could lose a click. `--since` is still needed when a file preview loads.
+- A failed file preview is remembered. It was asked for again without end, also before this PR.
+- All visible apps get icons, not only the first ten. Image entries have a text alternative, and Delete gives focus
+  back to the search bar.
 - A long file preview shrinks so the path below it stays in view, instead of the whole pane scrolling.
 - High contrast: the bubble has no tail, which would only cut a gap in the border.
 

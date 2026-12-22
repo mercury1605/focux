@@ -163,7 +163,7 @@ test("clipboard titles use the reading font, app titles do not", async () => {
   expect(document.querySelector(".result-title")?.classList.contains("reading")).toBe(true);
   await type("a");
   expect(document.querySelectorAll(".result-title").length).toBeGreaterThan(0);
-  expect(document.querySelector(".result-title.reading, .preview-title.reading")).toBeNull();
+  expect(document.querySelector(".result-title.reading")).toBeNull();
 });
 
 const since = () => document.querySelector<HTMLElement>(".caller")?.style.getPropertyValue("--since");
@@ -195,7 +195,7 @@ test("a file gets the small caller screen, then its content, then its path", asy
   expect(box.compareDocumentPosition(path) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 });
 
-test("ringing continues when an icon loads and restarts on a new selection", async () => {
+test("ringing restarts on a new selection and a late icon only swaps the pictures", async () => {
   let loadIcon = (_: string) => {};
   mockBackend({
     ...backend,
@@ -206,13 +206,71 @@ test("ringing continues when an icon loads and restarts on a new selection", asy
   await flush();
   await type("ring");
   expect(since()).toBe("0ms");
-  await vi.advanceTimersByTimeAsync(200);
+  const [caller, row] = [document.querySelector(".caller"), document.querySelector(".result-item")];
   loadIcon("data:,ring");
   await flush();
-  expect(document.querySelector(".preview-icon")?.getAttribute("src")).toBe("data:,ring");
-  expect(parseFloat(since()!)).toBeLessThanOrEqual(-200);
+  const icon = document.querySelector(".preview-icon");
+  expect(icon?.getAttribute("src")).toBe("data:,ring");
+  expect(icon?.classList.contains("art")).toBe(false);
+  // The same elements: a redraw would lose the scroll position and a click in progress.
+  expect(document.querySelector(".caller")).toBe(caller);
+  expect(document.querySelector(".result-item")).toBe(row);
+  await vi.advanceTimersByTimeAsync(200);
   await press("ArrowDown");
   expect(since()).toBe("0ms");
+});
+
+test("ringing carries on when a file preview loads, and the list is left alone", async () => {
+  let loadPreview = (_: unknown) => {};
+  mockBackend({
+    ...backend,
+    search_files_cmd: [{ name: "late.txt", path: "C:\\call\\late.txt", kind: "File", sizeBytes: 5 }],
+    get_file_preview_cmd: new Promise((resolve) => (loadPreview = resolve)),
+  });
+  await type("@f");
+  expect(since()).toBe("0ms");
+  const row = document.querySelector(".result-item");
+  await vi.advanceTimersByTimeAsync(200);
+  loadPreview({ kind: "text", text: "hello", truncated: false });
+  await flush();
+  expect(document.querySelector(".preview-box")?.textContent).toBe("hello");
+  expect(parseFloat(since()!)).toBeLessThanOrEqual(-200);
+  expect(document.querySelector(".result-item")).toBe(row);
+});
+
+test("a file preview that fails is asked for once and says so", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  mockBackend({
+    ...backend,
+    search_files_cmd: [{ name: "gone.txt", path: "C:\\call\\gone.txt", kind: "File", sizeBytes: 5 }],
+    get_file_preview_cmd: new Error("gone"),
+  });
+  await type("@f");
+  expect(argsOf("get_file_preview_cmd")).toHaveLength(1);
+  expect(document.querySelector(".preview-box")?.textContent).toBe("Preview not available");
+});
+
+test("every visible app gets its icon, not only the first ten", async () => {
+  mockBackend({
+    ...backend,
+    fetch_apps: Array.from({ length: 25 }, (_, i) => ({ name: `Many ${i}`, path: `C:\\many${i}.exe`, kind: "App" })),
+    get_app_icon_cmd: "data:,many",
+  });
+  navigateTo("search");
+  await flush();
+  await type("m");
+  const icons = [...document.querySelectorAll(".result-icon")].map((img) => img.getAttribute("src"));
+  expect(icons.length).toBeGreaterThan(10);
+  expect(new Set(icons)).toEqual(new Set(["data:,many"]));
+});
+
+test("the Delete button gives focus back to the search bar", async () => {
+  await type("@c");
+  const button = document.getElementById("clipboard-delete-btn")!;
+  button.focus();
+  button.click();
+  await flush();
+  expect(document.activeElement).toBe(input());
 });
 
 test("searching again for the same item rings again", async () => {
@@ -245,7 +303,9 @@ test("an image entry shows the picture and no character count", async () => {
   };
   mockBackend({ ...backend, search_clipboard_cmd: [image] });
   await type("@c");
-  expect(document.querySelector(".bubble img")?.getAttribute("src")).toBe("data:,pic");
+  const picture = document.querySelector(".bubble img");
+  expect(picture?.getAttribute("src")).toBe("data:,pic");
+  expect(picture?.getAttribute("alt")).toBe("Image");
   expect(document.querySelector(".preview-info")?.textContent).not.toContain("chars");
 });
 

@@ -281,27 +281,32 @@ async function hydrateVisibleAppIcons() {
     })),
   );
 
-  let changed = false;
   for (const item of loaded) {
     if (!item.icon) continue;
 
     for (const app of allApps) {
       if (app.path === item.path && !app.icon) {
-        app.icon = item.icon;
-        // Results are the same objects as in allApps.
-        changed ||= filteredApps.includes(app);
+        app.icon = item.icon; // results are the same objects
       }
     }
   }
 
-  if (changed) {
-    const active = renderResultsList(
-      "results-list",
-      filteredApps,
-      selectedIndex,
-    );
-    renderPreviewPane(active);
-    scrollActiveResultIntoView();
+  showLoadedIcons();
+  void hydrateVisibleAppIcons(); // next batch, if any
+}
+
+// Swaps the pictures in place: a redraw would lose the scroll position and a click in progress.
+function showLoadedIcons() {
+  document.querySelectorAll<HTMLImageElement>(".result-icon").forEach((img, index) => {
+    const icon = filteredApps[index]?.icon;
+    if (icon && img.getAttribute("src") !== icon) img.src = icon;
+  });
+
+  const icon = filteredApps[selectedIndex]?.icon;
+  const previewIcon = document.querySelector<HTMLImageElement>(".preview-icon.art");
+  if (icon && previewIcon) {
+    previewIcon.src = icon;
+    previewIcon.classList.remove("art");
   }
 }
 
@@ -312,22 +317,15 @@ async function hydrateFilePreview(path: string) {
   const preview = await getFilePreviewFromSystem(path);
   filePreviewPending.delete(path);
 
-  if (preview) {
-    // H5: evict cache to bound memory in long sessions
-    if (filePreviewCache.size >= MAX_FILE_PREVIEW_CACHE_SIZE) {
-      filePreviewCache.clear();
-    }
-    filePreviewCache.set(path, preview);
+  // H5: evict cache to bound memory in long sessions
+  if (filePreviewCache.size >= MAX_FILE_PREVIEW_CACHE_SIZE) {
+    filePreviewCache.clear();
   }
+  // Remember a failure too, or the redraw below would ask again, forever.
+  filePreviewCache.set(path, preview ?? { kind: "none" });
 
   if (activeFilePreviewPath === path) {
-    const active = renderResultsList(
-      "results-list",
-      filteredApps,
-      selectedIndex,
-    );
-    renderPreviewPane(active);
-    scrollActiveResultIntoView();
+    renderPreviewPane(filteredApps[selectedIndex] ?? null);
   }
 }
 
@@ -382,7 +380,7 @@ function buildCallerMarkup(app: AppInfo): string {
     ringingItem = item;
     ringingStart = performance.now();
   }
-  // The pane is rebuilt when an icon or a preview loads: carry on from there instead of ringing again.
+  // The pane is rebuilt when a file preview loads: carry on from there instead of ringing again.
   const since = Math.round(ringingStart - performance.now());
   const isFile = app.kind === "File";
   const cloud = `<img src="${PIXEL_ART.cloud}" class="cloud" alt="" />`;
@@ -427,7 +425,7 @@ function buildCallMarkup(app: AppInfo): string {
 function buildMessageMarkup(app: AppInfo): string {
   const isImage = app.clipboardType === "image" && !!app.clipboardImageDataUrl;
   const content = isImage
-    ? `<img src="${app.clipboardImageDataUrl}" class="preview-image" alt="" />`
+    ? `<img src="${app.clipboardImageDataUrl}" class="preview-image" alt="${escapeHtml(app.name)}" />`
     : `<div class="preview-text">${escapeHtml(app.clipboardText || "")}</div>`;
   const deleteLabel = t("search.deleteClipboard", getCurrentLanguage());
 
@@ -468,6 +466,7 @@ function renderPreviewPane(app: AppInfo | null) {
         selectedIndex = Math.max(0, filteredApps.length - 1);
       }
       renderSearchResultsAndPreview();
+      document.getElementById("search-bar")?.focus(); // the button is gone
     });
   }
 }
