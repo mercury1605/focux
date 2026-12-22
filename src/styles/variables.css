@@ -14,6 +14,7 @@
   --danger-bg: #ffe1ec;
   --window-top: #c3dfff;
   --window-bg: linear-gradient(180deg, var(--window-top), #e8f3ff 38%, #fdfeff 72%, #fff7cf);
+  --sky-bg: linear-gradient(180deg, #7fb9ff, #c9e5ff 75%, #eef7ff);
 
   --spacing-default: 15px;
   --footer-height: 34px;

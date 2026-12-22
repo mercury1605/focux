@@ -22,10 +22,8 @@
 
 .preview-pane {
   width: var(--preview-width-percent, 50%);
-  padding: 16px;
   display: flex;
   flex-direction: column;
-  gap: 14px;
 }
 
 /* ---------- Result rows ---------- */
@@ -153,22 +151,102 @@
 }
 
 /* ---------- Preview ---------- */
-.preview-header {
+/* The selected item is calling. Art only, no text, so it keeps its colours in high contrast. */
+.caller {
+  flex: none;
+  height: 206px;
+  position: relative;
   display: flex;
-  align-items: flex-start;
-  gap: 14px;
+  align-items: center;
+  justify-content: center;
+  gap: 20px;
+  background: var(--sky-bg);
+  forced-color-adjust: none;
 }
 
+.caller.small {
+  height: 124px;
+}
+
+/* Windows icons arrive at 32px: exactly doubled. Pixel art scales by whole pixels of its 12px grid. */
 .preview-icon {
-  width: 48px;
-  height: 48px;
+  width: 64px;
+  height: 64px;
   object-fit: contain;
-  flex-shrink: 0;
+  image-rendering: pixelated;
+  position: relative;
 }
 
-.preview-heading {
-  min-width: 0;
+.preview-icon.art {
+  width: 72px;
+  height: 72px;
+}
+
+.caller.small .preview-icon.art {
+  width: 60px;
+  height: 60px;
+}
+
+.cloud {
+  position: absolute;
+  left: 22px;
+  top: 24px;
+  width: 66px;
+}
+
+.cloud + .cloud {
+  left: auto;
+  top: auto;
+  right: 18px;
+  bottom: 22px;
+  width: 88px;
+}
+
+.rings {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  position: relative;
+}
+
+.rings.left {
+  transform: scaleX(-1);
+}
+
+.ring {
+  width: 12px;
+  animation: ring 0.5s steps(2, jump-none) var(--since) backwards;
+}
+
+.ring.large {
+  width: 18px;
+  animation-delay: calc(var(--since) + 0.14s);
+}
+
+@keyframes ring {
+  from {
+    opacity: 0.15;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .ring {
+    animation: none;
+  }
+}
+
+.preview-info {
   flex: 1;
+  min-height: 0;
+  padding: 16px 20px;
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+/* Only the file content gives way, so the path below it stays in view. */
+.preview-info > * {
+  flex: none;
 }
 
 .preview-title {
@@ -179,6 +257,7 @@
   margin-top: -0.3em;
   padding-top: 0.3em;
   color: var(--text-color);
+  text-align: center;
   overflow-wrap: anywhere;
   display: -webkit-box;
   -webkit-line-clamp: 2;
@@ -186,30 +265,73 @@
   overflow: hidden;
 }
 
-.preview-title.reading {
-  font-family: var(--font-family);
-  font-size: 1.25rem;
-  font-weight: 600;
-  line-height: 1.25;
-}
-
 .preview-meta {
   display: flex;
   flex-wrap: wrap;
   align-items: center;
+  justify-content: center;
   gap: 10px;
   margin-top: 6px;
-}
-
-.preview-pill {
-  color: var(--text-muted);
-  font-size: 12px;
-}
-
-.preview-bytes {
   color: var(--text-muted);
   font-size: 12px;
   font-variant-numeric: tabular-nums;
+}
+
+/* A clipboard entry is a text message. */
+.message {
+  flex: none;
+  min-height: 206px;
+  padding: 26px 26px 38px;
+  display: flex;
+  align-items: center;
+  background: var(--sky-bg);
+}
+
+.bubble {
+  --frame: var(--accent);
+  flex: 1;
+  min-width: 0;
+  position: relative;
+  padding: 14px 16px;
+  background: var(--panel-color);
+}
+
+/* The stepped tail: an accent shape with a smaller white one on top. */
+.bubble::before,
+.bubble::after {
+  content: "";
+  position: absolute;
+  top: 100%;
+}
+
+.bubble::before {
+  z-index: 1;
+  left: 24px;
+  width: 10px;
+  height: 8px;
+  background: var(--panel-color);
+  clip-path: polygon(0 0, 100% 0, 100% 2px, 70% 2px, 70% 6px, 0 6px);
+}
+
+.bubble::after {
+  left: 22px;
+  width: 16px;
+  height: 14px;
+  background: var(--accent);
+  clip-path: polygon(0 0, 100% 0, 100% 4px, 75% 4px, 75% 8px, 50% 8px, 50% 12px, 0 12px);
+}
+
+/* Without its colours the tail would only cut a gap in the border. */
+@media (forced-colors: active) {
+  .bubble::before,
+  .bubble::after {
+    display: none;
+  }
+}
+
+.message + .preview-info .preview-meta {
+  margin: 0;
+  justify-content: space-between;
 }
 
 .clipboard-delete-btn {
@@ -229,31 +351,21 @@
   background: var(--panel-color);
 }
 
-.preview-grid {
-  display: grid;
-  grid-template-columns: auto 1fr;
-  column-gap: 16px;
-  row-gap: 8px;
-  padding-top: 14px;
-  border-top: 1px solid var(--line);
-}
-
-.preview-label {
-  color: var(--text-muted);
-  font-size: 0.8rem;
-}
-
-.preview-value {
-  color: var(--text-color);
-  font-size: 0.8rem;
-  overflow-wrap: anywhere;
-}
-
 .preview-path {
+  padding-top: 12px;
+  border-top: 2px dotted var(--line);
+  overflow-wrap: anywhere;
   font-family: var(--font-mono);
   color: var(--text-muted);
   font-size: 0.76rem;
   line-height: 1.5;
+}
+
+.preview-info > .preview-box {
+  flex: 0 1 auto;
+  min-height: 90px;
+  display: flex;
+  flex-direction: column;
 }
 
 .preview-box {
@@ -269,6 +381,7 @@
   line-height: 1.5;
   white-space: pre-wrap;
   overflow-wrap: anywhere;
+  min-height: 0;
   max-height: 240px;
   overflow-y: auto;
 }
@@ -276,6 +389,7 @@
 .preview-image {
   display: block;
   max-width: 100%;
+  min-height: 0;
   max-height: 240px;
   object-fit: contain;
   margin: 0 auto;

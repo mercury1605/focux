@@ -47,6 +47,9 @@ const iconFetchAttempted = new Set<string>();
 const filePreviewCache = new Map<string, FilePreview>();
 const filePreviewPending = new Set<string>();
 let activeFilePreviewPath: string | null = null;
+// The item on the caller screen and when it began to ring.
+let ringingItem = "";
+let ringingStart = 0;
 
 const MAX_VISIBLE_RESULTS = 40;
 const MAX_ICON_CACHE_SIZE = 500;
@@ -278,32 +281,32 @@ async function hydrateVisibleAppIcons() {
     })),
   );
 
-  let changed = false;
   for (const item of loaded) {
     if (!item.icon) continue;
 
     for (const app of allApps) {
       if (app.path === item.path && !app.icon) {
-        app.icon = item.icon;
-      }
-    }
-
-    for (const app of filteredApps) {
-      if (app.path === item.path && !app.icon) {
-        app.icon = item.icon;
-        changed = true;
+        app.icon = item.icon; // results are the same objects
       }
     }
   }
 
-  if (changed) {
-    const active = renderResultsList(
-      "results-list",
-      filteredApps,
-      selectedIndex,
-    );
-    renderPreviewPane(active);
-    scrollActiveResultIntoView();
+  showLoadedIcons();
+  void hydrateVisibleAppIcons(); // next batch, if any
+}
+
+// Swaps the pictures in place: a redraw would lose the scroll position and a click in progress.
+function showLoadedIcons() {
+  document.querySelectorAll<HTMLImageElement>(".result-icon").forEach((img, index) => {
+    const icon = filteredApps[index]?.icon;
+    if (icon && img.getAttribute("src") !== icon) img.src = icon;
+  });
+
+  const icon = filteredApps[selectedIndex]?.icon;
+  const previewIcon = document.querySelector<HTMLImageElement>(".preview-icon.art");
+  if (icon && previewIcon) {
+    previewIcon.src = icon;
+    previewIcon.classList.remove("art");
   }
 }
 
@@ -314,22 +317,15 @@ async function hydrateFilePreview(path: string) {
   const preview = await getFilePreviewFromSystem(path);
   filePreviewPending.delete(path);
 
-  if (preview) {
-    // H5: evict cache to bound memory in long sessions
-    if (filePreviewCache.size >= MAX_FILE_PREVIEW_CACHE_SIZE) {
-      filePreviewCache.clear();
-    }
-    filePreviewCache.set(path, preview);
+  // H5: evict cache to bound memory in long sessions
+  if (filePreviewCache.size >= MAX_FILE_PREVIEW_CACHE_SIZE) {
+    filePreviewCache.clear();
   }
+  // Remember a failure too, or the redraw below would ask again, forever.
+  filePreviewCache.set(path, preview ?? { kind: "none" });
 
   if (activeFilePreviewPath === path) {
-    const active = renderResultsList(
-      "results-list",
-      filteredApps,
-      selectedIndex,
-    );
-    renderPreviewPane(active);
-    scrollActiveResultIntoView();
+    renderPreviewPane(filteredApps[selectedIndex] ?? null);
   }
 }
 
@@ -378,69 +374,86 @@ function buildFilePreviewMarkup(preview: FilePreview | null): string {
   )}</div>`;
 }
 
-function renderPreviewPane(app: AppInfo | null) {
-  const preview = document.getElementById("preview-pane");
-  if (!preview) return;
-
-  if (!app) {
-    activeFilePreviewPath = null;
-    preview.innerHTML = "";
-    return;
+function buildCallerMarkup(app: AppInfo): string {
+  const item = [app.kind, app.path, app.name].join("|");
+  if (item !== ringingItem) {
+    ringingItem = item;
+    ringingStart = performance.now();
   }
+  // The pane is rebuilt when a file preview loads: carry on from there instead of ringing again.
+  const since = Math.round(ringingStart - performance.now());
+  const isFile = app.kind === "File";
+  const cloud = `<img src="${PIXEL_ART.cloud}" class="cloud" alt="" />`;
+  const rings = `<img src="${PIXEL_ART.ringSmall}" class="ring" alt="" /><img src="${PIXEL_ART.ringLarge}" class="ring large" alt="" />`;
+  return `
+    <div class="caller${isFile ? " small" : ""}" style="--since:${since}ms">
+      ${isFile ? "" : cloud + cloud}
+      <span class="rings left">${rings}</span>
+      <img src="${iconFor(app)}" class="preview-icon${app.icon ? "" : " art"}" alt="" />
+      <span class="rings">${rings}</span>
+    </div>`;
+}
 
-  const lang = getCurrentLanguage();
-  const metric =
-    app.kind === "Clipboard"
-      ? formatCharCount(app.charCount)
-      : app.kind === "Calc" || app.kind === "System"
-        ? ""
-        : formatResultSize(app.sizeBytes);
-
-  const clipboardPreview =
-    app.kind !== "Clipboard"
-      ? ""
-      : app.clipboardType === "image" && app.clipboardImageDataUrl
-        ? `<div class="preview-box"><img src="${app.clipboardImageDataUrl}" class="preview-image" alt="" /></div>`
-        : `<div class="preview-box preview-text">${escapeHtml(app.clipboardText || "")}</div>`;
+function buildCallMarkup(app: AppInfo): string {
+  const size = app.kind === "Calc" || app.kind === "System" ? "" : formatResultSize(app.sizeBytes);
 
   let filePreview = "";
   if (app.kind === "File") {
-    activeFilePreviewPath = app.path;
     const previewData = filePreviewCache.get(app.path) ?? null;
     if (!previewData) {
       void hydrateFilePreview(app.path);
     }
     filePreview = buildFilePreviewMarkup(previewData);
-  } else {
-    activeFilePreviewPath = null;
   }
 
-  const clipboardActions =
-    app.kind === "Clipboard"
-      ? `<button id="clipboard-delete-btn" class="clipboard-delete-btn" type="button" title="${t("search.deleteClipboard", lang)} (Ctrl+D)">${t("search.deleteClipboard", lang)}</button>`
-      : "";
-
-  const pathRow = app.path
-    ? `<div class="preview-label">${t("search.path", lang)}</div>
-       <div class="preview-value preview-path">${escapeHtml(app.path)}</div>`
-    : "";
-
-  preview.innerHTML = `
-    <div class="preview-header">
-      <img src="${iconFor(app)}" class="preview-icon" alt="" />
-      <div class="preview-heading">
-        <div class="preview-title${app.kind === "Clipboard" ? " reading" : ""}">${escapeHtml(app.name)}</div>
+  return `
+    ${buildCallerMarkup(app)}
+    <div class="preview-info">
+      <div>
+        <div class="preview-title">${escapeHtml(app.name)}</div>
         <div class="preview-meta">
-          <span class="preview-pill">${escapeHtml(app.kind)}</span>
-          <span class="preview-bytes">${metric}</span>
+          <span>${escapeHtml(app.kind)}</span>
+          ${size ? `<span>${size}</span>` : ""}
         </div>
       </div>
-      ${clipboardActions}
+      ${filePreview}
+      ${app.path ? `<div class="preview-path">${escapeHtml(app.path)}</div>` : ""}
     </div>
-    ${pathRow ? `<div class="preview-grid">${pathRow}</div>` : ""}
-    ${clipboardPreview}
-    ${filePreview}
   `;
+}
+
+function buildMessageMarkup(app: AppInfo): string {
+  const isImage = app.clipboardType === "image" && !!app.clipboardImageDataUrl;
+  const content = isImage
+    ? `<img src="${app.clipboardImageDataUrl}" class="preview-image" alt="${escapeHtml(app.name)}" />`
+    : `<div class="preview-text">${escapeHtml(app.clipboardText || "")}</div>`;
+  const deleteLabel = t("search.deleteClipboard", getCurrentLanguage());
+
+  return `
+    <div class="message"><div class="bubble">${content}</div></div>
+    <div class="preview-info">
+      <div class="preview-meta">
+        <span>${app.clipboardType === "image" ? "" : formatCharCount(app.charCount)}</span>
+        <button id="clipboard-delete-btn" class="clipboard-delete-btn" type="button" title="${deleteLabel} (Ctrl+D)">${deleteLabel}</button>
+      </div>
+    </div>
+  `;
+}
+
+function renderPreviewPane(app: AppInfo | null) {
+  const preview = document.getElementById("preview-pane");
+  if (!preview) return;
+
+  // Collapsed, the pane is out of sight: the next search has to ring again.
+  if (!app || document.getElementById("app")?.classList.contains("collapsed")) {
+    activeFilePreviewPath = null;
+    ringingItem = "";
+    preview.innerHTML = "";
+    return;
+  }
+
+  activeFilePreviewPath = app.kind === "File" ? app.path : null;
+  preview.innerHTML = app.kind === "Clipboard" ? buildMessageMarkup(app) : buildCallMarkup(app);
 
   if (app.kind === "Clipboard" && app.entryId) {
     const deleteButton = document.getElementById("clipboard-delete-btn");
@@ -453,6 +466,7 @@ function renderPreviewPane(app: AppInfo | null) {
         selectedIndex = Math.max(0, filteredApps.length - 1);
       }
       renderSearchResultsAndPreview();
+      document.getElementById("search-bar")?.focus(); // the button is gone
     });
   }
 }
@@ -505,6 +519,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
 
   // 1. Tải dữ liệu ngầm từ Rust ngay khi màn hình khởi tạo
   allApps = await fetchAppsFromSystem();
+  iconFetchAttempted.clear(); // the new list has none of the icons loaded before
   buildSearchIndex(allApps);
   // Text may have been typed while the apps were loading.
   const initial = await searchWithPrefix(searchInput.value.trim());

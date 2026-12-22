@@ -161,10 +161,152 @@ test("Esc with zero results hides the launcher and collapses the panel", async (
 test("clipboard titles use the reading font, app titles do not", async () => {
   await type("@c");
   expect(document.querySelector(".result-title")?.classList.contains("reading")).toBe(true);
-  expect(document.querySelector(".preview-title")?.classList.contains("reading")).toBe(true);
   await type("a");
   expect(document.querySelectorAll(".result-title").length).toBeGreaterThan(0);
-  expect(document.querySelector(".result-title.reading, .preview-title.reading")).toBeNull();
+  expect(document.querySelector(".result-title.reading")).toBeNull();
+});
+
+const since = () => document.querySelector<HTMLElement>(".caller")?.style.getPropertyValue("--since");
+
+test("the preview shows the selected item as a call", async () => {
+  await type("a");
+  const caller = document.querySelector(".caller")!;
+  expect(caller.classList.contains("small")).toBe(false);
+  expect(caller.querySelectorAll(".cloud")).toHaveLength(2);
+  expect(caller.querySelectorAll(".ring")).toHaveLength(4);
+  expect([...caller.querySelectorAll("img")].every((img) => img.getAttribute("alt") === "")).toBe(true);
+  expect(document.querySelector(".preview-title")?.textContent).toBe("Alpha");
+  await type("@c");
+  expect(document.querySelector(".caller")).toBeNull();
+});
+
+test("a file gets the small caller screen, then its content, then its path", async () => {
+  mockBackend({
+    ...backend,
+    search_files_cmd: [{ name: "a.txt", path: "C:\\call\\a.txt", kind: "File", sizeBytes: 5 }],
+    get_file_preview_cmd: { kind: "text", text: "hello", truncated: false },
+  });
+  await type("@f");
+  expect(document.querySelector(".caller.small")).not.toBeNull();
+  expect(document.querySelector(".cloud")).toBeNull();
+  const box = document.querySelector(".preview-box")!;
+  expect(box.textContent).toBe("hello");
+  const path = document.querySelector(".preview-path")!;
+  expect(box.compareDocumentPosition(path) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+});
+
+test("ringing restarts on a new selection and a late icon only swaps the pictures", async () => {
+  let loadIcon = (_: string) => {};
+  mockBackend({
+    ...backend,
+    fetch_apps: ["Ring one", "Ring two"].map((name) => ({ name, path: `C:\\${name}.exe`, kind: "App" })),
+    get_app_icon_cmd: new Promise<string>((resolve) => (loadIcon = resolve)),
+  });
+  navigateTo("search");
+  await flush();
+  await type("ring");
+  expect(since()).toBe("0ms");
+  const [caller, row] = [document.querySelector(".caller"), document.querySelector(".result-item")];
+  loadIcon("data:,ring");
+  await flush();
+  const icon = document.querySelector(".preview-icon");
+  expect(icon?.getAttribute("src")).toBe("data:,ring");
+  expect(icon?.classList.contains("art")).toBe(false);
+  // The same elements: a redraw would lose the scroll position and a click in progress.
+  expect(document.querySelector(".caller")).toBe(caller);
+  expect(document.querySelector(".result-item")).toBe(row);
+  await vi.advanceTimersByTimeAsync(200);
+  await press("ArrowDown");
+  expect(since()).toBe("0ms");
+});
+
+test("ringing carries on when a file preview loads, and the list is left alone", async () => {
+  let loadPreview = (_: unknown) => {};
+  mockBackend({
+    ...backend,
+    search_files_cmd: [{ name: "late.txt", path: "C:\\call\\late.txt", kind: "File", sizeBytes: 5 }],
+    get_file_preview_cmd: new Promise((resolve) => (loadPreview = resolve)),
+  });
+  await type("@f");
+  expect(since()).toBe("0ms");
+  const row = document.querySelector(".result-item");
+  await vi.advanceTimersByTimeAsync(200);
+  loadPreview({ kind: "text", text: "hello", truncated: false });
+  await flush();
+  expect(document.querySelector(".preview-box")?.textContent).toBe("hello");
+  expect(parseFloat(since()!)).toBeLessThanOrEqual(-200);
+  expect(document.querySelector(".result-item")).toBe(row);
+});
+
+test("a file preview that fails is asked for once and says so", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  mockBackend({
+    ...backend,
+    search_files_cmd: [{ name: "gone.txt", path: "C:\\call\\gone.txt", kind: "File", sizeBytes: 5 }],
+    get_file_preview_cmd: new Error("gone"),
+  });
+  await type("@f");
+  expect(argsOf("get_file_preview_cmd")).toHaveLength(1);
+  expect(document.querySelector(".preview-box")?.textContent).toBe("Preview not available");
+});
+
+test("every visible app gets its icon, not only the first ten", async () => {
+  mockBackend({
+    ...backend,
+    fetch_apps: Array.from({ length: 25 }, (_, i) => ({ name: `Many ${i}`, path: `C:\\many${i}.exe`, kind: "App" })),
+    get_app_icon_cmd: "data:,many",
+  });
+  navigateTo("search");
+  await flush();
+  await type("m");
+  const icons = [...document.querySelectorAll(".result-icon")].map((img) => img.getAttribute("src"));
+  expect(icons.length).toBeGreaterThan(10);
+  expect(new Set(icons)).toEqual(new Set(["data:,many"]));
+});
+
+test("the Delete button gives focus back to the search bar", async () => {
+  await type("@c");
+  const button = document.getElementById("clipboard-delete-btn")!;
+  button.focus();
+  button.click();
+  await flush();
+  expect(document.activeElement).toBe(input());
+});
+
+test("searching again for the same item rings again", async () => {
+  await type("a");
+  await vi.advanceTimersByTimeAsync(1000);
+  await press("Escape");
+  await type("a");
+  expect(since()).toBe("0ms");
+});
+
+test("a clipboard entry is a text message", async () => {
+  mockBackend({ ...backend, search_clipboard_cmd: [{ ...clip("m1", "<b>hi</b>"), charCount: 9 }] });
+  await type("@c");
+  const bubble = document.querySelector(".bubble")!;
+  expect(bubble.textContent).toBe("<b>hi</b>");
+  expect(bubble.querySelector("b")).toBeNull();
+  expect(document.querySelector(".preview-title")).toBeNull();
+  const info = document.querySelector(".preview-info")!;
+  expect(info.textContent).toContain("9 chars");
+  expect(info.querySelector("#clipboard-delete-btn")).not.toBeNull();
+});
+
+test("an image entry shows the picture and no character count", async () => {
+  const image = {
+    ...clip("m2", ""),
+    name: "Image",
+    clipboardType: "image",
+    clipboardImageDataUrl: "data:,pic",
+    charCount: 0,
+  };
+  mockBackend({ ...backend, search_clipboard_cmd: [image] });
+  await type("@c");
+  const picture = document.querySelector(".bubble img");
+  expect(picture?.getAttribute("src")).toBe("data:,pic");
+  expect(picture?.getAttribute("alt")).toBe("Image");
+  expect(document.querySelector(".preview-info")?.textContent).not.toContain("chars");
 });
 
 test("each kind without its own icon gets its pixel icon", async () => {
@@ -175,6 +317,38 @@ test("each kind without its own icon gets its pixel icon", async () => {
   expect(icon()).toBe(PIXEL_ART.system);
   await type("= 1 + 1");
   expect(icon()).toBe(PIXEL_ART.calc);
+});
+
+test("an icon that loads late shows without another key press, also after Settings", async () => {
+  const icon = () => document.querySelector(".result-icon")?.getAttribute("src");
+  let loadIcon = (_: string) => {};
+  const lateApp = () => ({
+    ...backend,
+    fetch_apps: [{ name: "Late", path: "C:\\late.exe", kind: "App" }],
+    get_app_icon_cmd: new Promise<string>((resolve) => (loadIcon = resolve)),
+  });
+  mockBackend(lateApp());
+  navigateTo("search");
+  await flush();
+  await type("late");
+  expect(icon()).toBe(PIXEL_ART.app);
+  loadIcon("data:,late");
+  await flush();
+  expect(icon()).toBe("data:,late");
+
+  // Settings and back fetches the apps again, without icons.
+  mockBackend(lateApp());
+  navigateTo("settings");
+  navigateTo("search");
+  await flush();
+  await type("late");
+  // Nothing found by now: the icon must not redraw the empty state without its phone.
+  await type("zzzz");
+  loadIcon("data:,again");
+  await flush();
+  expect(document.querySelector(".mascot")).not.toBeNull();
+  await type("late");
+  expect(icon()).toBe("data:,again");
 });
 
 test("the mode tag shows the icon of the mode", async () => {
