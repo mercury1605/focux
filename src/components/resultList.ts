@@ -1,11 +1,7 @@
 // src/components/resultsList.ts
 import { AppInfo } from "../services/commands";
-import {
-  APP_ICON_DATA_URI,
-  CLIPBOARD_ICON_DATA_URI,
-  FOLDER_ICON_DATA_URI,
-} from "../utils/constants";
 import { escapeHtml } from "../utils/html";
+import { PIXEL_ART, PixelArtName } from "../utils/pixelArt";
 import { getCurrentLanguage, t } from "../services/i18n";
 
 function formatDisplayPath(fullPath: string): string {
@@ -32,11 +28,16 @@ function formatDisplayPath(fullPath: string): string {
   return `.../${parentParts.slice(-3).join("/")}`;
 }
 
+const KIND_ART: Record<string, PixelArtName> = {
+  Folder: "folder",
+  File: "file",
+  Clipboard: "clipboard",
+  System: "system",
+  Calc: "calc",
+};
+
 export function iconFor(app: AppInfo): string {
-  if (app.icon) return app.icon;
-  if (app.kind === "Folder") return FOLDER_ICON_DATA_URI;
-  if (app.kind === "Clipboard") return CLIPBOARD_ICON_DATA_URI;
-  return APP_ICON_DATA_URI;
+  return app.icon || PIXEL_ART[KIND_ART[app.kind] ?? "app"];
 }
 
 export function renderResultsList(

@@ -2,6 +2,7 @@
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { clip, hide, invoke, mockBackend, onFocusChanged, setSize } from "./setup";
 import { USAGE_KEY } from "../services/usage";
+import { PIXEL_ART } from "../utils/pixelArt";
 
 const apps = ["Alpha", "Beta", "Gamma"].map((name) => ({
   name,
@@ -163,6 +164,25 @@ test("clipboard titles use the reading font, app titles do not", async () => {
   await type("a");
   expect(document.querySelectorAll(".result-title").length).toBeGreaterThan(0);
   expect(document.querySelector(".result-title.reading, .preview-title.reading")).toBeNull();
+});
+
+test("each kind without its own icon gets its pixel icon", async () => {
+  const icon = () => document.querySelector(".result-icon")?.getAttribute("src");
+  await type("@c");
+  expect(icon()).toBe(PIXEL_ART.clipboard);
+  await type("@s");
+  expect(icon()).toBe(PIXEL_ART.system);
+  await type("= 1 + 1");
+  expect(icon()).toBe(PIXEL_ART.calc);
+});
+
+test("the mode tag shows the icon of the mode", async () => {
+  const icon = () => document.getElementById("mode-icon");
+  await type("a");
+  expect(icon()?.getAttribute("src")).toBe(PIXEL_ART.app);
+  expect(icon()?.getAttribute("alt")).toBe("");
+  await type("@s");
+  expect(icon()?.getAttribute("src")).toBe(PIXEL_ART.system);
 });
 
 test("Esc resets the mode badge, tips and placeholder to app search", async () => {
