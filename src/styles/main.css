@@ -48,6 +48,10 @@ html {
     -3px 0 0 var(--border-color),
     3px 0 0 var(--border-color);
   isolation: isolate;
+
+  @media (forced-colors: active) {
+    outline: 2px solid CanvasText;
+  }
 }
 
 /* Nothing typed: only the search bar. */

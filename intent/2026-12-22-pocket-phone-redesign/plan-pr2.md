@@ -163,6 +163,13 @@ test("arrow keys are drawn and keep a text alternative", () => {
   buttons, active row and focus are all visible.
 - [ ] **Step 4:** commit `fix(ui): keep frames visible in high contrast mode`.
 
+### Changed during implementation
+- Each hint is a small flex row with a 3px gap, and hints are 12px apart, not 9px: otherwise a label sat closer to
+  the next key than to its own.
+- High contrast: `#app` gets an outline instead of a border, and keycaps lose their margin, so the real borders
+  take no width from the footer hints. Pixel art gets a light backing, since it is dark ink and most of these
+  themes are black.
+
 ## Risks
 - **The footer is nearly full.** A longer hint later will be cut off; Task 2 measures the present ones.
 - **Smooth Windows icons beside pixel icons** (spec concern 3). Accepted.

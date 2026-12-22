@@ -52,7 +52,11 @@ test("the window gradient has all four stops", () => {
 
 test("colours live only in variables.css", () => {
   const others = readdirSync("src/styles").filter((f) => f !== "variables.css");
+  // Colour codes, colour functions, and the two named colours most likely to slip in.
+  const colour =
+    /#[0-9a-f]{3,8}\b|\b(?:rgba?|hsla?|hwb|(?:ok)?lab|(?:ok)?lch|color|color-mix)\(|(?<![\w-])(?:white|black)(?![\w-])/gi;
   for (const file of others) {
-    expect(css(file).match(/#[0-9a-f]{3,8}\b|rgba?\(|hsla?\(/gi), file).toBeNull();
+    const rules = css(file).replace(/\/\*[\s\S]*?\*\//g, "");
+    expect(rules.match(colour), file).toBeNull();
   }
 });

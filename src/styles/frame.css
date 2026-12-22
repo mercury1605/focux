@@ -22,4 +22,27 @@
     0 2px 0 var(--frame, var(--line)),
     -2px 0 0 var(--frame, var(--line)),
     2px 0 0 var(--frame, var(--line));
+
+  /* Windows high contrast removes box shadows, so draw real borders there. */
+  @media (forced-colors: active) {
+    border: 2px solid CanvasText;
+  }
+}
+
+@media (forced-colors: active) {
+  #search-bar:focus,
+  .result-item.active,
+  .settings-tab.active {
+    border-color: Highlight;
+  }
+
+  /* The pixel art is dark ink: keep a light backing, since most of these themes are black. */
+  .result-icon,
+  .preview-icon,
+  .mascot,
+  #mode-icon,
+  .footer-tips kbd img {
+    forced-color-adjust: none;
+    background: var(--panel-color);
+  }
 }
