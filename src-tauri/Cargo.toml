@@ -3,6 +3,7 @@ name = "focux"
 version = "0.5.1"
 description = "A keyboard-first desktop launcher for Windows"
 authors = ["ThuyNguyen"]
+license = "MIT"
 edition = "2021"
 
 # See more keys and their definitions at https://doc.rust-lang.org/cargo/reference/manifest.html
