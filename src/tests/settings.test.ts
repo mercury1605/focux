@@ -190,7 +190,7 @@ test("an imported config that cannot be saved is still applied, and says so", as
   expect(argsOf("set_folder_index_options_cmd").at(-1)).toEqual({ maxDepth: 3, maxEntries: 25000 });
 });
 
-test.each(["[]", "null", "5", '{"name":"focux","version":"1.0.0"}'])(
+test.each(["[]", "null", "5", '{"shortcut":"Ctrl+K"}', '{"advanced":{"depth":3}}', '{"name":"focux","version":"1.0.0"}'])(
   "JSON that is not a Focux config is refused: %s",
   async (text) => {
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -236,6 +236,16 @@ test("the reset confirmation expires after 3 seconds", async () => {
   expect(el("settings-reset-btn").textContent).toBe("Reset config to default");
   await click("settings-reset-btn");
   expect(loadConfig().advanced.indexDepth).toBe(9);
+});
+
+test("a double-click does not confirm a reset", async () => {
+  await change("index-depth", "9");
+  for (const detail of [1, 2]) {
+    el("settings-reset-btn").dispatchEvent(new MouseEvent("click", { detail }));
+  }
+  await flush();
+  expect(loadConfig().advanced.indexDepth).toBe(9);
+  expect(el("settings-reset-btn").textContent).toBe("Press again to reset");
 });
 
 test("a held Enter does not confirm a reset", () => {

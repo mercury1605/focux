@@ -258,11 +258,12 @@ export function initSettingsLogic(
 
   const resetBtn = field("settings-reset-btn");
   let armed: ReturnType<typeof setTimeout> | undefined;
-  // A held Enter repeats the click; it must not confirm.
+  // A held Enter repeats the click; neither that nor a double-click may confirm.
   resetBtn.addEventListener("keydown", (e) => {
     if (e.repeat) e.preventDefault();
   });
-  resetBtn.addEventListener("click", async () => {
+  resetBtn.addEventListener("click", async (e) => {
+    if (e.detail > 1) return;
     if (!armed) {
       resetBtn.textContent = t("settings.resetConfirm");
       armed = setTimeout(() => {

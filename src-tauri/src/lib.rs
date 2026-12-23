@@ -49,8 +49,10 @@ pub fn run() {
                     if event.state() == ShortcutState::Pressed {
                         if shortcut.matches(Modifiers::ALT, Code::Space) {
                             if let Some(window) = app.get_webview_window("main") {
-                                let is_visible = window.is_visible().unwrap_or(false);
-                                if is_visible {
+                                // A minimized window counts as visible.
+                                let is_shown = window.is_visible().unwrap_or(false)
+                                    && !window.is_minimized().unwrap_or(false);
+                                if is_shown {
                                     let _ = window.hide();
                                 } else {
                                     show_main_window(app);
