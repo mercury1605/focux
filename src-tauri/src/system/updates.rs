@@ -56,7 +56,8 @@ pub async fn check_update(app: &AppHandle) -> Result<Option<String>, String> {
 /// Starts the installer, which ends this process and starts the new version. Returns only on failure.
 pub async fn install_update(app: &AppHandle) -> Result<(), String> {
     let updates = app.state::<Updates>();
-    let ready = updates.0.lock().await;
+    // Locked while an install is starting: a second press must not start the installer again.
+    let ready = updates.0.try_lock().map_err(|_| "an install is already starting")?;
     let Ready { update, installer } = ready.as_ref().ok_or("no update is ready")?;
     update.install(installer).map_err(|e| {
         super::tray::set_tray_visible(app, true);
