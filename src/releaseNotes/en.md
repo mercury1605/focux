@@ -1,33 +1,33 @@
-# Focux 0.4.0
+# Focux 0.5.0
 
-## New look
+## Updates from inside Focux
 
-Focux now looks like a small phone from around 2000: icy blue, pixel lettering and original pixel icons.
+From this version on, Focux can update itself. When a new version is ready, a message tells you, and you restart when it suits you.
 
-- The selected item appears as an incoming call, and clipboard entries as text messages.
-- When nothing is found, a sad flip phone tells you.
-- Only the search bar shows until you type.
+- **Automatic** is the default: Focux looks for a new version when it starts, then about once a day.
+- **Manual** only looks when you press "Check for updates" in Settings.
+- "Restart to update" is in Settings and in the tray menu.
+- The check only contacts GitHub. Nothing about you or your files is sent.
 
-## Removed
+## New
 
-**Themes, text colour, background image, blur, opacity and font settings are gone.** Focux has one fixed look. Your other settings are kept, and old config files still import. Images and fonts you uploaded are not used any more, but stay on disk.
+- An icon near the clock shows that Focux is running. Click it to open Focux, or right-click it to exit.
+- "Release notes" in Settings shows what changed in your version.
+- "Export config" lets you choose where to save the file.
+- "Reset config to default" replaces "Save config". It asks for a second press.
 
-## Better
+## Changed
 
-- Focux hides when you click outside it or switch to another window. Settings stays open.
-- Copying a clipboard entry or a calculator result closes the launcher.
-- If an app cannot be opened or a copy fails, Focux says so and stays open.
-- `@f` and `@d` say when files are still being scanned, and matches appear by themselves.
-- Windows high-contrast mode is supported.
+- **System commands now start with `>` instead of `@s`.**
+- Settings apply as soon as you change them, so there is nothing to save.
+- Starting Focux again opens the copy that is already running.
 
 ## Fixed
 
-- The search bar has focus again after you leave Settings.
-- App icons that loaded late could be missing.
-- A slow network path can no longer freeze the window when you open something.
+- `Alt+Space` brings back a minimized window.
+- Importing a file that is not a Focux config is refused, and your settings stay as they were.
 
 ## Good to know
 
-- The list of most-used apps no longer shows when you open Focux. They still rank higher when you type.
-- A scan covers up to 25,000 files by default. If a file is missing, raise "File scan limit" in Settings.
-- The installers are not signed, so Windows may show a warning.
+- The installers are not signed for Windows, so Windows may show a warning.
+- If you used the MSI installer, Windows may ask for permission at each update.

@@ -1,33 +1,33 @@
-# Focux 0.4.0
+# Focux 0.5.0
 
-## Giao diện mới
+## Cập nhật ngay trong Focux
 
-Focux giờ trông như một chiếc điện thoại nhỏ của những năm 2000: màu xanh băng, chữ pixel và bộ icon pixel tự vẽ.
+Từ phiên bản này, Focux có thể tự cập nhật. Khi có bản mới sẵn sàng, Focux sẽ báo và bạn khởi động lại lúc nào thấy tiện.
 
-- Mục đang chọn hiện như một cuộc gọi đến, còn mục clipboard hiện như tin nhắn.
-- Khi không tìm thấy gì, một chiếc điện thoại nắp gập buồn bã sẽ báo cho bạn.
-- Chỉ có thanh tìm kiếm hiện ra cho đến khi bạn gõ.
+- **Tự động** là mặc định: Focux tìm bản mới khi khởi động, sau đó khoảng mỗi ngày một lần.
+- **Thủ công** chỉ tìm khi bạn bấm "Kiểm tra cập nhật" trong Cài đặt.
+- "Khởi động lại để cập nhật" có trong Cài đặt và trong menu ở khay hệ thống.
+- Việc kiểm tra chỉ kết nối tới GitHub. Không có thông tin nào về bạn hay tệp của bạn được gửi đi.
 
-## Đã bỏ
+## Mới
 
-**Không còn cài đặt chủ đề, màu chữ, ảnh nền, độ mờ, độ trong suốt và phông chữ.** Focux có một giao diện cố định. Các cài đặt khác được giữ nguyên và tệp cấu hình cũ vẫn nhập được. Ảnh và phông chữ bạn đã tải lên không còn được dùng, nhưng vẫn nằm trên ổ đĩa.
+- Một biểu tượng cạnh đồng hồ cho biết Focux đang chạy. Bấm vào để mở Focux, bấm chuột phải để thoát.
+- Mục "Có gì mới" trong Cài đặt cho biết phiên bản của bạn có gì thay đổi.
+- "Xuất cấu hình" cho bạn chọn nơi lưu tệp.
+- "Đặt lại mặc định" thay cho nút lưu cấu hình. Bạn cần bấm lần thứ hai để xác nhận.
 
-## Tốt hơn
+## Thay đổi
 
-- Focux tự ẩn khi bạn bấm ra ngoài hoặc chuyển sang cửa sổ khác. Màn hình Cài đặt vẫn mở.
-- Sao chép một mục clipboard hoặc kết quả tính toán sẽ đóng launcher.
-- Nếu không mở được ứng dụng hoặc không sao chép được, Focux sẽ báo và vẫn mở.
-- `@f` và `@d` báo khi tệp còn đang được quét, và kết quả tự hiện ra.
-- Hỗ trợ chế độ tương phản cao của Windows.
+- **Lệnh hệ thống giờ bắt đầu bằng `>` thay vì `@s`.**
+- Cài đặt có hiệu lực ngay khi bạn thay đổi, không cần lưu.
+- Mở Focux lần nữa sẽ hiện bản đang chạy.
 
 ## Đã sửa
 
-- Thanh tìm kiếm nhận lại con trỏ sau khi bạn rời Cài đặt.
-- Icon ứng dụng tải chậm có thể bị thiếu.
-- Đường dẫn mạng chậm không còn làm treo cửa sổ khi bạn mở một mục.
+- `Alt+Space` mở lại được cửa sổ đã thu nhỏ.
+- Tệp không phải cấu hình của Focux sẽ bị từ chối khi nhập, và cài đặt của bạn được giữ nguyên.
 
 ## Nên biết
 
-- Danh sách ứng dụng dùng nhiều nhất không còn hiện khi mở Focux. Chúng vẫn được xếp cao hơn khi bạn gõ.
-- Mặc định, mỗi lần quét tối đa 25.000 tệp. Nếu thiếu tệp, hãy tăng "Giới hạn số mục quét" trong Cài đặt.
-- Bộ cài chưa được ký số nên Windows có thể hiện cảnh báo.
+- Bộ cài chưa được ký số cho Windows nên Windows có thể hiện cảnh báo.
+- Nếu bạn dùng bộ cài MSI, Windows có thể hỏi quyền mỗi lần cập nhật.

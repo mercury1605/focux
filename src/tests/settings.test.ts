@@ -1,6 +1,7 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
 import { invoke, mockBackend } from "./setup";
+import { RELEASE_NOTES } from "../releaseNotes";
 import { DEFAULT_CONFIG, loadConfig, saveConfig } from "../services/config";
 
 const backend: Record<string, unknown> = {
@@ -145,9 +146,12 @@ test("startup sends the tray labels in the saved language", () => {
 });
 
 test("the release notes tab follows the language", async () => {
-  expect(el("settings-tab-notes").textContent).toContain("New look");
+  const heading = () => el("settings-tab-notes").querySelector("h3")?.textContent;
+  const firstHeading = (notes: string) => notes.match(/^## (.*)$/m)?.[1].trim();
+  expect(heading()).toBe(firstHeading(RELEASE_NOTES.en));
   await change("language-select", "vi");
-  expect(el("settings-tab-notes").textContent).toContain("Giao diện mới");
+  expect(heading()).toBe(firstHeading(RELEASE_NOTES.vi));
+  expect(heading()).not.toBe(firstHeading(RELEASE_NOTES.en));
 });
 
 test("launch with Windows stays on when Windows refuses to turn it off", async () => {
