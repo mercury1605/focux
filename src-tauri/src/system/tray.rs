@@ -70,12 +70,19 @@ pub fn set_tray_visible(app: &AppHandle, visible: bool) {
     }
 }
 
-/// Adds "Restart to update" above Exit.
-pub fn offer_update(app: &AppHandle) {
-    if let Some(tray) = app.try_state::<TrayMenu>() {
-        if let Err(e) = tray.menu.insert(&tray.update, 1) {
-            eprintln!("Failed to add the update to the tray menu: {e}");
-        }
+/// Adds "Restart to update" above Exit, or takes it away.
+pub fn offer_update(app: &AppHandle, ready: bool) {
+    let Some(tray) = app.try_state::<TrayMenu>() else {
+        return;
+    };
+    let shown = tray.menu.get(tray.update.id()).is_some();
+    let result = match (ready, shown) {
+        (true, false) => tray.menu.insert(&tray.update, 1),
+        (false, true) => tray.menu.remove(&tray.update),
+        _ => Ok(()),
+    };
+    if let Err(e) = result {
+        eprintln!("Failed to change the update in the tray menu: {e}");
     }
 }
 

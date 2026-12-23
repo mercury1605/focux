@@ -86,6 +86,36 @@ test("the next check comes on the first focus a day later", async () => {
   expect(count("check_update_cmd")).toBe(2);
 });
 
+test("a newer version that comes out after a download replaces it and is announced once", async () => {
+  await start({ check_update_cmd: "0.6.0" });
+  el("app-toast").remove();
+  mockBackend({ ...backend, check_update_cmd: "0.6.0" });
+  await vi.advanceTimersByTimeAsync(DAY);
+  await focus();
+  expect(count("check_update_cmd")).toBe(1);
+  expect(toast()).toBeUndefined(); // still the same version
+  mockBackend({ ...backend, check_update_cmd: "0.7.0" });
+  await vi.advanceTimersByTimeAsync(DAY);
+  await focus();
+  expect(toast()).toBe("Focux 0.7.0 is ready. Restart to update.");
+  el("app-toast").remove();
+  await focus();
+  expect(toast()).toBeUndefined();
+});
+
+test("a failed check keeps the update that is ready, a withdrawn release drops it", async () => {
+  vi.spyOn(console, "warn").mockImplementation(() => {});
+  await openSettings(await start({ check_update_cmd: "0.6.0" }));
+  mockBackend({ ...backend, check_update_cmd: new Error("offline") });
+  await vi.advanceTimersByTimeAsync(DAY);
+  await focus();
+  expect(el("update-btn").textContent).toBe("Restart to update");
+  mockBackend({ ...backend, check_update_cmd: null });
+  await vi.advanceTimersByTimeAsync(DAY);
+  await focus();
+  expect(el("update-btn").textContent).toBe("Check for updates");
+});
+
 test("a minimized window keeps the message for later", async () => {
   isMinimized.mockResolvedValue(true);
   await start({ check_update_cmd: "0.6.0" });
@@ -165,20 +195,31 @@ test("Check for updates: shows that it runs, and a second press does not ask aga
   await flush();
   expect(el("update-btn").textContent).toBe("Restart to update");
   expect(toast()).toBe("Focux 0.6.0 is ready. Restart to update.");
+  await vi.advanceTimersByTimeAsync(1000);
   await click("update-btn");
   expect(count("install_update_cmd")).toBe(1);
 });
 
-test("a button that still says Check for updates never restarts Focux", async () => {
+test("the button offers the restart when an automatic check ends, but not to a press already on its way", async () => {
   let answer = (_: string | null) => {};
   const check_update_cmd = new Promise<string | null>((r) => (answer = r));
   await openSettings(await start({ check_update_cmd }));
   answer("0.6.0"); // the automatic check ends while Settings is open
   await flush();
-  expect(el("update-btn").textContent).toBe("Check for updates");
+  expect(el("update-btn").textContent).toBe("Restart to update");
   await click("update-btn");
   expect(count("install_update_cmd")).toBe(0);
-  expect(el("update-btn").textContent).toBe("Restart to update");
+  await vi.advanceTimersByTimeAsync(1000);
+  await click("update-btn");
+  expect(count("install_update_cmd")).toBe(1);
+});
+
+test("a clock that is set back does not block the restart", async () => {
+  await openSettings(await start({}, { advanced: { autoUpdate: false } }));
+  mockBackend({ ...backend, check_update_cmd: "0.6.0" });
+  await click("update-btn");
+  vi.setSystemTime(Date.now() - DAY);
+  await vi.advanceTimersByTimeAsync(1000);
   await click("update-btn");
   expect(count("install_update_cmd")).toBe(1);
 });
@@ -186,12 +227,14 @@ test("a button that still says Check for updates never restarts Focux", async ()
 test("a double-click or a held Enter on Check for updates does not restart Focux", async () => {
   let answer = (_: string | null) => {};
   const check_update_cmd = new Promise<string | null>((r) => (answer = r));
-  await openSettings(await start({ check_update_cmd }));
+  await openSettings(await start({ check_update_cmd }, { advanced: { autoUpdate: false } }));
+  await click("update-btn");
   answer("0.6.0");
   await flush();
-  await click("update-btn");
   expect(el("update-btn").textContent).toBe("Restart to update");
   el("update-btn").dispatchEvent(new MouseEvent("click", { detail: 2 }));
+  await vi.advanceTimersByTimeAsync(1000);
+  el("update-btn").dispatchEvent(new MouseEvent("click", { detail: 3 })); // still clicking a second later
   await flush();
   expect(count("install_update_cmd")).toBe(0);
   const held = new KeyboardEvent("keydown", { key: "Enter", repeat: true, cancelable: true });
