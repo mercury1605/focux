@@ -5,7 +5,10 @@ use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent}
 use tauri::{AppHandle, Manager, Wry};
 
 struct TrayMenu {
+    menu: Menu<Wry>,
     open: MenuItem<Wry>,
+    /// In the menu only once an update is ready.
+    update: MenuItem<Wry>,
     exit: MenuItem<Wry>,
 }
 
@@ -21,6 +24,7 @@ pub fn show_main_window(app: &AppHandle) {
 pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     // English until the page has loaded the config and sends the labels.
     let open = MenuItem::with_id(app, "open", "Open Focux", true, None::<&str>)?;
+    let update = MenuItem::with_id(app, "update", "Restart to update", true, None::<&str>)?;
     let exit = MenuItem::with_id(app, "exit", "Exit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &exit])?;
 
@@ -30,6 +34,7 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         .show_menu_on_left_click(false)
         .on_menu_event(|app, event| match event.id.as_ref() {
             "open" => show_main_window(app),
+            "update" => super::updates::install_update_from_tray(app),
             "exit" => app.exit(0),
             _ => {}
         })
@@ -48,12 +53,32 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     }
     tray.build(app)?;
 
-    app.manage(TrayMenu { open, exit });
+    app.manage(TrayMenu {
+        menu,
+        open,
+        update,
+        exit,
+    });
     Ok(())
 }
 
-pub fn set_tray_labels(app: &AppHandle, open: &str, exit: &str) -> Result<(), String> {
+/// Adds "Restart to update" above Exit.
+pub fn offer_update(app: &AppHandle) {
+    if let Some(tray) = app.try_state::<TrayMenu>() {
+        if let Err(e) = tray.menu.insert(&tray.update, 1) {
+            eprintln!("Failed to add the update to the tray menu: {e}");
+        }
+    }
+}
+
+pub fn set_tray_labels(
+    app: &AppHandle,
+    open: &str,
+    update: &str,
+    exit: &str,
+) -> Result<(), String> {
     let menu = app.try_state::<TrayMenu>().ok_or("no tray icon")?;
     menu.open.set_text(open).map_err(|e| e.to_string())?;
+    menu.update.set_text(update).map_err(|e| e.to_string())?;
     menu.exit.set_text(exit).map_err(|e| e.to_string())
 }

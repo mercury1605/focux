@@ -32,6 +32,8 @@ pub fn run() {
             app_cmd::load_config_json_cmd,
             app_cmd::export_config_cmd,
             app_cmd::set_tray_labels_cmd,
+            app_cmd::check_update_cmd,
+            app_cmd::install_update_cmd,
             app_cmd::search_clipboard_cmd,
             app_cmd::copy_clipboard_item_cmd,
             app_cmd::delete_clipboard_item_cmd,
@@ -39,6 +41,8 @@ pub fn run() {
             app_cmd::launch_app
         ])
         .plugin(tauri_plugin_dialog::init())
+        .plugin(tauri_plugin_updater::Builder::new().build())
+        .manage(system::updates::Updates::default())
         .plugin(tauri_plugin_autostart::init(
             MacosLauncher::LaunchAgent,
             None::<Vec<&'static str>>,

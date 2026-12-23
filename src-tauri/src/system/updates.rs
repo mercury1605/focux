@@ -1,0 +1,71 @@
+// Updates from GitHub Releases. The downloaded installer stays in memory until the user restarts into it.
+
+use std::time::Duration;
+use tauri::async_runtime::Mutex;
+use tauri::{AppHandle, Emitter, Manager};
+use tauri_plugin_updater::{Update, UpdaterExt};
+
+struct Ready {
+    update: Update,
+    installer: Vec<u8>,
+}
+
+/// The lock is held during a check, so a second caller waits for its result instead of downloading again.
+#[derive(Default)]
+pub struct Updates(Mutex<Option<Ready>>);
+
+/// Looks for a newer version and downloads it. Returns the version that is ready to install.
+pub async fn check_update(app: &AppHandle) -> Result<Option<String>, String> {
+    if cfg!(debug_assertions) {
+        return Ok(None); // development and E2E stay offline
+    }
+
+    let updates = app.state::<Updates>();
+    let mut ready = updates.0.lock().await;
+    if ready.is_none() {
+        let update = app
+            .updater_builder()
+            // No limit for the whole download, only for a connection that stands still.
+            .configure_client(|client| {
+                client
+                    .connect_timeout(Duration::from_secs(15))
+                    .read_timeout(Duration::from_secs(30))
+            })
+            .build()
+            .map_err(|e| e.to_string())?
+            .check()
+            .await
+            .map_err(|e| e.to_string())?;
+        let Some(update) = update else {
+            return Ok(None);
+        };
+        // Fails if the signature is wrong.
+        let installer = update
+            .download(|_, _| {}, || {})
+            .await
+            .map_err(|e| e.to_string())?;
+        *ready = Some(Ready { update, installer });
+        super::tray::offer_update(app);
+    }
+    Ok(ready.as_ref().map(|r| r.update.version.clone()))
+}
+
+/// Starts the installer, which ends this process and starts the new version. Returns only on failure.
+pub async fn install_update(app: &AppHandle) -> Result<(), String> {
+    let updates = app.state::<Updates>();
+    let ready = updates.0.lock().await;
+    let Ready { update, installer } = ready.as_ref().ok_or("no update is ready")?;
+    update.install(installer).map_err(|e| e.to_string())
+}
+
+/// From the tray menu, where nothing can show an error: open the launcher and let the page say it.
+pub fn install_update_from_tray(app: &AppHandle) {
+    let app = app.clone();
+    tauri::async_runtime::spawn(async move {
+        if let Err(e) = install_update(&app).await {
+            eprintln!("Failed to install the update: {e}");
+            super::tray::show_main_window(&app);
+            let _ = app.emit("update-failed", ());
+        }
+    });
+}

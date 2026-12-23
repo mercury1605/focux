@@ -16,6 +16,8 @@ Intent: `intent.md`. No separate spec: the design is the list below. One PR into
    - `install_update_cmd()`: starts the installer, which closes Focux, updates and starts it again.
    - Address: `https://github.com/mercury1605/focux/releases/latest/download/latest.json`. "Latest" skips drafts, so
      publishing a release is still what makes it reach anyone.
+   - `requireSignedVersion`: an old release cannot be passed off as a newer one. It needs a Tauri CLI that writes the
+     version into the signature, so the CLI goes from 2.10 to 2.13.
    - Debug builds never check, so development and E2E stay offline.
 
 2. **Setting.** `advanced.autoUpdate`, default `true`; old config files get the default. A row "Updates" with a select
@@ -30,7 +32,7 @@ Intent: `intent.md`. No separate spec: the design is the list below. One PR into
 
 5. **Release.** `createUpdaterArtifacts` goes in a separate `tauri.release.conf.json` used only by `release.yml`, so a
    local `tauri build` does not need the key. The workflow signs the installers and uploads `latest.json`; its
-   text is the same `en.md`.
+   text is the same `en.md`. It stops early if the key is missing.
 
 6. **Docs.** `PRODUCT.md`: principle "Local only" becomes "No user data leaves the machine; the only network
    request is the update check on GitHub, and Manual turns it off". `README.md`, `AGENTS.md`.

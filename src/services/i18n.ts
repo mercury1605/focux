@@ -70,7 +70,17 @@ export type MessageKey =
   | "search.loading"
   | "tray.open"
   | "tray.exit"
-  | "settings.tab.notes";
+  | "settings.tab.notes"
+  | "updates.label"
+  | "updates.auto"
+  | "updates.manual"
+  | "updates.check"
+  | "updates.checking"
+  | "updates.restart"
+  | "updates.ready"
+  | "updates.upToDate"
+  | "updates.checkFailed"
+  | "updates.installFailed";
 
 const messages: Record<LanguageCode, Record<MessageKey, string>> = {
   en: {
@@ -144,6 +154,16 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "tray.open": "Open Focux",
     "tray.exit": "Exit",
     "settings.tab.notes": "Release notes",
+    "updates.label": "Updates",
+    "updates.auto": "Automatic",
+    "updates.manual": "Manual",
+    "updates.check": "Check for updates",
+    "updates.checking": "Checking…",
+    "updates.restart": "Restart to update",
+    "updates.ready": "Focux {version} is ready. Restart to update.",
+    "updates.upToDate": "Focux is up to date",
+    "updates.checkFailed": "Could not check for updates",
+    "updates.installFailed": "Could not update",
   },
   vi: {
     "settings.title": "Cài đặt",
@@ -216,6 +236,16 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "tray.open": "Mở Focux",
     "tray.exit": "Thoát",
     "settings.tab.notes": "Có gì mới",
+    "updates.label": "Cập nhật",
+    "updates.auto": "Tự động",
+    "updates.manual": "Thủ công",
+    "updates.check": "Kiểm tra cập nhật",
+    "updates.checking": "Đang kiểm tra…",
+    "updates.restart": "Khởi động lại để cập nhật",
+    "updates.ready": "Focux {version} đã sẵn sàng. Khởi động lại để cập nhật.",
+    "updates.upToDate": "Focux đang ở bản mới nhất",
+    "updates.checkFailed": "Không kiểm tra được cập nhật",
+    "updates.installFailed": "Không cập nhật được",
   },
 };
 
