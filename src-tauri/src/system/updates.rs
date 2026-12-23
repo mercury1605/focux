@@ -53,11 +53,13 @@ pub async fn check_update(app: &AppHandle) -> Result<Option<String>, String> {
     Ok(ready.as_ref().map(|r| r.update.version.clone()))
 }
 
-/// Starts the installer, which ends this process and starts the new version. Returns only on failure.
+/// Starts the installer, which ends this process and starts the new version. Returns only on failure, or
+/// if an install is already starting.
 pub async fn install_update(app: &AppHandle) -> Result<(), String> {
     let updates = app.state::<Updates>();
-    // Locked while an install is starting: a second press must not start the installer again.
-    let ready = updates.0.try_lock().map_err(|_| "an install is already starting")?;
+    let Ok(ready) = updates.0.try_lock() else {
+        return Ok(()); // a second press: the first one reports the result
+    };
     let Ready { update, installer } = ready.as_ref().ok_or("no update is ready")?;
     update.install(installer).map_err(|e| {
         super::tray::set_tray_visible(app, true);
