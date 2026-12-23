@@ -67,7 +67,10 @@ export type MessageKey =
   | "search.previewUnavailable"
   | "search.previewLoading"
   | "search.previewTruncated"
-  | "search.loading";
+  | "search.loading"
+  | "tray.open"
+  | "tray.exit"
+  | "settings.tab.notes";
 
 const messages: Record<LanguageCode, Record<MessageKey, string>> = {
   en: {
@@ -138,6 +141,9 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.previewLoading": "Loading preview...",
     "search.previewTruncated": "(preview truncated)",
     "search.loading": "Loading apps…",
+    "tray.open": "Open Focux",
+    "tray.exit": "Exit",
+    "settings.tab.notes": "Release notes",
   },
   vi: {
     "settings.title": "Cài đặt",
@@ -207,6 +213,9 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.previewLoading": "Đang tải preview...",
     "search.previewTruncated": "(đã rút gọn)",
     "search.loading": "Đang tải ứng dụng…",
+    "tray.open": "Mở Focux",
+    "tray.exit": "Thoát",
+    "settings.tab.notes": "Có gì mới",
   },
 };
 

@@ -22,7 +22,9 @@ import {
 import {
   setFolderIndexOptions,
   setLaunchWithWindows,
+  setTrayLabels,
 } from "./services/commands";
+import { t } from "./services/i18n";
 
 const appWindow = getCurrentWindow();
 // Chỉ lấy container duy nhất còn tồn tại trong index.html
@@ -103,6 +105,7 @@ async function bootstrap() {
 
   try {
     const cfg = await initConfigStorage();
+    await setTrayLabels(t("tray.open"), t("tray.exit"));
     try {
       await setFolderIndexOptions(
         cfg.advanced.indexDepth,

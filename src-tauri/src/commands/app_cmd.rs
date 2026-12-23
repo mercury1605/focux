@@ -6,6 +6,7 @@ use crate::system::files::{get_file_preview, search_files, set_file_index_option
 use crate::system::folders::{search_folders, set_folder_index_options};
 use crate::system::icon::get_icon_base64_cached;
 use crate::system::power::run_system_command;
+use crate::system::tray::set_tray_labels;
 use std::path::Path;
 use std::process::Command;
 use tauri::{AppHandle, WebviewWindow};
@@ -96,6 +97,11 @@ pub fn export_config_cmd(window: WebviewWindow, config_json: String) -> Result<b
     let path = file.into_path().map_err(|e| e.to_string())?;
     std::fs::write(path, config_json).map_err(|e| e.to_string())?;
     Ok(true)
+}
+
+#[tauri::command]
+pub fn set_tray_labels_cmd(app: AppHandle, open: String, exit: String) -> Result<(), String> {
+    set_tray_labels(&app, &open, &exit)
 }
 
 #[tauri::command]

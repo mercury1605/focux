@@ -35,6 +35,16 @@ jobs:
         with:
           workspaces: src-tauri
       - run: npm ci
+      # The notes shown in the app, without their title.
+      - name: Read release notes
+        id: notes
+        shell: bash
+        run: |
+          {
+            echo "body<<END_OF_NOTES"
+            tail -n +3 src/releaseNotes/en.md
+            echo "END_OF_NOTES"
+          } >> "$GITHUB_OUTPUT"
       - uses: tauri-apps/tauri-action@v1
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
@@ -42,4 +52,4 @@ jobs:
           tagName: ${{ env.TAG }}
           releaseName: Focux ${{ env.TAG }}
           releaseDraft: true
-          generateReleaseNotes: true
+          releaseBody: ${{ steps.notes.outputs.body }}

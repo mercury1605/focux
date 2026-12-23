@@ -129,6 +129,14 @@ export async function exportConfig(configJson: string): Promise<boolean> {
   return await invoke<boolean>("export_config_cmd", { configJson });
 }
 
+export async function setTrayLabels(open: string, exit: string): Promise<void> {
+  try {
+    await invoke("set_tray_labels_cmd", { open, exit });
+  } catch (error) {
+    console.error("Failed to set the tray labels:", error);
+  }
+}
+
 // Rethrows, unlike most wrappers here: the view reports a failed system command.
 export async function runSystemCommand(id: string): Promise<void> {
   await invoke("run_system_command_cmd", { id });

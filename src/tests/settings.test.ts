@@ -5,7 +5,7 @@ import { DEFAULT_CONFIG, loadConfig, saveConfig } from "../services/config";
 
 const backend: Record<string, unknown> = {
   fetch_apps: [],
-  load_config_json_cmd: null,
+  load_config_json_cmd: '{"advanced":{"language":"vi"}}',
   get_launch_with_windows_cmd: false,
   set_launch_with_windows_cmd: false,
   export_config_cmd: true,
@@ -19,6 +19,10 @@ await vi.waitFor(() =>
 );
 
 const el = <T extends HTMLElement = HTMLElement>(id: string) => document.getElementById(id) as T;
+// Mock call history is cleared before each test.
+const startupLabels = invoke.mock.calls
+  .filter(([cmd]) => cmd === "set_tray_labels_cmd")
+  .map(([, args]) => args);
 const flush = () => vi.advanceTimersByTimeAsync(50);
 const toast = () => el("app-toast")?.textContent;
 const argsOf = (cmd: string) =>
@@ -122,6 +126,28 @@ test("the language select keeps the focus after a change", async () => {
   await change("language-select", "vi");
   expect(document.activeElement).toBe(el("language-select"));
   expect(el("settings-back-btn").textContent).toBe("Quay lại launcher");
+});
+
+test("the tray menu follows the language, also after import and reset", async () => {
+  const vi = { open: "Mở Focux", exit: "Thoát" };
+  const en = { open: "Open Focux", exit: "Exit" };
+  await change("language-select", "vi");
+  expect(argsOf("set_tray_labels_cmd").at(-1)).toEqual(vi);
+  await click("settings-reset-btn");
+  await click("settings-reset-btn");
+  expect(argsOf("set_tray_labels_cmd").at(-1)).toEqual(en);
+  await importText(JSON.stringify({ advanced: { language: "vi" } }));
+  expect(argsOf("set_tray_labels_cmd").at(-1)).toEqual(vi);
+});
+
+test("startup sends the tray labels in the saved language", () => {
+  expect(startupLabels).toEqual([{ open: "Mở Focux", exit: "Thoát" }]);
+});
+
+test("the release notes tab follows the language", async () => {
+  expect(el("settings-tab-notes").textContent).toContain("New look");
+  await change("language-select", "vi");
+  expect(el("settings-tab-notes").textContent).toContain("Giao diện mới");
 });
 
 test("leaving Settings while a change is applied does not bring it back", async () => {

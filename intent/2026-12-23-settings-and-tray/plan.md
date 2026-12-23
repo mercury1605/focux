@@ -1,6 +1,6 @@
 # Plan: settings, tray icon and `>` commands
 Intent: `intent.md`. No separate spec: the design is the list below. One branch, one PR into
-`develop`, a commit per item (2 to 4 share one: they rewrite the same part of `settingsView.ts`). Tests are written first.
+`develop`, with items that touch the same files sharing a commit. Tests are written first.
 
 ## Work
 1. **`>` replaces `@s`.** `SYSTEM_SEARCH_PREFIX = ">"` in `constants.ts`; footer hint `[>]` in both languages;
@@ -32,7 +32,7 @@ Intent: `intent.md`. No separate spec: the design is the list below. One branch,
 5. **Tray icon.** Tauri feature `tray-icon`, new `system/tray.rs`:
    - The app icon with tooltip "Focux"; left-click shows and focuses the window; right-click opens the menu with
      Open and Exit (`app.exit(0)`).
-   - One `show_main_window` in `lib.rs`, shared by the shortcut, the tray and item 6.
+   - One `show_main_window` in `tray.rs`, shared by the shortcut, the tray and item 6.
    - Built in Rust, so Exit works even if the page fails to load. The texts live in `i18n.ts` like all others and
      are sent with `set_tray_labels_cmd` at startup and when the language changes.
 

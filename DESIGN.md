@@ -199,14 +199,14 @@ Pale blues and white, navy ink, one strong blue, and two small accents. All valu
 
 ### Hierarchy
 - **Headline** (32px): the item name in the preview, clamped to two lines, and the Settings title.
-- **Message** (26px): the line under the phone when nothing is found.
+- **Message** (26px): the line under the phone when nothing is found, and the release notes title.
 - **Input** (24px): the search bar.
-- **Title** (21px): row titles, on one line.
+- **Title** (21px): row titles, on one line, and release notes headings.
 - **Badge** (20px): the mode tag, in capitals.
 - **Button** (19px): buttons and tabs.
 - **Hint** (18px) and **Key** (17px): the footer.
 - **Reading** (600, 14px): clipboard titles in the list.
-- **Label** (0.72rem): the kind in list rows; the preview's kind, size and character count, and the toast, are 12px. **Form** (0.83rem): Settings labels. **Credit** (11px): the footer credit.
+- **Label** (0.72rem): the kind in list rows; the preview's kind, size and character count, and the toast, are 12px. **Form** (0.83rem): Settings labels and release notes text, in the reading font. **Credit** (11px): the footer credit.
 - **Mono** (0.72–0.78rem): paths, file contents, clipboard text.
 
 ### Named Rules
@@ -266,6 +266,7 @@ All art is original. Do not add third-party characters, logos or icons.
 
 ### Buttons and tabs
 - **Secondary:** Paper with a Casing frame; Ice on hover. **Primary and active tab:** solid Cobalt.
+- **Confirm:** Reset config changes its own label to ask for a second press and goes back after 3 seconds.
 - **Danger:** Rose on Rose Wash with a Rose frame.
 - **Focus:** a 2px Cobalt outline, 4px out, so it clears the frame.
 

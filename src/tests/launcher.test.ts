@@ -88,7 +88,7 @@ test("Settings opens on Advanced and has no appearance controls", async () => {
   await press("s", { ctrlKey: true });
   const activeTab = document.querySelector<HTMLElement>(".settings-tab.active");
   expect(activeTab?.dataset.tab).toBe("advanced");
-  expect(document.querySelectorAll(".settings-tab")).toHaveLength(2);
+  expect(document.querySelectorAll(".settings-tab")).toHaveLength(3);
   expect(
     document.querySelector('input[type="range"], #theme-select, #bg-image-file, #app-font-file'),
   ).toBeNull();

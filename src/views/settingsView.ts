@@ -8,12 +8,14 @@ import {
   saveConfig,
 } from "../services/config";
 import { t } from "../services/i18n";
+import { RELEASE_NOTES, renderNotes } from "../releaseNotes";
 import { showToast } from "../utils/html";
 import {
   exportConfig,
   getLaunchWithWindows,
   setFolderIndexOptions,
   setLaunchWithWindows,
+  setTrayLabels,
 } from "../services/commands";
 
 const CONFIRM_WINDOW_MS = 3000;
@@ -35,6 +37,7 @@ export function getSettingsView(): string {
       <div class="settings-tabs" role="tablist">
         <button class="settings-tab active" type="button" role="tab" aria-selected="true" aria-controls="settings-tab-advanced" data-tab="advanced">${t("settings.tab.advanced", lang)}</button>
         <button class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="settings-tab-shortcut" data-tab="shortcut">${t("settings.tab.shortcut", lang)}</button>
+        <button class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="settings-tab-notes" data-tab="notes">${t("settings.tab.notes", lang)}</button>
       </div>
 
       <div class="settings-panel active" id="settings-tab-advanced" role="tabpanel">
@@ -108,6 +111,10 @@ export function getSettingsView(): string {
         </div>
       </div>
 
+      <div class="settings-panel release-notes" id="settings-tab-notes" role="tabpanel" tabindex="0">
+        ${renderNotes(RELEASE_NOTES[lang])}
+      </div>
+
     </div>
   `;
 }
@@ -149,6 +156,7 @@ async function save(config: AppConfig) {
 /** Puts the config in use into effect outside this page. */
 async function applyConfig() {
   const { indexDepth, indexLimit, launchWithWindows } = loadConfig().advanced;
+  await setTrayLabels(t("tray.open"), t("tray.exit"));
   await setFolderIndexOptions(indexDepth, indexLimit);
   const applied = await setLaunchWithWindows(launchWithWindows);
   if (applied !== launchWithWindows) {
@@ -206,6 +214,7 @@ export function initSettingsLogic(
 
   field("language-select").addEventListener("change", async () => {
     await save(collectConfigFromForm());
+    await applyConfig();
     redraw("language-select");
   });
 
