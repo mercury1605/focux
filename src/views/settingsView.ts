@@ -23,6 +23,7 @@ import {
   checkForUpdate,
   isUpdateReady,
   restartToUpdate,
+  whenChecked,
 } from "../services/updates";
 
 const CONFIRM_WINDOW_MS = 3000;
@@ -244,27 +245,30 @@ export function initSettingsLogic(
 
   let exporting = false;
   const updateBtn = field("update-btn");
-  // What the button says, not what is known: an automatic check can end while it says "Check for updates".
-  let offersRestart = false;
+  let checking = false;
+  let offersRestart = isUpdateReady();
+  let restartFrom = 0;
   const labelUpdateBtn = () => {
+    if (checking) return;
+    // The label can change under a press that was meant for "Check for updates".
+    if (isUpdateReady() && !offersRestart) restartFrom = Date.now() + 1000;
     offersRestart = isUpdateReady();
     updateBtn.textContent = t(offersRestart ? "updates.restart" : "updates.check");
   };
   labelUpdateBtn();
+  whenChecked(labelUpdateBtn);
 
   field("auto-update").addEventListener("change", async () => {
     await save(collectConfigFromForm());
     await autoUpdate();
-    if (!checking) labelUpdateBtn();
   });
 
-  let checking = false;
-  // The button can turn into "Restart to update" under a double-click or a held Enter.
+  // A held Enter would go on pressing after that second.
   updateBtn.addEventListener("keydown", (e) => {
     if (e.repeat) e.preventDefault();
   });
-  updateBtn.addEventListener("click", async (e) => {
-    if (checking || e.detail > 1) return;
+  updateBtn.addEventListener("click", async () => {
+    if (checking || Date.now() < restartFrom) return;
     if (offersRestart) return restartToUpdate();
     checking = true;
     updateBtn.textContent = t("updates.checking");

@@ -11,8 +11,9 @@ Intent: `intent.md`. No separate spec: the design is the list below. One PR into
 ## Work
 1. **`system/updates.rs`** with `tauri-plugin-updater`, called from Rust only (no new webview permission).
    - `check_update_cmd() -> Option<String>`: looks for a newer version, downloads it, and keeps it in memory. The
-     plugin refuses a file with a wrong signature. Returns the version that is ready. A second call while one runs
-     waits for it instead of downloading twice; a version already downloaded is not downloaded again.
+     plugin refuses a file with a wrong signature. Returns the version that is ready. A version already
+     downloaded is not downloaded again; a newer one replaces it, and a withdrawn one is dropped (since 0.5.1). The
+     page runs one check at a time.
    - `install_update_cmd()`: starts the installer, which closes Focux, updates and starts it again.
    - If the installer cannot be started, Focux keeps running with its window and tray icon, and says so.
    - Address: `https://github.com/mercury1605/focux/releases/latest/download/latest.json`. "Latest" skips drafts, so
