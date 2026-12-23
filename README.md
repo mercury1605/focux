@@ -83,3 +83,7 @@ src-tauri/src/       Rust backend
 ```
 
 See [AGENTS.md](AGENTS.md) for architecture and conventions, and [intent/](intent/README.md) for the change workflow.
+
+## License
+
+[MIT](LICENSE). The bundled VT323 font has its own license, the [SIL Open Font License](src/assets/fonts/OFL-VT323.txt).
