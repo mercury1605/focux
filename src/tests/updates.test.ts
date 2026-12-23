@@ -214,6 +214,16 @@ test("the button offers the restart when an automatic check ends, but not to a p
   expect(count("install_update_cmd")).toBe(1);
 });
 
+test("a clock that is set back does not block the restart", async () => {
+  await openSettings(await start({}, { advanced: { autoUpdate: false } }));
+  mockBackend({ ...backend, check_update_cmd: "0.6.0" });
+  await click("update-btn");
+  vi.setSystemTime(Date.now() - DAY);
+  await vi.advanceTimersByTimeAsync(1000);
+  await click("update-btn");
+  expect(count("install_update_cmd")).toBe(1);
+});
+
 test("a double-click or a held Enter on Check for updates does not restart Focux", async () => {
   let answer = (_: string | null) => {};
   const check_update_cmd = new Promise<string | null>((r) => (answer = r));
@@ -223,6 +233,8 @@ test("a double-click or a held Enter on Check for updates does not restart Focux
   await flush();
   expect(el("update-btn").textContent).toBe("Restart to update");
   el("update-btn").dispatchEvent(new MouseEvent("click", { detail: 2 }));
+  await vi.advanceTimersByTimeAsync(1000);
+  el("update-btn").dispatchEvent(new MouseEvent("click", { detail: 3 })); // still clicking a second later
   await flush();
   expect(count("install_update_cmd")).toBe(0);
   const held = new KeyboardEvent("keydown", { key: "Enter", repeat: true, cancelable: true });

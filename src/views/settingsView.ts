@@ -251,7 +251,7 @@ export function initSettingsLogic(
   const labelUpdateBtn = () => {
     if (checking) return;
     // The label can change under a press that was meant for "Check for updates".
-    if (isUpdateReady() && !offersRestart) restartFrom = Date.now() + 1000;
+    if (isUpdateReady() && !offersRestart) restartFrom = performance.now() + 1000;
     offersRestart = isUpdateReady();
     updateBtn.textContent = t(offersRestart ? "updates.restart" : "updates.check");
   };
@@ -263,12 +263,12 @@ export function initSettingsLogic(
     await autoUpdate();
   });
 
-  // A held Enter would go on pressing after that second.
+  // A held Enter or repeated clicks can go on after that second.
   updateBtn.addEventListener("keydown", (e) => {
     if (e.repeat) e.preventDefault();
   });
-  updateBtn.addEventListener("click", async () => {
-    if (checking || Date.now() < restartFrom) return;
+  updateBtn.addEventListener("click", async (e) => {
+    if (checking || e.detail > 1 || performance.now() < restartFrom) return;
     if (offersRestart) return restartToUpdate();
     checking = true;
     updateBtn.textContent = t("updates.checking");
