@@ -86,14 +86,15 @@ document.addEventListener("mousedown", (e) => {
   if (!(e.target as Element).closest("#app-container")) dismiss();
 });
 
-appWindow.onFocusChanged(({ payload: focused }) => {
+appWindow.onFocusChanged(async ({ payload: focused }) => {
   if (focused) {
     // Khi app hiện lên, tìm xem có thanh search không thì focus vào
     const searchInput = document.getElementById(
       "search-bar",
     ) as HTMLInputElement | null;
     if (searchInput) searchInput.focus();
-  } else {
+  } else if (!(await appWindow.isFocused())) {
+    // Restoring a minimized window reports short focus losses while it keeps the focus.
     dismiss();
   }
 });

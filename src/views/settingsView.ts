@@ -3,8 +3,8 @@ import {
   AppConfig,
   DEFAULT_CONFIG,
   exportConfigJson,
-  importConfigJson,
   loadConfig,
+  parseConfigJson,
   saveConfig,
 } from "../services/config";
 import { t } from "../services/i18n";
@@ -173,7 +173,9 @@ export function initSettingsLogic(
   // Draws the page again with new values, unless the user has left it meanwhile.
   const redraw = (focusId: string) => {
     if (!root.isConnected) return;
+    const tab = document.querySelector<HTMLElement>(".settings-tab.active")?.dataset.tab;
     navigate("settings");
+    document.querySelector<HTMLElement>(`[data-tab="${tab}"]`)?.click();
     field(focusId).focus();
   };
 
@@ -201,14 +203,17 @@ export function initSettingsLogic(
   // "change" fires when a number field is left or Enter is pressed, not per key: a new limit starts a new scan.
   for (const id of ["index-depth", "index-limit", "launch-with-windows", "open-settings-shortcut"]) {
     field(id).addEventListener("change", async () => {
-      await save(collectConfigFromForm());
-      await applyConfig();
-      if (!root.isConnected) return;
+      const saving = save(collectConfigFromForm());
+      // Already in use at this point. Only this setting is shown again: another may be being edited.
       const { advanced, shortcut } = loadConfig();
-      field("index-depth").value = String(advanced.indexDepth);
-      field("index-limit").value = String(advanced.indexLimit);
-      field("launch-with-windows").checked = advanced.launchWithWindows;
+      if (id === "index-depth") field(id).value = String(advanced.indexDepth);
+      if (id === "index-limit") field(id).value = String(advanced.indexLimit);
       field("settings-shortcut-key").textContent = shortcut.openSettingsShortcut;
+      await saving;
+      await applyConfig();
+      if (id === "launch-with-windows" && root.isConnected) {
+        field(id).checked = loadConfig().advanced.launchWithWindows;
+      }
     });
   }
 
@@ -218,12 +223,17 @@ export function initSettingsLogic(
     redraw("language-select");
   });
 
+  let exporting = false;
   field("export-config-btn").addEventListener("click", async () => {
+    if (exporting) return;
+    exporting = true;
     try {
       if (await exportConfig(exportConfigJson())) showToast(t("settings.exported"));
     } catch (error) {
       console.error("Failed to export config:", error);
       showToast(t("settings.exportFailed"), "error");
+    } finally {
+      exporting = false;
     }
   });
 
@@ -233,13 +243,15 @@ export function initSettingsLogic(
     const file = importInput.files?.[0];
     if (!file) return;
     importInput.value = ""; // so that the same file can be chosen again
+    let config: AppConfig;
     try {
-      await importConfigJson(await file.text());
+      config = parseConfigJson(await file.text());
     } catch (error) {
       console.error("Failed to import config:", error);
       showToast(t("settings.importFailed"), "error");
       return;
     }
+    await save(config);
     await applyConfig();
     redraw("import-config-btn");
   });

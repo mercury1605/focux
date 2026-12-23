@@ -183,12 +183,6 @@
     background: var(--panel-hover);
 }
 
-.settings-action-btn.primary {
-    --frame: var(--accent);
-    background: var(--accent);
-    color: var(--on-accent);
-}
-
 .settings-row input[type="checkbox"] {
     accent-color: var(--accent);
     justify-self: start;

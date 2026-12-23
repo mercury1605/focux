@@ -11,6 +11,8 @@ struct TrayMenu {
 
 pub fn show_main_window(app: &AppHandle) {
     if let Some(window) = app.get_webview_window("main") {
+        // A minimized window stays minimized when it is shown or focused.
+        let _ = window.unminimize();
         let _ = window.show();
         let _ = window.set_focus();
     }

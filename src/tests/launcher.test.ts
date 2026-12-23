@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { clip, hide, invoke, mockBackend, onFocusChanged, setSize } from "./setup";
+import { clip, hide, isFocused, invoke, mockBackend, onFocusChanged, setSize } from "./setup";
 import { USAGE_KEY } from "../services/usage";
 import { renderTips } from "../utils/html";
 import { PIXEL_ART } from "../utils/pixelArt";
@@ -714,6 +714,15 @@ test("losing focus resets and hides the launcher", async () => {
   expect(hide).toHaveBeenCalledOnce();
   expect(input().value).toBe("");
   expect(collapsed()).toBe(true);
+});
+
+test("a focus loss reported while the window still has the focus does not hide", async () => {
+  await type("notepad");
+  isFocused.mockResolvedValueOnce(true);
+  focusChanged({ payload: false });
+  await flush();
+  expect(hide).not.toHaveBeenCalled();
+  expect(input().value).toBe("notepad");
 });
 
 test("losing focus in settings does not hide", async () => {

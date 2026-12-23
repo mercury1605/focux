@@ -150,6 +150,64 @@ test("the release notes tab follows the language", async () => {
   expect(el("settings-tab-notes").textContent).toContain("Giao diện mới");
 });
 
+test("launch with Windows stays on when Windows refuses to turn it off", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  mockBackend({
+    ...backend,
+    get_launch_with_windows_cmd: true,
+    set_launch_with_windows_cmd: new Error("access denied"),
+  });
+  await change("launch-with-windows", false);
+  expect(el<HTMLInputElement>("launch-with-windows").checked).toBe(true);
+});
+
+test("a number typed while another setting is still being applied is kept", async () => {
+  el<HTMLInputElement>("index-depth").value = "9";
+  el("index-depth").dispatchEvent(new Event("change"));
+  el<HTMLInputElement>("index-limit").value = "30000";
+  await flush();
+  expect(el<HTMLInputElement>("index-limit").value).toBe("30000");
+});
+
+test("a second click while the save dialog is open does not ask again", async () => {
+  let close = (_: boolean) => {};
+  mockBackend({ ...backend, export_config_cmd: new Promise<boolean>((r) => (close = r)) });
+  await click("export-config-btn");
+  await click("export-config-btn");
+  expect(argsOf("export_config_cmd")).toHaveLength(1);
+  close(false);
+  await flush();
+  await click("export-config-btn");
+  expect(argsOf("export_config_cmd")).toHaveLength(2);
+});
+
+test("an imported config that cannot be saved is still applied, and says so", async () => {
+  vi.spyOn(console, "error").mockImplementation(() => {});
+  mockBackend({ ...backend, save_config_json_cmd: new Error("disk full") });
+  await importText(JSON.stringify({ advanced: { indexDepth: 3 } }));
+  expect(toast()).toBe("Could not save");
+  expect(el<HTMLInputElement>("index-depth").value).toBe("3");
+  expect(argsOf("set_folder_index_options_cmd").at(-1)).toEqual({ maxDepth: 3, maxEntries: 25000 });
+});
+
+test.each(["[]", "null", "5", '{"name":"focux","version":"1.0.0"}'])(
+  "JSON that is not a Focux config is refused: %s",
+  async (text) => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await importText(text);
+    expect(toast()).toBe("Could not import");
+    expect(argsOf("save_config_json_cmd")).toEqual([]);
+  },
+);
+
+test("reset stays on the tab it was pressed from", async () => {
+  document.querySelector<HTMLElement>('[data-tab="shortcut"]')!.click();
+  await click("settings-reset-btn");
+  await click("settings-reset-btn");
+  expect(document.querySelector<HTMLElement>(".settings-tab.active")?.dataset.tab).toBe("shortcut");
+  expect(el("settings-tab-shortcut").classList.contains("active")).toBe(true);
+});
+
 test("leaving Settings while a change is applied does not bring it back", async () => {
   el<HTMLSelectElement>("language-select").value = "vi";
   el("language-select").dispatchEvent(new Event("change"));

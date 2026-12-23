@@ -26,13 +26,16 @@ Intent: `intent.md`. No separate spec: the design is the list below. One branch,
    - `async`, because the blocking dialog must not run on the main thread.
    - The main window is its parent; otherwise the always-on-top window would cover it.
    - Suggested name `focux.config.json`, filter JSON. Toast "Config exported" or "Could not export".
-   - A file that cannot be imported gives "Could not import" instead of nothing.
+   - A file that cannot be imported gives "Could not import" instead of nothing. JSON without any part of a Focux
+     config is refused too: it would reset every setting.
    - "Import config" becomes a real button: as a label it could not be reached with the keyboard.
 
 5. **Tray icon.** Tauri feature `tray-icon`, new `system/tray.rs`:
    - The app icon with tooltip "Focux"; left-click shows and focuses the window; right-click opens the menu with
      Open and Exit (`app.exit(0)`).
    - One `show_main_window` in `tray.rs`, shared by the shortcut, the tray and item 6.
+   - A minimized window is restored. Windows reports short focus losses while that happens, so `main.ts` asks
+     whether the focus is really gone before it hides the launcher.
    - Built in Rust, so Exit works even if the page fails to load. The texts live in `i18n.ts` like all others and
      are sent with `set_tray_labels_cmd` at startup and when the language changes.
 

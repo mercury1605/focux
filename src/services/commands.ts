@@ -102,7 +102,7 @@ export async function setLaunchWithWindows(enabled: boolean): Promise<boolean> {
     return await invoke<boolean>("set_launch_with_windows_cmd", { enabled });
   } catch (error) {
     console.error("Failed to set launch with windows:", error);
-    return false;
+    return await getLaunchWithWindows();
   }
 }
 

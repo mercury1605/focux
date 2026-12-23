@@ -114,12 +114,6 @@ components:
     typography: "{typography.button}"
     rounded: "{rounded.none}"
     padding: "8px 12px"
-  button-primary:
-    backgroundColor: "{colors.cobalt}"
-    textColor: "{colors.paper}"
-    typography: "{typography.button}"
-    rounded: "{rounded.none}"
-    padding: "8px 12px"
   button-danger:
     backgroundColor: "{colors.rose-wash}"
     textColor: "{colors.rose}"
@@ -164,7 +158,7 @@ There is one look: light, opaque, with no themes and no appearance settings.
 Pale blues and white, navy ink, one strong blue, and two small accents. All values live in `src/styles/variables.css`; the names below map to its variables.
 
 ### Primary
-- **Cobalt** (`--accent`): the selected row, the active tab, the primary button, the focused search bar, focus outlines, the caret, the speech bubble's frame. Text on it is Paper (`--on-accent`).
+- **Cobalt** (`--accent`): the selected row, the active tab, the focused search bar, focus outlines, the caret, the speech bubble's frame. Text on it is Paper (`--on-accent`).
 
 ### Secondary
 - **Butter** (`--mode-color`): the mode tag and selected text. Nothing else.
@@ -265,7 +259,7 @@ All art is original. Do not add third-party characters, logos or icons.
 - Below: the number of characters on the left (none for an image), Delete on the right. The name is not repeated.
 
 ### Buttons and tabs
-- **Secondary:** Paper with a Casing frame; Ice on hover. **Primary and active tab:** solid Cobalt.
+- **Secondary:** Paper with a Casing frame; Ice on hover. **Active tab:** solid Cobalt.
 - **Confirm:** Reset config changes its own label to ask for a second press and goes back after 3 seconds.
 - **Danger:** Rose on Rose Wash with a Rose frame.
 - **Focus:** a 2px Cobalt outline, 4px out, so it clears the frame.

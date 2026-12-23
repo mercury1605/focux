@@ -42,7 +42,8 @@ jobs:
         run: |
           {
             echo "body<<END_OF_NOTES"
-            tail -n +3 src/releaseNotes/en.md
+            # Tags up to v0.4.0 have no such file: their release is built with an empty text.
+            if [ -f src/releaseNotes/en.md ]; then tail -n +3 src/releaseNotes/en.md; fi
             echo "END_OF_NOTES"
           } >> "$GITHUB_OUTPUT"
       - uses: tauri-apps/tauri-action@v1
