@@ -16,7 +16,7 @@ Download the installer (`-setup.exe` or `.msi`) from the [latest release](https:
 | `@f` | Files, with text and image preview | Opens the file |
 | `@d` | Folders | Opens the folder |
 | `@c` | Clipboard history (text and images) | Copies the entry again |
-| `@s` | System commands | Runs the command |
+| `>` | System commands | Runs the command |
 | `=` | Calculator | Copies the result |
 
 - **Apps:** fuzzy matching. Apps you launch often and recently rank higher.

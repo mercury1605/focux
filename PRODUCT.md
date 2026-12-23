@@ -27,7 +27,7 @@ Against PowerToys Run, Flow Launcher and Windows Search, Focux competes on:
 ## Operating Context
 
 - Summoned with `Alt + Space`, hidden with `Esc` or after launching something. A frameless, transparent, fixed-size window (800×650) over whatever the user was doing.
-- Single input with prefix modes: none = apps, `@d` folders, `@f` files (`!` after `@d` or `@f` for a full drive scan), `@c` clipboard, `@s` system commands, `=` calculator.
+- Single input with prefix modes: none = apps, `@d` folders, `@f` files (`!` after `@d` or `@f` for a full drive scan), `@c` clipboard, `>` system commands, `=` calculator.
 - Two-pane result view: list on the left, preview on the right. Settings is a second screen (`Ctrl + S` by default).
 
 ## Capabilities and Constraints

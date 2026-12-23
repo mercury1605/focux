@@ -1,4 +1,4 @@
-// System commands for the `@s` mode. Only these fixed ids are accepted: the frontend never passes
+// System commands for the `>` mode. Only these fixed ids are accepted: the frontend never passes
 // a program name or arguments.
 
 use std::path::PathBuf;

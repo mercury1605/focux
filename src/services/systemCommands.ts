@@ -1,4 +1,4 @@
-// The `@s` mode: a fixed list of system commands. The backend accepts only these ids.
+// The `>` mode: a fixed list of system commands. The backend accepts only these ids.
 import type { AppInfo } from "./commands";
 import { LanguageCode } from "./config";
 import { MessageKey, t } from "./i18n";
