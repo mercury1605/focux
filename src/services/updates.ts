@@ -11,11 +11,17 @@ const DAY = 24 * HOUR;
 const TOAST_MS = 5000;
 
 let ready: string | null = null;
-let announced = false;
+let announced: string | null = null;
 let nextCheckAt = 0;
 let running: Promise<void> | undefined;
+let onChecked = () => {};
 
 export const isUpdateReady = () => ready !== null;
+
+/** Settings, to keep its button right when a check it did not start ends. Replaces the one set before. */
+export function whenChecked(callback: () => void) {
+  onChecked = callback;
+}
 
 /** Resolves when the check, and the download if there is one, has ended. */
 export function checkForUpdate(): Promise<void> {
@@ -27,25 +33,26 @@ export function checkForUpdate(): Promise<void> {
       nextCheckAt = Date.now() + DAY;
     } finally {
       running = undefined;
+      onChecked();
     }
   })();
   return running;
 }
 
-/** Says once that an update is ready, when the window is open to show it. */
+/** Says once per version that it is ready, when the window is open to show it. */
 export async function announceUpdate() {
-  if (!ready || announced) return;
+  if (!ready || announced === ready) return;
   const appWindow = getCurrentWindow();
   // A minimized window counts as visible.
   const isOpen = (await appWindow.isVisible()) && !(await appWindow.isMinimized());
-  if (!isOpen || announced) return;
-  announced = true;
+  if (!isOpen || announced === ready) return;
+  announced = ready;
   showToast(t("updates.ready").replace("{version}", ready), "success", TOAST_MS);
 }
 
 /** For startup and every time the window gets the focus. A timer would stand still while the PC sleeps. */
 export async function autoUpdate() {
-  if (loadConfig().advanced.autoUpdate && !ready && Date.now() >= nextCheckAt) {
+  if (loadConfig().advanced.autoUpdate && Date.now() >= nextCheckAt) {
     try {
       await checkForUpdate();
     } catch (error) {
@@ -66,7 +73,7 @@ export async function restartToUpdate() {
 
 export function listenForFailedUpdate() {
   void listen("update-failed", () => {
-    announced = true; // or it would replace this message
+    announced = ready; // or it would replace this message
     showToast(t("updates.installFailed"), "error");
   });
 }
