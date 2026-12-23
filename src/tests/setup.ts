@@ -8,6 +8,7 @@ export const setSize = vi.fn(async () => {});
 export const onFocusChanged = vi.fn();
 export const isFocused = vi.fn(async () => false);
 export const isVisible = vi.fn(async () => true);
+export const isMinimized = vi.fn(async () => false);
 export const listen = vi.fn(async (_event: string, _handler: () => void) => () => {});
 
 export function clip(id: string, text: string): AppInfo {
@@ -42,6 +43,7 @@ vi.mock("@tauri-apps/api/window", () => ({
     onFocusChanged,
     isFocused,
     isVisible,
+    isMinimized,
   }),
 }));
 

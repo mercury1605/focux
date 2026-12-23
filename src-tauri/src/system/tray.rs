@@ -4,6 +4,8 @@ use tauri::menu::{Menu, MenuItem};
 use tauri::tray::{MouseButton, MouseButtonState, TrayIconBuilder, TrayIconEvent};
 use tauri::{AppHandle, Manager, Wry};
 
+const TRAY_ID: &str = "main";
+
 struct TrayMenu {
     menu: Menu<Wry>,
     open: MenuItem<Wry>,
@@ -28,7 +30,7 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
     let exit = MenuItem::with_id(app, "exit", "Exit", true, None::<&str>)?;
     let menu = Menu::with_items(app, &[&open, &exit])?;
 
-    let mut tray = TrayIconBuilder::new()
+    let mut tray = TrayIconBuilder::with_id(TRAY_ID)
         .tooltip("Focux")
         .menu(&menu)
         .show_menu_on_left_click(false)
@@ -60,6 +62,12 @@ pub fn create_tray(app: &AppHandle) -> tauri::Result<()> {
         exit,
     });
     Ok(())
+}
+
+pub fn set_tray_visible(app: &AppHandle, visible: bool) {
+    if let Some(tray) = app.tray_by_id(TRAY_ID) {
+        let _ = tray.set_visible(visible);
+    }
 }
 
 /// Adds "Restart to update" above Exit.

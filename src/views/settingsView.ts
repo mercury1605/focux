@@ -255,12 +255,16 @@ export function initSettingsLogic(
   field("auto-update").addEventListener("change", async () => {
     await save(collectConfigFromForm());
     await autoUpdate();
-    labelUpdateBtn();
+    if (!checking) labelUpdateBtn();
   });
 
   let checking = false;
-  updateBtn.addEventListener("click", async () => {
-    if (checking) return;
+  // The button can turn into "Restart to update" under a double-click or a held Enter.
+  updateBtn.addEventListener("keydown", (e) => {
+    if (e.repeat) e.preventDefault();
+  });
+  updateBtn.addEventListener("click", async (e) => {
+    if (checking || e.detail > 1) return;
     if (offersRestart) return restartToUpdate();
     checking = true;
     updateBtn.textContent = t("updates.checking");

@@ -94,7 +94,7 @@ appWindow.onFocusChanged(async ({ payload: focused }) => {
       "search-bar",
     ) as HTMLInputElement | null;
     if (searchInput) searchInput.focus();
-    void autoUpdate();
+    if (started) void autoUpdate();
   } else if (!(await appWindow.isFocused())) {
     // Restoring a minimized window reports short focus losses while it keeps the focus.
     dismiss();
@@ -128,5 +128,10 @@ async function bootstrap() {
   }
 }
 
+// Until the config is loaded, updates could be set to Manual without this page knowing it.
+let started = false;
 listenForFailedUpdate();
-void bootstrap().then(autoUpdate);
+void bootstrap().then(() => {
+  started = true;
+  return autoUpdate();
+});

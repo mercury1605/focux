@@ -6,12 +6,13 @@ import { checkUpdate, installUpdate } from "./commands";
 import { loadConfig } from "./config";
 import { t } from "./i18n";
 
-const DAY = 24 * 60 * 60 * 1000;
+const HOUR = 60 * 60 * 1000;
+const DAY = 24 * HOUR;
 const TOAST_MS = 5000;
 
 let ready: string | null = null;
 let announced = false;
-let checkedAt = -Infinity;
+let nextCheckAt = 0;
 let running: Promise<void> | undefined;
 
 export const isUpdateReady = () => ready !== null;
@@ -19,9 +20,11 @@ export const isUpdateReady = () => ready !== null;
 /** Resolves when the check, and the download if there is one, has ended. */
 export function checkForUpdate(): Promise<void> {
   running ??= (async () => {
+    // Stays if the check fails: a release that cannot be downloaded must not be fetched on every focus.
+    nextCheckAt = Date.now() + HOUR;
     try {
       ready = await checkUpdate();
-      checkedAt = Date.now();
+      nextCheckAt = Date.now() + DAY;
     } finally {
       running = undefined;
     }
@@ -31,18 +34,22 @@ export function checkForUpdate(): Promise<void> {
 
 /** Says once that an update is ready, when the window is open to show it. */
 export async function announceUpdate() {
-  if (!ready || announced || !(await getCurrentWindow().isVisible()) || announced) return;
+  if (!ready || announced) return;
+  const appWindow = getCurrentWindow();
+  // A minimized window counts as visible.
+  const isOpen = (await appWindow.isVisible()) && !(await appWindow.isMinimized());
+  if (!isOpen || announced) return;
   announced = true;
   showToast(t("updates.ready").replace("{version}", ready), "success", TOAST_MS);
 }
 
 /** For startup and every time the window gets the focus. A timer would stand still while the PC sleeps. */
 export async function autoUpdate() {
-  if (loadConfig().advanced.autoUpdate && !ready && Date.now() - checkedAt >= DAY) {
+  if (loadConfig().advanced.autoUpdate && !ready && Date.now() >= nextCheckAt) {
     try {
       await checkForUpdate();
     } catch (error) {
-      console.warn("Update check failed:", error); // tried again on the next focus
+      console.warn("Update check failed:", error);
     }
   }
   await announceUpdate();
@@ -58,5 +65,8 @@ export async function restartToUpdate() {
 }
 
 export function listenForFailedUpdate() {
-  void listen("update-failed", () => showToast(t("updates.installFailed"), "error"));
+  void listen("update-failed", () => {
+    announced = true; // or it would replace this message
+    showToast(t("updates.installFailed"), "error");
+  });
 }

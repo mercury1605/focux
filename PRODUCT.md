@@ -36,7 +36,7 @@ Against PowerToys Run, Flow Launcher and Windows Search, Focux competes on:
 - Apps are ranked by launch frequency and recency. System commands (lock, sleep, restart, shut down, sign out, empty recycle bin), with a second Enter for destructive ones. Inline calculator.
 - One fixed look: no theme, text colour, background image or font settings, by decision.
 - Config lives in the Tauri app data directory; config can be exported and imported as JSON, and reset to defaults. Settings apply as soon as they change.
-- Runs in the background with a notification area icon (Open, Exit); only one copy runs at a time.
+- Runs in the background with a notification area icon (Open, Exit, and Restart to update when one is ready); only one copy runs at a time.
 - The release notes of the installed version are part of the app and work offline.
 - Optional launch with Windows; configurable index depth and limit.
 - Windows-only: no macOS or Linux targets planned.

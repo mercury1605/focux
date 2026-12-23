@@ -14,6 +14,7 @@ Intent: `intent.md`. No separate spec: the design is the list below. One PR into
      plugin refuses a file with a wrong signature. Returns the version that is ready. A second call while one runs
      waits for it instead of downloading twice; a version already downloaded is not downloaded again.
    - `install_update_cmd()`: starts the installer, which closes Focux, updates and starts it again.
+   - If the installer cannot be started, Focux keeps running with its window and tray icon, and says so.
    - Address: `https://github.com/mercury1605/focux/releases/latest/download/latest.json`. "Latest" skips drafts, so
      publishing a release is still what makes it reach anyone.
    - `requireSignedVersion`: an old release cannot be passed off as a newer one. It needs a Tauri CLI that writes the
@@ -25,7 +26,8 @@ Intent: `intent.md`. No separate spec: the design is the list below. One PR into
    toasts: "Focux is up to date", "Could not check for updates".
 
 3. **`services/updates.ts`.** Checks after startup, and when the window gets the focus if the last check is more than
-   a day old: a timer would stand still while the PC sleeps. Skipped in Manual. The "is ready" toast shows once per
+   a day old: a timer would stand still while the PC sleeps. Skipped in Manual. After
+   a failed check the next one waits an hour. The "is ready" toast shows once per
    version, only while the window is open, for 5 seconds instead of 1.6.
 
 4. **Tray.** "Restart to update" is added above Exit when an update is ready.

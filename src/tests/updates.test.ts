@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { invoke, isVisible, listen, mockBackend, onFocusChanged } from "./setup";
+import { invoke, isMinimized, isVisible, listen, mockBackend, onFocusChanged } from "./setup";
 
 const DAY = 24 * 60 * 60 * 1000;
 const backend: Record<string, unknown> = {
@@ -41,6 +41,7 @@ beforeEach(() => {
   onFocusChanged.mockClear();
   listen.mockClear();
   isVisible.mockResolvedValue(true);
+  isMinimized.mockResolvedValue(false);
   localStorage.clear();
   document.body.innerHTML = '<div id="app-container"></div>';
 });
@@ -85,10 +86,34 @@ test("the next check comes on the first focus a day later", async () => {
   expect(count("check_update_cmd")).toBe(2);
 });
 
-test("a failed automatic check is silent and is tried again on the next focus", async () => {
+test("a minimized window keeps the message for later", async () => {
+  isMinimized.mockResolvedValue(true);
+  await start({ check_update_cmd: "0.6.0" });
+  expect(toast()).toBeUndefined();
+  isMinimized.mockResolvedValue(false);
+  await focus();
+  expect(toast()).toBe("Focux 0.6.0 is ready. Restart to update.");
+});
+
+test("a focus before the config is loaded does not check: it could be set to Manual", async () => {
+  let load = (_: string) => {};
+  const load_config_json_cmd = new Promise<string>((r) => (load = r));
+  await start({ load_config_json_cmd });
+  await focus();
+  expect(count("check_update_cmd")).toBe(0);
+  load('{"advanced":{"autoUpdate":false}}');
+  await flush();
+  await focus();
+  expect(count("check_update_cmd")).toBe(0);
+});
+
+test("a failed automatic check is silent and waits an hour before the next one", async () => {
   vi.spyOn(console, "warn").mockImplementation(() => {});
   await start({ check_update_cmd: new Error("offline") });
   expect(toast()).toBeUndefined();
+  await focus();
+  expect(count("check_update_cmd")).toBe(1);
+  await vi.advanceTimersByTimeAsync(60 * 60 * 1000);
   await focus();
   expect(count("check_update_cmd")).toBe(2);
 });
@@ -158,6 +183,37 @@ test("a button that still says Check for updates never restarts Focux", async ()
   expect(count("install_update_cmd")).toBe(1);
 });
 
+test("a double-click or a held Enter on Check for updates does not restart Focux", async () => {
+  let answer = (_: string | null) => {};
+  const check_update_cmd = new Promise<string | null>((r) => (answer = r));
+  await openSettings(await start({ check_update_cmd }));
+  answer("0.6.0");
+  await flush();
+  await click("update-btn");
+  expect(el("update-btn").textContent).toBe("Restart to update");
+  el("update-btn").dispatchEvent(new MouseEvent("click", { detail: 2 }));
+  await flush();
+  expect(count("install_update_cmd")).toBe(0);
+  const held = new KeyboardEvent("keydown", { key: "Enter", repeat: true, cancelable: true });
+  el("update-btn").dispatchEvent(held);
+  expect(held.defaultPrevented).toBe(true);
+});
+
+test("switching to Manual during a check keeps Checking… until it ends", async () => {
+  let answer = (_: string | null) => {};
+  const check_update_cmd = new Promise<string | null>((r) => (answer = r));
+  await openSettings(await start({ check_update_cmd }));
+  await click("update-btn");
+  const select = el<HTMLSelectElement>("auto-update");
+  select.value = "manual";
+  select.dispatchEvent(new Event("change"));
+  await flush();
+  expect(el("update-btn").textContent).toBe("Checking…");
+  answer(null);
+  await flush();
+  expect(el("update-btn").textContent).toBe("Check for updates");
+});
+
 test("Check for updates: a failure says so", async () => {
   vi.spyOn(console, "error").mockImplementation(() => {});
   await openSettings(
@@ -184,6 +240,15 @@ test("a failed install from the tray says so too", async () => {
   const [event, handler] = listen.mock.calls[0];
   expect(event).toBe("update-failed");
   handler();
+  expect(toast()).toBe("Could not update");
+});
+
+test("the ready message does not replace a failed install from the tray", async () => {
+  isVisible.mockResolvedValue(false);
+  await start({ check_update_cmd: "0.6.0" });
+  isVisible.mockResolvedValue(true); // the failure opens the window, which gives it the focus
+  listen.mock.calls[0][1]();
+  await focus();
   expect(toast()).toBe("Could not update");
 });
 

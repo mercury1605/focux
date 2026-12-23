@@ -55,7 +55,7 @@ Focux is a keyboard-first desktop launcher for Windows, built with **Tauri 2** a
   - `icon` — extracts `.exe`/`.lnk` icons as base64, with in-memory cache
   - `config_store` — reads/writes `config.json` under the Tauri app data directory (`com.nguyen.focux`)
   - `power` — runs the `>` system commands (fixed list of ids)
-  - `tray` — the notification area icon with Open and Exit; also `show_main_window`
+  - `tray` — the notification area icon with Open, Exit and, when an update is ready, Restart to update; also `show_main_window`
   - `updates` — finds and downloads a new version from GitHub Releases and starts its installer; does nothing in debug builds
 
 ### TypeScript frontend (`src/`)

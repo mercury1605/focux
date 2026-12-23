@@ -23,8 +23,11 @@ pub async fn check_update(app: &AppHandle) -> Result<Option<String>, String> {
     let updates = app.state::<Updates>();
     let mut ready = updates.0.lock().await;
     if ready.is_none() {
+        let handle = app.clone();
         let update = app
             .updater_builder()
+            // Instead of the plugin's own cleanup, which cannot be undone if the installer then fails to start.
+            .on_before_exit(move || super::tray::set_tray_visible(&handle, false))
             // No limit for the whole download, only for a connection that stands still.
             .configure_client(|client| {
                 client
@@ -55,16 +58,20 @@ pub async fn install_update(app: &AppHandle) -> Result<(), String> {
     let updates = app.state::<Updates>();
     let ready = updates.0.lock().await;
     let Ready { update, installer } = ready.as_ref().ok_or("no update is ready")?;
-    update.install(installer).map_err(|e| e.to_string())
+    update.install(installer).map_err(|e| {
+        super::tray::set_tray_visible(app, true);
+        // Focux hides when the error dialog of Windows takes the focus.
+        super::tray::show_main_window(app);
+        e.to_string()
+    })
 }
 
-/// From the tray menu, where nothing can show an error: open the launcher and let the page say it.
+/// From the tray menu, where nothing can show an error: let the page say it.
 pub fn install_update_from_tray(app: &AppHandle) {
     let app = app.clone();
     tauri::async_runtime::spawn(async move {
         if let Err(e) = install_update(&app).await {
             eprintln!("Failed to install the update: {e}");
-            super::tray::show_main_window(&app);
             let _ = app.emit("update-failed", ());
         }
     });

@@ -6,7 +6,7 @@ on:
   workflow_dispatch:
     inputs:
       tag:
-        description: Existing tag to build, e.g. v0.2.0
+        description: Existing tag to build, v0.5.0 or later
         required: true
 
 permissions:
@@ -50,11 +50,11 @@ jobs:
         run: |
           {
             echo "body<<END_OF_NOTES"
-            # Tags up to v0.4.0 have no such file: their release is built with an empty text.
-            if [ -f src/releaseNotes/en.md ]; then tail -n +3 src/releaseNotes/en.md; fi
+            tail -n +3 src/releaseNotes/en.md
             echo "END_OF_NOTES"
           } >> "$GITHUB_OUTPUT"
-      - uses: tauri-apps/tauri-action@v1
+      # A fixed commit (v1.0.1), because this step gets the signing key.
+      - uses: tauri-apps/tauri-action@2bdb93444bec41549fade7826d20ae1631b599eb
         env:
           GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}
