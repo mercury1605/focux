@@ -36,11 +36,12 @@ Against PowerToys Run, Flow Launcher and Windows Search, Focux competes on:
 - Apps are ranked by launch frequency and recency. System commands (lock, sleep, restart, shut down, sign out, empty recycle bin), with a second Enter for destructive ones. Inline calculator.
 - One fixed look: no theme, text colour, background image or font settings, by decision.
 - Config lives in the Tauri app data directory; config can be exported and imported as JSON, and reset to defaults. Settings apply as soon as they change.
-- Runs in the background with a notification area icon (Open, Exit); only one copy runs at a time.
+- Runs in the background with a notification area icon (Open, Exit, and Restart to update when one is ready); only one copy runs at a time.
 - The release notes of the installed version are part of the app and work offline.
 - Optional launch with Windows; configurable index depth and limit.
 - Windows-only: no macOS or Linux targets planned.
-- Distribution: GitHub Releases. CI builds unsigned NSIS and MSI installers on version tags (`v*`) into a draft release that the maintainer publishes by hand.
+- Updates: checked and downloaded in the background by default, or only on request; installed only when the user restarts into them. Every update is signed with the project's own key.
+- Distribution: GitHub Releases. CI builds NSIS and MSI installers without a Windows certificate on version tags (`v*`) into a draft release that the maintainer publishes by hand. Installed copies see a version only once it is published.
 
 ## Brand Commitments
 
@@ -57,7 +58,7 @@ None. No users, metrics, reviews or benchmarks exist yet; do not claim speed num
 2. **Speed is the feature.** Nothing may delay showing the window or the first results: hydrate icons and previews afterwards.
 3. **One input, many modes.** New capabilities arrive as prefix modes in the same search bar, not as new screens.
 4. **Two languages, both complete.** A feature isn't done until its strings exist in English and Vietnamese.
-5. **Local only.** User data (clipboard, files, config) never leaves the machine. *(Inferred from the code, which makes no network calls; not yet confirmed.)*
+5. **Local only.** User data (clipboard, files, config) never leaves the machine. The only network request is the update check on GitHub, which sends none of it; with updates set to Manual it happens only on request.
 
 ## Accessibility & Inclusion
 

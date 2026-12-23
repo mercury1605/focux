@@ -7,6 +7,7 @@ export interface AppConfig {
     indexDepth: number;
     indexLimit: number;
     launchWithWindows: boolean;
+    autoUpdate: boolean;
     language: LanguageCode;
   };
   shortcut: {
@@ -22,6 +23,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     indexDepth: 6,
     indexLimit: 25000,
     launchWithWindows: false,
+    autoUpdate: true,
     language: "en",
   },
   shortcut: {
@@ -53,6 +55,7 @@ export function normalizeConfig(partial?: Partial<AppConfig> | null): AppConfig 
         typeof v.launchWithWindows === "boolean"
           ? v.launchWithWindows
           : dv.launchWithWindows,
+      autoUpdate: typeof v.autoUpdate === "boolean" ? v.autoUpdate : dv.autoUpdate,
       language: oneOf(v.language, ["en", "vi"], dv.language),
     },
     shortcut: {

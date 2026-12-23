@@ -25,7 +25,11 @@ function keycap(key: string): string {
     .replace("↓", `<img src="${PIXEL_ART.down}" alt="↓" />`);
 }
 
-export function showToast(message: string, kind: "success" | "error" = "success") {
+export function showToast(
+  message: string,
+  kind: "success" | "error" = "success",
+  duration = 1600,
+) {
   document.getElementById("app-toast")?.remove();
 
   const toast = document.createElement("div");
@@ -42,5 +46,5 @@ export function showToast(message: string, kind: "success" | "error" = "success"
   setTimeout(() => {
     toast.classList.remove("show");
     setTimeout(() => toast.remove(), 220);
-  }, 1600);
+  }, duration);
 }

@@ -8,4 +8,5 @@ pub mod icon;
 pub mod index;
 pub mod power;
 pub mod tray;
+pub mod updates;
 pub mod watch;

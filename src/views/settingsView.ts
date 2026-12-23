@@ -17,6 +17,13 @@ import {
   setLaunchWithWindows,
   setTrayLabels,
 } from "../services/commands";
+import {
+  announceUpdate,
+  autoUpdate,
+  checkForUpdate,
+  isUpdateReady,
+  restartToUpdate,
+} from "../services/updates";
 
 const CONFIRM_WINDOW_MS = 3000;
 
@@ -72,6 +79,17 @@ export function getSettingsView(): string {
         <div class="settings-row settings-checkbox-row">
           <label for="launch-with-windows">${t("settings.launchWithWindows", lang)}</label>
           <input id="launch-with-windows" type="checkbox" ${cfg.advanced.launchWithWindows ? "checked" : ""} />
+        </div>
+
+        <div class="settings-row">
+          <label for="auto-update">${t("updates.label", lang)}</label>
+          <div class="settings-inline-actions">
+            <select id="auto-update">
+              <option value="auto" ${cfg.advanced.autoUpdate ? "selected" : ""}>${t("updates.auto", lang)}</option>
+              <option value="manual" ${cfg.advanced.autoUpdate ? "" : "selected"}>${t("updates.manual", lang)}</option>
+            </select>
+            <button id="update-btn" class="settings-action-btn" type="button"></button>
+          </div>
         </div>
 
         <div class="settings-row">
@@ -137,6 +155,7 @@ function collectConfigFromForm(): AppConfig {
       language: field<HTMLSelectElement>("language-select")
         .value as AppConfig["advanced"]["language"],
       launchWithWindows: field("launch-with-windows").checked,
+      autoUpdate: field<HTMLSelectElement>("auto-update").value === "auto",
     },
     shortcut: {
       openSettingsShortcut: field<HTMLSelectElement>("open-settings-shortcut").value,
@@ -156,7 +175,7 @@ async function save(config: AppConfig) {
 /** Puts the config in use into effect outside this page. */
 async function applyConfig() {
   const { indexDepth, indexLimit, launchWithWindows } = loadConfig().advanced;
-  await setTrayLabels(t("tray.open"), t("tray.exit"));
+  await setTrayLabels({ open: t("tray.open"), update: t("updates.restart"), exit: t("tray.exit") });
   await setFolderIndexOptions(indexDepth, indexLimit);
   const applied = await setLaunchWithWindows(launchWithWindows);
   if (applied !== launchWithWindows) {
@@ -224,6 +243,44 @@ export function initSettingsLogic(
   });
 
   let exporting = false;
+  const updateBtn = field("update-btn");
+  // What the button says, not what is known: an automatic check can end while it says "Check for updates".
+  let offersRestart = false;
+  const labelUpdateBtn = () => {
+    offersRestart = isUpdateReady();
+    updateBtn.textContent = t(offersRestart ? "updates.restart" : "updates.check");
+  };
+  labelUpdateBtn();
+
+  field("auto-update").addEventListener("change", async () => {
+    await save(collectConfigFromForm());
+    await autoUpdate();
+    if (!checking) labelUpdateBtn();
+  });
+
+  let checking = false;
+  // The button can turn into "Restart to update" under a double-click or a held Enter.
+  updateBtn.addEventListener("keydown", (e) => {
+    if (e.repeat) e.preventDefault();
+  });
+  updateBtn.addEventListener("click", async (e) => {
+    if (checking || e.detail > 1) return;
+    if (offersRestart) return restartToUpdate();
+    checking = true;
+    updateBtn.textContent = t("updates.checking");
+    try {
+      await checkForUpdate();
+      if (isUpdateReady()) await announceUpdate();
+      else showToast(t("updates.upToDate"));
+    } catch (error) {
+      console.error("Update check failed:", error);
+      showToast(t("updates.checkFailed"), "error");
+    } finally {
+      checking = false;
+      labelUpdateBtn();
+    }
+  });
+
   field("export-config-btn").addEventListener("click", async () => {
     if (exporting) return;
     exporting = true;

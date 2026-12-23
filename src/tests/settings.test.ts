@@ -129,8 +129,8 @@ test("the language select keeps the focus after a change", async () => {
 });
 
 test("the tray menu follows the language, also after import and reset", async () => {
-  const vi = { open: "Mở Focux", exit: "Thoát" };
-  const en = { open: "Open Focux", exit: "Exit" };
+  const vi = { open: "Mở Focux", update: "Khởi động lại để cập nhật", exit: "Thoát" };
+  const en = { open: "Open Focux", update: "Restart to update", exit: "Exit" };
   await change("language-select", "vi");
   expect(argsOf("set_tray_labels_cmd").at(-1)).toEqual(vi);
   await click("settings-reset-btn");
@@ -141,7 +141,7 @@ test("the tray menu follows the language, also after import and reset", async ()
 });
 
 test("startup sends the tray labels in the saved language", () => {
-  expect(startupLabels).toEqual([{ open: "Mở Focux", exit: "Thoát" }]);
+  expect(startupLabels).toEqual([{ open: "Mở Focux", update: "Khởi động lại để cập nhật", exit: "Thoát" }]);
 });
 
 test("the release notes tab follows the language", async () => {

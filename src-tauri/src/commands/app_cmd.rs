@@ -7,6 +7,7 @@ use crate::system::folders::{search_folders, set_folder_index_options};
 use crate::system::icon::get_icon_base64_cached;
 use crate::system::power::run_system_command;
 use crate::system::tray::set_tray_labels;
+use crate::system::updates::{check_update, install_update};
 use std::path::Path;
 use std::process::Command;
 use tauri::{AppHandle, WebviewWindow};
@@ -100,8 +101,23 @@ pub fn export_config_cmd(window: WebviewWindow, config_json: String) -> Result<b
 }
 
 #[tauri::command]
-pub fn set_tray_labels_cmd(app: AppHandle, open: String, exit: String) -> Result<(), String> {
-    set_tray_labels(&app, &open, &exit)
+pub fn set_tray_labels_cmd(
+    app: AppHandle,
+    open: String,
+    update: String,
+    exit: String,
+) -> Result<(), String> {
+    set_tray_labels(&app, &open, &update, &exit)
+}
+
+#[tauri::command]
+pub async fn check_update_cmd(app: AppHandle) -> Result<Option<String>, String> {
+    check_update(&app).await
+}
+
+#[tauri::command]
+pub async fn install_update_cmd(app: AppHandle) -> Result<(), String> {
+    install_update(&app).await
 }
 
 #[tauri::command]

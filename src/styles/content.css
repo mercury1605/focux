@@ -426,6 +426,11 @@
   pointer-events: none;
 }
 
+/* Nothing typed: under the search bar (56px and its edges), not alone at the bottom of an empty window. */
+body:has(#app.collapsed) .app-toast {
+  top: 76px;
+  bottom: auto;
+}
 .app-toast.show {
   opacity: 1;
   transform: translateY(0);
