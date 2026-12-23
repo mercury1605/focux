@@ -124,6 +124,11 @@ export async function saveConfigJson(configJson: string): Promise<void> {
   await invoke<boolean>("save_config_json_cmd", { configJson });
 }
 
+// Opens the "Save as" dialog; false when it is cancelled. Rethrows: the view reports a failed export.
+export async function exportConfig(configJson: string): Promise<boolean> {
+  return await invoke<boolean>("export_config_cmd", { configJson });
+}
+
 // Rethrows, unlike most wrappers here: the view reports a failed system command.
 export async function runSystemCommand(id: string): Promise<void> {
   await invoke("run_system_command_cmd", { id });

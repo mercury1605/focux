@@ -65,6 +65,8 @@ document.addEventListener("keydown", (e) => {
     }
   } else if (e.key === "Escape" && currentView === "settings") {
     e.preventDefault();
+    // Leaving the field applies a number that is still being typed.
+    (document.activeElement as HTMLElement | null)?.blur();
     navigateTo("search");
   }
 });

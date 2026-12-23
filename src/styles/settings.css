@@ -193,8 +193,3 @@
     accent-color: var(--accent);
     justify-self: start;
 }
-/* "Import config" is a <label> styled as a button; keep it out of the muted label style. */
-.settings-row label.settings-action-btn {
-    color: var(--text-color);
-    font-size: 19px;
-}

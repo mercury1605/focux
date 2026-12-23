@@ -4,7 +4,13 @@ export type MessageKey =
   | "settings.title"
   | "settings.tab.advanced"
   | "settings.tab.shortcut"
-  | "settings.save"
+  | "settings.reset"
+  | "settings.resetConfirm"
+  | "settings.resetDone"
+  | "settings.saveFailed"
+  | "settings.exported"
+  | "settings.exportFailed"
+  | "settings.importFailed"
   | "settings.back"
   | "settings.indexDepth"
   | "settings.indexLimit"
@@ -61,15 +67,20 @@ export type MessageKey =
   | "search.previewUnavailable"
   | "search.previewLoading"
   | "search.previewTruncated"
-  | "search.loading"
-  | "settings.saved";
+  | "search.loading";
 
 const messages: Record<LanguageCode, Record<MessageKey, string>> = {
   en: {
     "settings.title": "Settings",
     "settings.tab.advanced": "Advanced",
     "settings.tab.shortcut": "Shortcut",
-    "settings.save": "Save config",
+    "settings.reset": "Reset config to default",
+    "settings.resetConfirm": "Press again to reset",
+    "settings.resetDone": "Settings reset",
+    "settings.saveFailed": "Could not save",
+    "settings.exported": "Config exported",
+    "settings.exportFailed": "Could not export",
+    "settings.importFailed": "Could not import",
     "settings.back": "Back to launcher",
     "settings.indexDepth": "File scan depth",
     "settings.indexLimit": "File scan limit",
@@ -127,13 +138,18 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.previewLoading": "Loading preview...",
     "search.previewTruncated": "(preview truncated)",
     "search.loading": "Loading apps…",
-    "settings.saved": "Settings saved",
   },
   vi: {
     "settings.title": "Cài đặt",
     "settings.tab.advanced": "Nâng cao",
     "settings.tab.shortcut": "Phím tắt",
-    "settings.save": "Lưu cấu hình",
+    "settings.reset": "Đặt lại mặc định",
+    "settings.resetConfirm": "Nhấn lần nữa để đặt lại",
+    "settings.resetDone": "Đã đặt lại cài đặt",
+    "settings.saveFailed": "Không lưu được",
+    "settings.exported": "Đã xuất cấu hình",
+    "settings.exportFailed": "Không xuất được",
+    "settings.importFailed": "Không nhập được",
     "settings.back": "Quay lại launcher",
     "settings.indexDepth": "Độ sâu quét thư mục",
     "settings.indexLimit": "Giới hạn số mục quét",
@@ -191,7 +207,6 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.previewLoading": "Đang tải preview...",
     "search.previewTruncated": "(đã rút gọn)",
     "search.loading": "Đang tải ứng dụng…",
-    "settings.saved": "Đã lưu cài đặt",
   },
 };
 

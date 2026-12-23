@@ -1,6 +1,6 @@
 # Plan: settings, tray icon and `>` commands
-Intent: `intent.md`. No separate spec: the design is the list below. One branch, one commit per numbered item,
-one PR into `develop`. Tests are written first.
+Intent: `intent.md`. No separate spec: the design is the list below. One branch, one PR into
+`develop`, a commit per item (2 to 4 share one: they rewrite the same part of `settingsView.ts`). Tests are written first.
 
 ## Work
 1. **`>` replaces `@s`.** `SYSTEM_SEARCH_PREFIX = ">"` in `constants.ts`; footer hint `[>]` in both languages;
@@ -27,6 +27,7 @@ one PR into `develop`. Tests are written first.
    - The main window is its parent; otherwise the always-on-top window would cover it.
    - Suggested name `focux.config.json`, filter JSON. Toast "Config exported" or "Could not export".
    - A file that cannot be imported gives "Could not import" instead of nothing.
+   - "Import config" becomes a real button: as a label it could not be reached with the keyboard.
 
 5. **Tray icon.** Tauri feature `tray-icon`, new `system/tray.rs`:
    - The app icon with tooltip "Focux"; left-click shows and focuses the window; right-click opens the menu with
@@ -61,7 +62,7 @@ New dependencies: `tauri-plugin-dialog`, `tauri-plugin-single-instance` (both of
   survives `Esc`; reset needs two presses, expires, and ignores a held Enter; import applies; failed save, export
   and import say so; cancelled export stays silent; tray texts follow the language; notes render, are escaped and
   match the version.
-- Rust test: writing the exported file, including a path that cannot be written.
+- No Rust test for the export: apart from the dialog it is one `fs::write`. Checked by hand.
 - `npm run check`, `npm test`, `npm run test:e2e`, the `verifier` agent.
 - By hand in a release build: Save dialog above the window, tray clicks and Exit, second start, launch with
   Windows, keyboard-only pass through Settings.

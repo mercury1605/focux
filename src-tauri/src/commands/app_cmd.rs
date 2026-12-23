@@ -8,8 +8,9 @@ use crate::system::icon::get_icon_base64_cached;
 use crate::system::power::run_system_command;
 use std::path::Path;
 use std::process::Command;
-use tauri::AppHandle;
+use tauri::{AppHandle, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
+use tauri_plugin_dialog::DialogExt;
 
 #[tauri::command]
 pub fn fetch_apps() -> Result<Vec<AppInfo>, String> {
@@ -75,6 +76,26 @@ pub fn save_config_json_cmd(app: AppHandle, config_json: String) -> Result<bool,
 #[tauri::command]
 pub fn load_config_json_cmd(app: AppHandle) -> Result<Option<String>, String> {
     load_config_json(&app)
+}
+
+/// Asks where to save the config. `false`: cancelled.
+// `async`: the blocking dialog must not run on the main thread.
+#[tauri::command(async)]
+pub fn export_config_cmd(window: WebviewWindow, config_json: String) -> Result<bool, String> {
+    let chosen = window
+        .dialog()
+        .file()
+        // Without a parent, the always-on-top window covers the dialog.
+        .set_parent(&window)
+        .set_file_name("focux.config.json")
+        .add_filter("JSON", &["json"])
+        .blocking_save_file();
+    let Some(file) = chosen else {
+        return Ok(false);
+    };
+    let path = file.into_path().map_err(|e| e.to_string())?;
+    std::fs::write(path, config_json).map_err(|e| e.to_string())?;
+    Ok(true)
 }
 
 #[tauri::command]
