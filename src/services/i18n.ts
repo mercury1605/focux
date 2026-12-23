@@ -4,7 +4,13 @@ export type MessageKey =
   | "settings.title"
   | "settings.tab.advanced"
   | "settings.tab.shortcut"
-  | "settings.save"
+  | "settings.reset"
+  | "settings.resetConfirm"
+  | "settings.resetDone"
+  | "settings.saveFailed"
+  | "settings.exported"
+  | "settings.exportFailed"
+  | "settings.importFailed"
   | "settings.back"
   | "settings.indexDepth"
   | "settings.indexLimit"
@@ -62,14 +68,22 @@ export type MessageKey =
   | "search.previewLoading"
   | "search.previewTruncated"
   | "search.loading"
-  | "settings.saved";
+  | "tray.open"
+  | "tray.exit"
+  | "settings.tab.notes";
 
 const messages: Record<LanguageCode, Record<MessageKey, string>> = {
   en: {
     "settings.title": "Settings",
     "settings.tab.advanced": "Advanced",
     "settings.tab.shortcut": "Shortcut",
-    "settings.save": "Save config",
+    "settings.reset": "Reset config to default",
+    "settings.resetConfirm": "Press again to reset",
+    "settings.resetDone": "Settings reset",
+    "settings.saveFailed": "Could not save",
+    "settings.exported": "Config exported",
+    "settings.exportFailed": "Could not export",
+    "settings.importFailed": "Could not import",
     "settings.back": "Back to launcher",
     "settings.indexDepth": "File scan depth",
     "settings.indexLimit": "File scan limit",
@@ -93,7 +107,7 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.placeholder.clipboard": "Search clipboard history...",
     "search.placeholder.folders": "Search folders...",
     "search.placeholder.files": "Search files...  (! for full scan)",
-    "search.tips.apps": "[↑↓] navigate  [Enter] open  [@c] clipboard  [@d] folders  [@f] files  [@s] system  [=] calculate",
+    "search.tips.apps": "[↑↓] navigate  [Enter] open  [@c] clipboard  [@d] folders  [@f] files  [>] system  [=] calculate",
     "search.tips.clipboard": "[↑↓] navigate  [Enter] [Ctrl+C] copy  [Ctrl+D] delete",
     "search.tips.folders": "[↑↓] navigate  [Enter] open folder",
     "search.tips.files": "[↑↓] navigate  [Enter] open  [!] prefix for full drive scan",
@@ -127,13 +141,21 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.previewLoading": "Loading preview...",
     "search.previewTruncated": "(preview truncated)",
     "search.loading": "Loading apps…",
-    "settings.saved": "Settings saved",
+    "tray.open": "Open Focux",
+    "tray.exit": "Exit",
+    "settings.tab.notes": "Release notes",
   },
   vi: {
     "settings.title": "Cài đặt",
     "settings.tab.advanced": "Nâng cao",
     "settings.tab.shortcut": "Phím tắt",
-    "settings.save": "Lưu cấu hình",
+    "settings.reset": "Đặt lại mặc định",
+    "settings.resetConfirm": "Nhấn lần nữa để đặt lại",
+    "settings.resetDone": "Đã đặt lại cài đặt",
+    "settings.saveFailed": "Không lưu được",
+    "settings.exported": "Đã xuất cấu hình",
+    "settings.exportFailed": "Không xuất được",
+    "settings.importFailed": "Không nhập được",
     "settings.back": "Quay lại launcher",
     "settings.indexDepth": "Độ sâu quét thư mục",
     "settings.indexLimit": "Giới hạn số mục quét",
@@ -157,7 +179,7 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.placeholder.clipboard": "Tìm trong lịch sử clipboard...",
     "search.placeholder.folders": "Tìm kiếm thư mục...",
     "search.placeholder.files": "Tìm kiếm tệp...  (! để quét toàn bộ)",
-    "search.tips.apps": "[↑↓] chọn  [Enter] mở  [@c] clipboard  [@d] thư mục  [@f] tệp  [@s] hệ thống  [=] tính toán",
+    "search.tips.apps": "[↑↓] chọn  [Enter] mở  [@c] clipboard  [@d] thư mục  [@f] tệp  [>] hệ thống  [=] tính toán",
     "search.tips.clipboard": "[↑↓] chọn  [Enter] [Ctrl+C] sao chép  [Ctrl+D] xóa",
     "search.tips.folders": "[↑↓] chọn  [Enter] mở thư mục",
     "search.tips.files": "[↑↓] chọn  [Enter] mở  [!] để quét toàn bộ ổ đĩa",
@@ -191,7 +213,9 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.previewLoading": "Đang tải preview...",
     "search.previewTruncated": "(đã rút gọn)",
     "search.loading": "Đang tải ứng dụng…",
-    "settings.saved": "Đã lưu cài đặt",
+    "tray.open": "Mở Focux",
+    "tray.exit": "Thoát",
+    "settings.tab.notes": "Có gì mới",
   },
 };
 

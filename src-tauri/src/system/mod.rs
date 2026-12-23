@@ -7,4 +7,5 @@ pub mod folders;
 pub mod icon;
 pub mod index;
 pub mod power;
+pub mod tray;
 pub mod watch;

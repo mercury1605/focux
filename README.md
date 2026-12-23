@@ -16,7 +16,7 @@ Download the installer (`-setup.exe` or `.msi`) from the [latest release](https:
 | `@f` | Files, with text and image preview | Opens the file |
 | `@d` | Folders | Opens the folder |
 | `@c` | Clipboard history (text and images) | Copies the entry again |
-| `@s` | System commands | Runs the command |
+| `>` | System commands | Runs the command |
 | `=` | Calculator | Copies the result |
 
 - **Apps:** fuzzy matching. Apps you launch often and recently rank higher.
@@ -41,8 +41,15 @@ Download the installer (`-setup.exe` or `.msi`) from the [latest release](https:
 
 - **Advanced:** config import/export, index depth and limit, language (English / Vietnamese), launch with Windows, settings shortcut.
 - **Shortcut:** key guide.
+- **Release notes:** what changed in this version.
+
+Changes apply at once. "Reset config to default" restores every setting; clipboard history and app ranking are kept.
 
 Config is stored in the app data directory (`com.nguyen.focux`).
+
+## Notification Area
+
+Focux keeps running after it hides. Left-click its icon to open it; right-click for Open and Exit. Windows 11 may put the icon behind `^`; drag it out to keep it visible.
 
 ## Development
 
@@ -62,10 +69,11 @@ src/                 TypeScript frontend
   components/        search bar, result list
   services/          Tauri calls, config, i18n, usage ranking
   utils/             calculator, constants, helpers
+  releaseNotes/      notes of the current version, English and Vietnamese
   tests/             Vitest tests
 src-tauri/src/       Rust backend
   commands/          Tauri command layer
-  system/            apps, files, folders, clipboard, icons, power, config, file watcher
+  system/            apps, files, folders, clipboard, icons, power, config, tray icon, file watcher
 ```
 
 See [AGENTS.md](AGENTS.md) for architecture and conventions, and [intent/](intent/README.md) for the change workflow.

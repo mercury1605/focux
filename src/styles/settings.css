@@ -23,7 +23,7 @@
 
 .settings-tabs {
     display: grid;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
+    grid-template-columns: repeat(3, minmax(0, 1fr));
     gap: 12px;
     margin-bottom: 12px;
     width: 100%;
@@ -183,18 +183,43 @@
     background: var(--panel-hover);
 }
 
-.settings-action-btn.primary {
-    --frame: var(--accent);
-    background: var(--accent);
-    color: var(--on-accent);
-}
-
 .settings-row input[type="checkbox"] {
     accent-color: var(--accent);
     justify-self: start;
 }
-/* "Import config" is a <label> styled as a button; keep it out of the muted label style. */
-.settings-row label.settings-action-btn {
-    color: var(--text-color);
-    font-size: 19px;
+
+.release-notes {
+    font-size: 0.83rem;
+    line-height: 1.5;
+}
+
+.release-notes h2,
+.release-notes h3 {
+    margin: 0 0 6px;
+    font-family: var(--font-pixel);
+    font-weight: 400;
+    line-height: 1;
+}
+
+.release-notes h2 {
+    font-size: 26px;
+}
+
+.release-notes h3 {
+    margin-top: 16px;
+    font-size: 21px;
+}
+
+.release-notes p,
+.release-notes ul {
+    margin: 0 0 6px;
+}
+
+.release-notes ul {
+    padding-left: 18px;
+}
+
+.release-notes code {
+    font-family: var(--font-mono);
+    font-size: 0.78rem;
 }

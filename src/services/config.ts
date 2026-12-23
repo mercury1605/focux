@@ -117,13 +117,13 @@ export async function saveConfig(config: AppConfig): Promise<void> {
   await saveConfigJson(json);
 }
 
-export async function importConfigJson(
-  jsonContent: string,
-): Promise<AppConfig> {
-  const parsed = JSON.parse(jsonContent) as Partial<AppConfig>;
-  const normalized = normalizeConfig(parsed);
-  await saveConfig(normalized);
-  return normalized;
+/** Throws when the text is not JSON or has no Focux setting in it: defaults would replace every setting. */
+export function parseConfigJson(jsonContent: string): AppConfig {
+  const parsed = JSON.parse(jsonContent) as Partial<AppConfig> | null;
+  const found = { ...parsed?.advanced, ...parsed?.shortcut };
+  const known = { ...DEFAULT_CONFIG.advanced, ...DEFAULT_CONFIG.shortcut };
+  if (!Object.keys(known).some((key) => key in found)) throw new Error("not a Focux config");
+  return normalizeConfig(parsed);
 }
 
 export function exportConfigJson(): string {

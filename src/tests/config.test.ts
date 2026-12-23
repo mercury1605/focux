@@ -5,7 +5,8 @@ import { invoke, mockBackend } from "./setup";
 const {
   DEFAULT_CONFIG,
   eventMatchesShortcut,
-  importConfigJson,
+  parseConfigJson,
+  saveConfig,
   initConfigStorage,
   loadConfig,
   normalizeConfig,
@@ -75,14 +76,14 @@ test.each([[null], ["text"], [5], [{ advanced: null }]])(
 );
 
 test("importing an unknown language keeps the UI translatable", async () => {
-  await importConfigJson('{"advanced":{"language":"fr"}}');
+  await saveConfig(parseConfigJson('{"advanced":{"language":"fr"}}'));
   expect(t("settings.title", getCurrentLanguage())).toBe("Settings");
   const saved = invoke.mock.calls.find(([c]) => c === "save_config_json_cmd")!;
   expect(JSON.parse(saved[1].configJson).advanced.language).toBe("en");
 });
 
-test("malformed import rejects without saving", async () => {
-  await expect(importConfigJson("{")).rejects.toThrow(SyntaxError);
+test("malformed import throws without saving", () => {
+  expect(() => parseConfigJson("{")).toThrow(SyntaxError);
   expect(invoke).not.toHaveBeenCalled();
 });
 
