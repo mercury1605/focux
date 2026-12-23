@@ -6,7 +6,7 @@ export const FOLDER_SEARCH_PREFIX = "@d";
 export const CLIPBOARD_SEARCH_PREFIX = "@c";
 export const FILE_SEARCH_PREFIX = "@f";
 export const CALC_PREFIX = "=";
-export const SYSTEM_SEARCH_PREFIX = "@s";
+export const SYSTEM_SEARCH_PREFIX = ">";
 
 // Chiều cao thanh search
 export const SEARCH_BAR_HEIGHT = 56;

@@ -102,7 +102,7 @@ export async function setLaunchWithWindows(enabled: boolean): Promise<boolean> {
     return await invoke<boolean>("set_launch_with_windows_cmd", { enabled });
   } catch (error) {
     console.error("Failed to set launch with windows:", error);
-    return false;
+    return await getLaunchWithWindows();
   }
 }
 
@@ -122,6 +122,29 @@ export async function loadConfigJson(): Promise<string | null> {
 
 export async function saveConfigJson(configJson: string): Promise<void> {
   await invoke<boolean>("save_config_json_cmd", { configJson });
+}
+
+// Opens the "Save as" dialog; false when it is cancelled. Rethrows: the view reports a failed export.
+export async function exportConfig(configJson: string): Promise<boolean> {
+  return await invoke<boolean>("export_config_cmd", { configJson });
+}
+
+export async function setTrayLabels(labels: { open: string; update: string; exit: string }): Promise<void> {
+  try {
+    await invoke("set_tray_labels_cmd", labels);
+  } catch (error) {
+    console.error("Failed to set the tray labels:", error);
+  }
+}
+
+// Looks for a newer version and downloads it: the version that is ready, or null. Rethrows: updates.ts reports it.
+export async function checkUpdate(): Promise<string | null> {
+  return await invoke<string | null>("check_update_cmd");
+}
+
+// Ends the app on success. Rethrows: updates.ts reports a failure.
+export async function installUpdate(): Promise<void> {
+  await invoke("install_update_cmd");
 }
 
 // Rethrows, unlike most wrappers here: the view reports a failed system command.

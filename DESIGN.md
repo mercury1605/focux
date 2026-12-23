@@ -114,12 +114,6 @@ components:
     typography: "{typography.button}"
     rounded: "{rounded.none}"
     padding: "8px 12px"
-  button-primary:
-    backgroundColor: "{colors.cobalt}"
-    textColor: "{colors.paper}"
-    typography: "{typography.button}"
-    rounded: "{rounded.none}"
-    padding: "8px 12px"
   button-danger:
     backgroundColor: "{colors.rose-wash}"
     textColor: "{colors.rose}"
@@ -164,7 +158,7 @@ There is one look: light, opaque, with no themes and no appearance settings.
 Pale blues and white, navy ink, one strong blue, and two small accents. All values live in `src/styles/variables.css`; the names below map to its variables.
 
 ### Primary
-- **Cobalt** (`--accent`): the selected row, the active tab, the primary button, the focused search bar, focus outlines, the caret, the speech bubble's frame. Text on it is Paper (`--on-accent`).
+- **Cobalt** (`--accent`): the selected row, the active tab, the focused search bar, focus outlines, the caret, the speech bubble's frame. Text on it is Paper (`--on-accent`).
 
 ### Secondary
 - **Butter** (`--mode-color`): the mode tag and selected text. Nothing else.
@@ -199,14 +193,14 @@ Pale blues and white, navy ink, one strong blue, and two small accents. All valu
 
 ### Hierarchy
 - **Headline** (32px): the item name in the preview, clamped to two lines, and the Settings title.
-- **Message** (26px): the line under the phone when nothing is found.
+- **Message** (26px): the line under the phone when nothing is found, and the release notes title.
 - **Input** (24px): the search bar.
-- **Title** (21px): row titles, on one line.
+- **Title** (21px): row titles, on one line, and release notes headings.
 - **Badge** (20px): the mode tag, in capitals.
 - **Button** (19px): buttons and tabs.
 - **Hint** (18px) and **Key** (17px): the footer.
 - **Reading** (600, 14px): clipboard titles in the list.
-- **Label** (0.72rem): the kind in list rows; the preview's kind, size and character count, and the toast, are 12px. **Form** (0.83rem): Settings labels. **Credit** (11px): the footer credit.
+- **Label** (0.72rem): the kind in list rows; the preview's kind, size and character count, and the toast, are 12px. **Form** (0.83rem): Settings labels and release notes text, in the reading font. **Credit** (11px): the footer credit.
 - **Mono** (0.72–0.78rem): paths, file contents, clipboard text.
 
 ### Named Rules
@@ -265,7 +259,8 @@ All art is original. Do not add third-party characters, logos or icons.
 - Below: the number of characters on the left (none for an image), Delete on the right. The name is not repeated.
 
 ### Buttons and tabs
-- **Secondary:** Paper with a Casing frame; Ice on hover. **Primary and active tab:** solid Cobalt.
+- **Secondary:** Paper with a Casing frame; Ice on hover. **Active tab:** solid Cobalt.
+- **Confirm:** Reset config changes its own label to ask for a second press and goes back after 3 seconds.
 - **Danger:** Rose on Rose Wash with a Rose frame.
 - **Focus:** a 2px Cobalt outline, 4px out, so it clears the frame.
 
@@ -277,7 +272,7 @@ All art is original. Do not add third-party characters, logos or icons.
 - The sad flip phone with one line below it, centred, without panes. Its image has an empty `alt`; the text carries the message.
 
 ### Toast
-- Bottom right above the footer: Paper with a Cobalt frame, or Rose on Rose Wash for errors. A small filled tile holds a line-drawn tick or cross, not pixel art. Fades in and rises 6px in 0.2s.
+- Bottom right above the footer, or right under the search bar while nothing is typed: Paper with a Cobalt frame, or Rose on Rose Wash for errors. A small filled tile holds a line-drawn tick or cross, not pixel art. Fades in and rises 6px in 0.2s. An update that is ready stays 5 seconds, everything else 1.6.
 
 ### High contrast
 - Windows high-contrast mode removes box shadows, so frames become real borders and the selection an outline. Pixel art keeps a light backing, and the caller screen keeps its colours because it holds no text.

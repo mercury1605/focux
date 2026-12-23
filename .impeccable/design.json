@@ -255,18 +255,10 @@
       "css": ".ds-rows{width:290px;margin:2px;padding:6px;background:#ffffff;box-shadow:0 -2px 0 #a9c8f7,0 2px 0 #a9c8f7,-2px 0 0 #a9c8f7,2px 0 0 #a9c8f7}.ds-row{display:flex;align-items:center;gap:12px;margin:2px;padding:7px 10px;color:#1c2c6e}.ds-row:hover{background:#eaf4ff}.ds-row-active,.ds-row-active:hover{background:#2b57e8;color:#ffffff;box-shadow:0 -2px 0 #2b57e8,0 2px 0 #2b57e8,-2px 0 0 #2b57e8,2px 0 0 #2b57e8}.ds-ico{width:32px;height:32px;display:grid;place-items:center}.ds-row-active .ds-ico{background:#ffffff;outline:2px solid #ffffff}.ds-row-title{font:21px/1.1 VT323,\"Segoe UI\",sans-serif}.ds-row-kind{font:.72rem/1.4 \"Segoe UI\",sans-serif;color:#4a5b94}.ds-row-active .ds-row-kind{color:#ffffff}"
     },
     {
-      "name": "Primary Button",
-      "kind": "button",
-      "refersTo": "button-primary",
-      "description": "The save action in Settings.",
-      "html": "<button class=\"ds-btn-primary\">Save config</button>",
-      "css": ".ds-btn-primary{font:19px/1 VT323,\"Segoe UI\",sans-serif;padding:8px 12px;margin:2px;border:0;color:#ffffff;background:#2b57e8;box-shadow:0 -2px 0 #2b57e8,0 2px 0 #2b57e8,-2px 0 0 #2b57e8,2px 0 0 #2b57e8;cursor:pointer}.ds-btn-primary:hover{background:#2b57e8}.ds-btn-primary:focus-visible{outline:2px solid #2b57e8;outline-offset:4px}"
-    },
-    {
       "name": "Secondary Button",
       "kind": "button",
       "refersTo": "button-secondary",
-      "description": "Neutral actions: back, export, import.",
+      "description": "Every button in Settings: reset, back, export, import.",
       "html": "<button class=\"ds-btn\">Back to launcher</button>",
       "css": ".ds-btn{font:19px/1 VT323,\"Segoe UI\",sans-serif;padding:8px 12px;margin:2px;border:0;color:#1c2c6e;background:#ffffff;box-shadow:0 -2px 0 #5f8bee,0 2px 0 #5f8bee,-2px 0 0 #5f8bee,2px 0 0 #5f8bee;cursor:pointer}.ds-btn:hover{background:#eaf4ff}.ds-btn:focus-visible{outline:2px solid #2b57e8;outline-offset:4px}"
     },

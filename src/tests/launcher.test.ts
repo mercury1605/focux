@@ -1,6 +1,6 @@
 // @vitest-environment jsdom
 import { afterEach, beforeEach, expect, test, vi } from "vitest";
-import { clip, hide, invoke, mockBackend, onFocusChanged, setSize } from "./setup";
+import { clip, hide, isFocused, invoke, mockBackend, onFocusChanged, setSize } from "./setup";
 import { USAGE_KEY } from "../services/usage";
 import { renderTips } from "../utils/html";
 import { PIXEL_ART } from "../utils/pixelArt";
@@ -88,7 +88,7 @@ test("Settings opens on Advanced and has no appearance controls", async () => {
   await press("s", { ctrlKey: true });
   const activeTab = document.querySelector<HTMLElement>(".settings-tab.active");
   expect(activeTab?.dataset.tab).toBe("advanced");
-  expect(document.querySelectorAll(".settings-tab")).toHaveLength(2);
+  expect(document.querySelectorAll(".settings-tab")).toHaveLength(3);
   expect(
     document.querySelector('input[type="range"], #theme-select, #bg-image-file, #app-font-file'),
   ).toBeNull();
@@ -313,7 +313,7 @@ test("each kind without its own icon gets its pixel icon", async () => {
   const icon = () => document.querySelector(".result-icon")?.getAttribute("src");
   await type("@c");
   expect(icon()).toBe(PIXEL_ART.clipboard);
-  await type("@s");
+  await type(">");
   expect(icon()).toBe(PIXEL_ART.system);
   await type("= 1 + 1");
   expect(icon()).toBe(PIXEL_ART.calc);
@@ -356,7 +356,7 @@ test("the mode tag shows the icon of the mode", async () => {
   await type("a");
   expect(icon()?.getAttribute("src")).toBe(PIXEL_ART.app);
   expect(icon()?.getAttribute("alt")).toBe("");
-  await type("@s");
+  await type(">");
   expect(icon()?.getAttribute("src")).toBe(PIXEL_ART.system);
 });
 
@@ -553,23 +553,27 @@ test("an incomplete calculation shows no result", async () => {
 
 const toast = () => document.getElementById("app-toast")?.textContent;
 
-test("@s lists the system commands and filters them", async () => {
-  await type("@s");
+test("> lists the system commands and filters them", async () => {
+  await type(">");
   expect(titles()).toEqual(["Lock", "Sleep", "Restart", "Shut down", "Sign out", "Empty Recycle Bin"]);
   expect(document.getElementById("mode-badge")?.textContent).toBe("SYSTEM");
-  await type("@s lo");
+  await type(">lo");
   expect(titles()).toEqual(["Lock"]);
+  await type("> lo");
+  expect(titles()).toEqual(["Lock"]);
+  await type("@s");
+  expect(document.getElementById("mode-badge")?.textContent).toBe("APP");
 });
 
 test("Lock runs on one Enter and hides the launcher", async () => {
-  await type("@s lock");
+  await type(">lock");
   await press("Enter");
   expect(argsOf("run_system_command_cmd")).toEqual([{ id: "lock" }]);
   expect(hide).toHaveBeenCalledOnce();
 });
 
 test("Restart runs only after a second Enter", async () => {
-  await type("@s restart");
+  await type(">restart");
   await press("Enter");
   expect(argsOf("run_system_command_cmd")).toEqual([]);
   expect(toast()).toBe("Press Enter again to confirm");
@@ -580,14 +584,14 @@ test("Restart runs only after a second Enter", async () => {
 });
 
 test("a held Enter does not confirm", async () => {
-  await type("@s shut");
+  await type(">shut");
   await press("Enter");
   await press("Enter", { repeat: true });
   expect(argsOf("run_system_command_cmd")).toEqual([]);
 });
 
 test("moving the selection disarms the command", async () => {
-  await type("@s");
+  await type(">");
   await press("ArrowDown");
   await press("ArrowDown"); // Restart
   await press("Enter");
@@ -598,7 +602,7 @@ test("moving the selection disarms the command", async () => {
 });
 
 test("the confirmation expires after 3 seconds", async () => {
-  await type("@s sign");
+  await type(">sign");
   await press("Enter");
   await vi.advanceTimersByTimeAsync(3000);
   await press("Enter");
@@ -609,7 +613,7 @@ test("the confirmation expires after 3 seconds", async () => {
 test("a failed command shows a toast and keeps the launcher open", async () => {
   mockBackend({ ...backend, run_system_command_cmd: new Error("denied") });
   vi.spyOn(console, "error").mockImplementation(() => {});
-  await type("@s empty");
+  await type(">empty");
   await press("Enter");
   await press("Enter");
   expect(argsOf("run_system_command_cmd")).toEqual([{ id: "empty-recycle-bin" }]);
@@ -710,6 +714,15 @@ test("losing focus resets and hides the launcher", async () => {
   expect(hide).toHaveBeenCalledOnce();
   expect(input().value).toBe("");
   expect(collapsed()).toBe(true);
+});
+
+test("a focus loss reported while the window still has the focus does not hide", async () => {
+  await type("notepad");
+  isFocused.mockResolvedValueOnce(true);
+  focusChanged({ payload: false });
+  await flush();
+  expect(hide).not.toHaveBeenCalled();
+  expect(input().value).toBe("notepad");
 });
 
 test("losing focus in settings does not hide", async () => {

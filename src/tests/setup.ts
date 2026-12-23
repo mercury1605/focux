@@ -6,6 +6,10 @@ export const invoke = vi.fn();
 export const hide = vi.fn(async () => {});
 export const setSize = vi.fn(async () => {});
 export const onFocusChanged = vi.fn();
+export const isFocused = vi.fn(async () => false);
+export const isVisible = vi.fn(async () => true);
+export const isMinimized = vi.fn(async () => false);
+export const listen = vi.fn(async (_event: string, _handler: () => void) => () => {});
 
 export function clip(id: string, text: string): AppInfo {
   return {
@@ -29,6 +33,7 @@ export function mockBackend(handlers: Record<string, unknown>) {
 }
 
 vi.mock("@tauri-apps/api/core", () => ({ invoke }));
+vi.mock("@tauri-apps/api/event", () => ({ listen }));
 vi.mock("@tauri-apps/api/window", () => ({
   getCurrentWindow: () => ({
     hide,
@@ -36,6 +41,9 @@ vi.mock("@tauri-apps/api/window", () => ({
     setResizable: vi.fn(),
     setSize,
     onFocusChanged,
+    isFocused,
+    isVisible,
+    isMinimized,
   }),
 }));
 

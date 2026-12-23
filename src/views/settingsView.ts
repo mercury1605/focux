@@ -1,18 +1,31 @@
 // src/views/settingsView.ts
 import {
   AppConfig,
+  DEFAULT_CONFIG,
   exportConfigJson,
-  importConfigJson,
   loadConfig,
+  parseConfigJson,
   saveConfig,
 } from "../services/config";
 import { t } from "../services/i18n";
+import { RELEASE_NOTES, renderNotes } from "../releaseNotes";
 import { showToast } from "../utils/html";
 import {
+  exportConfig,
   getLaunchWithWindows,
   setFolderIndexOptions,
   setLaunchWithWindows,
+  setTrayLabels,
 } from "../services/commands";
+import {
+  announceUpdate,
+  autoUpdate,
+  checkForUpdate,
+  isUpdateReady,
+  restartToUpdate,
+} from "../services/updates";
+
+const CONFIRM_WINDOW_MS = 3000;
 
 export function getSettingsView(): string {
   const cfg = loadConfig();
@@ -23,7 +36,7 @@ export function getSettingsView(): string {
       <div class="settings-header">
         <div class="settings-title">${t("settings.title", lang)}</div>
         <div class="settings-actions-top">
-          <button id="settings-save-btn" class="settings-action-btn primary" type="button">${t("settings.save", lang)}</button>
+          <button id="settings-reset-btn" class="settings-action-btn" type="button">${t("settings.reset", lang)}</button>
           <button id="settings-back-btn" class="settings-action-btn" type="button">${t("settings.back", lang)}</button>
         </div>
       </div>
@@ -31,6 +44,7 @@ export function getSettingsView(): string {
       <div class="settings-tabs" role="tablist">
         <button class="settings-tab active" type="button" role="tab" aria-selected="true" aria-controls="settings-tab-advanced" data-tab="advanced">${t("settings.tab.advanced", lang)}</button>
         <button class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="settings-tab-shortcut" data-tab="shortcut">${t("settings.tab.shortcut", lang)}</button>
+        <button class="settings-tab" type="button" role="tab" aria-selected="false" aria-controls="settings-tab-notes" data-tab="notes">${t("settings.tab.notes", lang)}</button>
       </div>
 
       <div class="settings-panel active" id="settings-tab-advanced" role="tabpanel">
@@ -38,7 +52,7 @@ export function getSettingsView(): string {
           <label>${t("settings.configFile", lang)}</label>
           <div class="settings-inline-actions">
             <button id="export-config-btn" class="settings-action-btn" type="button">${t("settings.exportConfig", lang)}</button>
-            <label for="import-config-file" class="settings-action-btn">${t("settings.importConfig", lang)}</label>
+            <button id="import-config-btn" class="settings-action-btn" type="button">${t("settings.importConfig", lang)}</button>
             <input id="import-config-file" type="file" accept=".json,application/json" class="settings-import-hidden" />
           </div>
           <span></span>
@@ -68,6 +82,17 @@ export function getSettingsView(): string {
         </div>
 
         <div class="settings-row">
+          <label for="auto-update">${t("updates.label", lang)}</label>
+          <div class="settings-inline-actions">
+            <select id="auto-update">
+              <option value="auto" ${cfg.advanced.autoUpdate ? "selected" : ""}>${t("updates.auto", lang)}</option>
+              <option value="manual" ${cfg.advanced.autoUpdate ? "" : "selected"}>${t("updates.manual", lang)}</option>
+            </select>
+            <button id="update-btn" class="settings-action-btn" type="button"></button>
+          </div>
+        </div>
+
+        <div class="settings-row">
           <label for="open-settings-shortcut">${t("settings.openSettingsShortcut", lang)}</label>
           <select id="open-settings-shortcut">
             <option value="Ctrl+S" ${cfg.shortcut.openSettingsShortcut === "Ctrl+S" ? "selected" : ""}>Ctrl + S</option>
@@ -83,7 +108,7 @@ export function getSettingsView(): string {
           <div class="shortcut-desc">${t("shortcut.toggleLauncher", lang)}</div>
         </div>
         <div class="shortcut-guide-item">
-          <div class="shortcut-key">${cfg.shortcut.openSettingsShortcut}</div>
+          <div class="shortcut-key" id="settings-shortcut-key">${cfg.shortcut.openSettingsShortcut}</div>
           <div class="shortcut-desc">${t("shortcut.openSettings", lang)}</div>
         </div>
         <div class="shortcut-guide-item">
@@ -104,76 +129,78 @@ export function getSettingsView(): string {
         </div>
       </div>
 
+      <div class="settings-panel release-notes" id="settings-tab-notes" role="tabpanel" tabindex="0">
+        ${renderNotes(RELEASE_NOTES[lang])}
+      </div>
+
     </div>
   `;
 }
 
-function getNumberInputValue(id: string, fallback: number): number {
-  const el = document.getElementById(id) as HTMLInputElement | null;
-  if (!el) return fallback;
-  const v = Number(el.value);
-  return Number.isFinite(v) ? v : fallback;
-}
+const field = <T extends HTMLElement = HTMLInputElement>(id: string) =>
+  document.getElementById(id) as T;
 
-function collectConfigFromForm(previous: AppConfig): AppConfig {
-  const openSettingsShortcut =
-    (
-      document.getElementById(
-        "open-settings-shortcut",
-      ) as HTMLSelectElement | null
-    )?.value ?? previous.shortcut.openSettingsShortcut;
-
-  const language =
-    ((document.getElementById("language-select") as HTMLSelectElement | null)
-      ?.value as AppConfig["advanced"]["language"]) ??
-    previous.advanced.language;
+function collectConfigFromForm(): AppConfig {
+  const { advanced } = loadConfig();
+  // An empty field has no number: keep the value in use.
+  const number = (id: string, fallback: number) => {
+    const value = field(id).valueAsNumber;
+    return Number.isNaN(value) ? fallback : value;
+  };
 
   return {
     advanced: {
-      indexDepth: getNumberInputValue(
-        "index-depth",
-        previous.advanced.indexDepth,
-      ),
-      indexLimit: getNumberInputValue(
-        "index-limit",
-        previous.advanced.indexLimit,
-      ),
-      language,
-      launchWithWindows:
-        (
-          document.getElementById(
-            "launch-with-windows",
-          ) as HTMLInputElement | null
-        )?.checked ?? previous.advanced.launchWithWindows,
+      indexDepth: number("index-depth", advanced.indexDepth),
+      indexLimit: number("index-limit", advanced.indexLimit),
+      language: field<HTMLSelectElement>("language-select")
+        .value as AppConfig["advanced"]["language"],
+      launchWithWindows: field("launch-with-windows").checked,
+      autoUpdate: field<HTMLSelectElement>("auto-update").value === "auto",
     },
     shortcut: {
-      openSettingsShortcut,
+      openSettingsShortcut: field<HTMLSelectElement>("open-settings-shortcut").value,
     },
   };
+}
+
+async function save(config: AppConfig) {
+  try {
+    await saveConfig(config);
+  } catch (error) {
+    console.error("Failed to save config:", error);
+    showToast(t("settings.saveFailed"), "error");
+  }
+}
+
+/** Puts the config in use into effect outside this page. */
+async function applyConfig() {
+  const { indexDepth, indexLimit, launchWithWindows } = loadConfig().advanced;
+  await setTrayLabels({ open: t("tray.open"), update: t("updates.restart"), exit: t("tray.exit") });
+  await setFolderIndexOptions(indexDepth, indexLimit);
+  const applied = await setLaunchWithWindows(launchWithWindows);
+  if (applied !== launchWithWindows) {
+    // Read again: another setting can have changed in the meantime.
+    const config = loadConfig();
+    await save({ ...config, advanced: { ...config.advanced, launchWithWindows: applied } });
+  }
 }
 
 export function initSettingsLogic(
   navigate: (view: "search" | "settings") => void,
 ) {
-  let working = loadConfig();
+  const root = field("app");
+  // Draws the page again with new values, unless the user has left it meanwhile.
+  const redraw = (focusId: string) => {
+    if (!root.isConnected) return;
+    const tab = document.querySelector<HTMLElement>(".settings-tab.active")?.dataset.tab;
+    navigate("settings");
+    document.querySelector<HTMLElement>(`[data-tab="${tab}"]`)?.click();
+    field(focusId).focus();
+  };
 
-  void (async () => {
-    const isEnabled = await getLaunchWithWindows();
-    working = {
-      ...working,
-      advanced: {
-        ...working.advanced,
-        launchWithWindows: isEnabled,
-      },
-    };
-
-    const launchCheckbox = document.getElementById(
-      "launch-with-windows",
-    ) as HTMLInputElement | null;
-    if (launchCheckbox) {
-      launchCheckbox.checked = isEnabled;
-    }
-  })();
+  void getLaunchWithWindows().then((enabled) => {
+    if (root.isConnected) field("launch-with-windows").checked = enabled;
+  });
 
   const tabButtons = Array.from(document.querySelectorAll(".settings-tab"));
   const tabPanels = Array.from(document.querySelectorAll(".settings-panel"));
@@ -192,68 +219,124 @@ export function initSettingsLogic(
     });
   });
 
-  const languageSelect = document.getElementById(
-    "language-select",
-  ) as HTMLSelectElement | null;
-  languageSelect?.addEventListener("change", async () => {
-    working = collectConfigFromForm(working);
-    await saveConfig(working);
-    navigate("settings");
+  // "change" fires when a number field is left or Enter is pressed, not per key: a new limit starts a new scan.
+  for (const id of ["index-depth", "index-limit", "launch-with-windows", "open-settings-shortcut"]) {
+    field(id).addEventListener("change", async () => {
+      const saving = save(collectConfigFromForm());
+      // Already in use at this point. Only this setting is shown again: another may be being edited.
+      const { advanced, shortcut } = loadConfig();
+      if (id === "index-depth") field(id).value = String(advanced.indexDepth);
+      if (id === "index-limit") field(id).value = String(advanced.indexLimit);
+      field("settings-shortcut-key").textContent = shortcut.openSettingsShortcut;
+      await saving;
+      await applyConfig();
+      if (id === "launch-with-windows" && root.isConnected) {
+        field(id).checked = loadConfig().advanced.launchWithWindows;
+      }
+    });
+  }
+
+  field("language-select").addEventListener("change", async () => {
+    await save(collectConfigFromForm());
+    await applyConfig();
+    redraw("language-select");
   });
 
-  document
-    .getElementById("export-config-btn")
-    ?.addEventListener("click", () => {
-      const json = exportConfigJson();
-      const blob = new Blob([json], { type: "application/json" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = "focux.config.json";
-      a.click();
-      URL.revokeObjectURL(url);
-    });
+  let exporting = false;
+  const updateBtn = field("update-btn");
+  // What the button says, not what is known: an automatic check can end while it says "Check for updates".
+  let offersRestart = false;
+  const labelUpdateBtn = () => {
+    offersRestart = isUpdateReady();
+    updateBtn.textContent = t(offersRestart ? "updates.restart" : "updates.check");
+  };
+  labelUpdateBtn();
 
-  const importInput = document.getElementById(
-    "import-config-file",
-  ) as HTMLInputElement | null;
-  importInput?.addEventListener("change", () => {
+  field("auto-update").addEventListener("change", async () => {
+    await save(collectConfigFromForm());
+    await autoUpdate();
+    if (!checking) labelUpdateBtn();
+  });
+
+  let checking = false;
+  // The button can turn into "Restart to update" under a double-click or a held Enter.
+  updateBtn.addEventListener("keydown", (e) => {
+    if (e.repeat) e.preventDefault();
+  });
+  updateBtn.addEventListener("click", async (e) => {
+    if (checking || e.detail > 1) return;
+    if (offersRestart) return restartToUpdate();
+    checking = true;
+    updateBtn.textContent = t("updates.checking");
+    try {
+      await checkForUpdate();
+      if (isUpdateReady()) await announceUpdate();
+      else showToast(t("updates.upToDate"));
+    } catch (error) {
+      console.error("Update check failed:", error);
+      showToast(t("updates.checkFailed"), "error");
+    } finally {
+      checking = false;
+      labelUpdateBtn();
+    }
+  });
+
+  field("export-config-btn").addEventListener("click", async () => {
+    if (exporting) return;
+    exporting = true;
+    try {
+      if (await exportConfig(exportConfigJson())) showToast(t("settings.exported"));
+    } catch (error) {
+      console.error("Failed to export config:", error);
+      showToast(t("settings.exportFailed"), "error");
+    } finally {
+      exporting = false;
+    }
+  });
+
+  const importInput = field("import-config-file");
+  field("import-config-btn").addEventListener("click", () => importInput.click());
+  importInput.addEventListener("change", async () => {
     const file = importInput.files?.[0];
     if (!file) return;
-
-    void (async () => {
-      const text = await file.text();
-      working = await importConfigJson(text);
-      navigate("settings");
-    })();
+    importInput.value = ""; // so that the same file can be chosen again
+    let config: AppConfig;
+    try {
+      config = parseConfigJson(await file.text());
+    } catch (error) {
+      console.error("Failed to import config:", error);
+      showToast(t("settings.importFailed"), "error");
+      return;
+    }
+    await save(config);
+    await applyConfig();
+    redraw("import-config-btn");
   });
 
-  document
-    .getElementById("settings-save-btn")
-    ?.addEventListener("click", async () => {
-      working = collectConfigFromForm(working);
-      await saveConfig(working);
-      await setFolderIndexOptions(
-        working.advanced.indexDepth,
-        working.advanced.indexLimit,
-      );
-      const applied = await setLaunchWithWindows(
-        working.advanced.launchWithWindows,
-      );
-      working = {
-        ...working,
-        advanced: {
-          ...working.advanced,
-          launchWithWindows: applied,
-        },
-      };
-      await saveConfig(working);
-      showToast(t("settings.saved", working.advanced.language));
-    });
+  const resetBtn = field("settings-reset-btn");
+  let armed: ReturnType<typeof setTimeout> | undefined;
+  // A held Enter repeats the click; neither that nor a double-click may confirm.
+  resetBtn.addEventListener("keydown", (e) => {
+    if (e.repeat) e.preventDefault();
+  });
+  resetBtn.addEventListener("click", async (e) => {
+    if (e.detail > 1) return;
+    if (!armed) {
+      resetBtn.textContent = t("settings.resetConfirm");
+      armed = setTimeout(() => {
+        armed = undefined;
+        resetBtn.textContent = t("settings.reset");
+      }, CONFIRM_WINDOW_MS);
+      return;
+    }
+    clearTimeout(armed);
+    armed = undefined;
+    // Before saving, so that a failed save replaces it.
+    showToast(t("settings.resetDone", DEFAULT_CONFIG.advanced.language));
+    await save(DEFAULT_CONFIG);
+    await applyConfig();
+    redraw("settings-reset-btn");
+  });
 
-  document
-    .getElementById("settings-back-btn")
-    ?.addEventListener("click", () => {
-      navigate("search");
-    });
+  field("settings-back-btn").addEventListener("click", () => navigate("search"));
 }

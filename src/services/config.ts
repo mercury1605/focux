@@ -7,6 +7,7 @@ export interface AppConfig {
     indexDepth: number;
     indexLimit: number;
     launchWithWindows: boolean;
+    autoUpdate: boolean;
     language: LanguageCode;
   };
   shortcut: {
@@ -22,6 +23,7 @@ export const DEFAULT_CONFIG: AppConfig = {
     indexDepth: 6,
     indexLimit: 25000,
     launchWithWindows: false,
+    autoUpdate: true,
     language: "en",
   },
   shortcut: {
@@ -53,6 +55,7 @@ export function normalizeConfig(partial?: Partial<AppConfig> | null): AppConfig 
         typeof v.launchWithWindows === "boolean"
           ? v.launchWithWindows
           : dv.launchWithWindows,
+      autoUpdate: typeof v.autoUpdate === "boolean" ? v.autoUpdate : dv.autoUpdate,
       language: oneOf(v.language, ["en", "vi"], dv.language),
     },
     shortcut: {
@@ -117,13 +120,13 @@ export async function saveConfig(config: AppConfig): Promise<void> {
   await saveConfigJson(json);
 }
 
-export async function importConfigJson(
-  jsonContent: string,
-): Promise<AppConfig> {
-  const parsed = JSON.parse(jsonContent) as Partial<AppConfig>;
-  const normalized = normalizeConfig(parsed);
-  await saveConfig(normalized);
-  return normalized;
+/** Throws when the text is not JSON or has no Focux setting in it: defaults would replace every setting. */
+export function parseConfigJson(jsonContent: string): AppConfig {
+  const parsed = JSON.parse(jsonContent) as Partial<AppConfig> | null;
+  const found = { ...parsed?.advanced, ...parsed?.shortcut };
+  const known = { ...DEFAULT_CONFIG.advanced, ...DEFAULT_CONFIG.shortcut };
+  if (!Object.keys(known).some((key) => key in found)) throw new Error("not a Focux config");
+  return normalizeConfig(parsed);
 }
 
 export function exportConfigJson(): string {

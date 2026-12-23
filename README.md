@@ -16,7 +16,7 @@ Download the installer (`-setup.exe` or `.msi`) from the [latest release](https:
 | `@f` | Files, with text and image preview | Opens the file |
 | `@d` | Folders | Opens the folder |
 | `@c` | Clipboard history (text and images) | Copies the entry again |
-| `@s` | System commands | Runs the command |
+| `>` | System commands | Runs the command |
 | `=` | Calculator | Copies the result |
 
 - **Apps:** fuzzy matching. Apps you launch often and recently rank higher.
@@ -39,10 +39,23 @@ Download the installer (`-setup.exe` or `.msi`) from the [latest release](https:
 
 ## Settings
 
-- **Advanced:** config import/export, index depth and limit, language (English / Vietnamese), launch with Windows, settings shortcut.
+- **Advanced:** config import/export, index depth and limit, language (English / Vietnamese), launch with Windows, updates, settings shortcut.
 - **Shortcut:** key guide.
+- **Release notes:** what changed in this version.
+
+Changes apply at once. "Reset config to default" restores every setting; clipboard history and app ranking are kept.
 
 Config is stored in the app data directory (`com.nguyen.focux`).
+
+## Updates
+
+By default Focux looks for a new version when it starts and once a day, and downloads it in the background. It installs only when you choose "Restart to update", in Settings or in the notification area menu. With "Updates" set to Manual, it looks only when you press "Check for updates".
+
+The check is an ordinary request to GitHub and the only time Focux uses the network. No user data is sent. Versions up to 0.4.0 have to be updated by hand.
+
+## Notification Area
+
+Focux keeps running after it hides. Left-click its icon to open it; right-click for Open, Exit and, when an update is ready, Restart to update. Windows 11 may put the icon behind `^`; drag it out to keep it visible.
 
 ## Development
 
@@ -62,10 +75,11 @@ src/                 TypeScript frontend
   components/        search bar, result list
   services/          Tauri calls, config, i18n, usage ranking
   utils/             calculator, constants, helpers
+  releaseNotes/      notes of the current version, English and Vietnamese
   tests/             Vitest tests
 src-tauri/src/       Rust backend
   commands/          Tauri command layer
-  system/            apps, files, folders, clipboard, icons, power, config, file watcher
+  system/            apps, files, folders, clipboard, icons, power, config, tray icon, updates, file watcher
 ```
 
 See [AGENTS.md](AGENTS.md) for architecture and conventions, and [intent/](intent/README.md) for the change workflow.
