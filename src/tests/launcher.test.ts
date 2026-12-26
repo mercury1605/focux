@@ -676,8 +676,21 @@ test("typing, another key and a click on another row remove the armed mark", asy
   expect(armed()).toHaveLength(2);
   document.querySelector<HTMLElement>('.result-item[data-index="3"]')!.click();
   expect(active()).toBe("Shut down");
-  expect(armed()).toEqual([]);
+  document.querySelector<HTMLElement>('.result-item[data-index="2"]')!.click();
+  expect(active()).toBe("Restart");
+  expect(armed()).toEqual([]); // coming back does not count as the first Enter
+  await press("Enter");
   expect(argsOf("run_system_command_cmd")).toEqual([]);
+});
+
+test("arming again starts a new 3 seconds", async () => {
+  await type(">restart");
+  await press("Enter");
+  await vi.advanceTimersByTimeAsync(1900);
+  await press("Shift");
+  await press("Enter");
+  await vi.advanceTimersByTimeAsync(2000); // the first 3 seconds are over
+  expect(armed()).toHaveLength(2);
 });
 
 test("results that move the selection away remove the armed mark", async () => {
