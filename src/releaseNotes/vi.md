@@ -1,16 +1,17 @@
-# Focux 0.5.1
+# Focux 0.5.2
 
-Một bản nhỏ giúp việc cập nhật trơn tru hơn.
+Một bản nhỏ: Enter luôn làm đúng theo chữ bạn vừa gõ, và giao diện tiếng Việt đã đầy đủ.
 
 ## Tốt hơn
 
-- Khi để cập nhật tự động, Focux vẫn kiểm tra mỗi ngày một lần trong lúc một bản cập nhật đang chờ, và thay bằng bản mới hơn nếu có.
-- Bản cập nhật đã bị thu hồi sẽ không còn được đề nghị.
+- Lệnh cần Enter hai lần, như Khởi động lại, được tô hồng kèm lời nhắc trong suốt lúc Focux chờ bạn xác nhận.
+- Loại mục, dung lượng và thông báo xem trước giờ cũng hiện bằng tiếng Việt.
+- `@c ảnh` tìm được ảnh đã sao chép, giống `@c image`.
 
 ## Đã sửa
 
-- Nút trong Cài đặt hiện "Khởi động lại để cập nhật" ngay khi có bản cập nhật sẵn sàng.
-- Bấm "Kiểm tra cập nhật" nhiều lần không còn vô tình khởi động lại Focux.
+- Nhấn Enter ngay sau khi gõ sẽ mở kết quả của chữ vừa gõ, không còn mở nhầm mục trong danh sách trước đó.
+- Trong `@c`, nhấn `Ctrl+C` hoặc `Ctrl+D` ngay sau khi gõ không còn sao chép hay xóa nhầm mục trong danh sách trước đó.
 
 ## Nên biết
 
