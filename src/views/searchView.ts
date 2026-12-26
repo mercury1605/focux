@@ -536,6 +536,8 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
 
   // The text the list on screen belongs to. Typing changes the box first and the list later.
   let shownQuery = "";
+  // Until the results of the typed text are here, no key or click may act on the old list.
+  const isShown = () => searchInput.value.trim() === shownQuery;
   enterPending = false;
 
   resetSearchUI = () => {
@@ -661,13 +663,13 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   resultsList?.addEventListener("mousedown", (e) => e.preventDefault());
   resultsList?.addEventListener("click", (e) => {
     const index = indexFromEvent(e);
-    if (index == null || index === selectedIndex) return;
+    if (index == null || index === selectedIndex || !isShown()) return;
     disarm(); // a different item: the armed command no longer applies
     selectedIndex = index;
     renderSearchResultsAndPreview();
   });
   resultsList?.addEventListener("dblclick", (e) => {
-    if (indexFromEvent(e) != null) void openSelected();
+    if (indexFromEvent(e) != null && isShown()) void openSelected();
   });
 
   // 2. Xử lý gõ phím tìm kiếm
@@ -691,9 +693,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
 
   // LẮNG NGHE ĐIỀU HƯỚNG BÀN PHÍM
   searchInput.addEventListener("keydown", async (e) => {
-    // Until the results of the typed text are here, no key may act on an item of the old list.
-    const isShown = searchInput.value.trim() === shownQuery;
-    const selected = isShown ? filteredApps[selectedIndex] : undefined;
+    const selected = isShown() ? filteredApps[selectedIndex] : undefined;
     if (e.key !== "Enter") disarm();
 
     if (
@@ -731,9 +731,9 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       return;
     }
 
-    if (e.key === "Enter" && !isShown) {
+    if (!isShown() && ["Enter", "Tab", "ArrowDown", "ArrowUp"].includes(e.key)) {
       e.preventDefault();
-      if (!e.repeat) enterPending = true;
+      if (e.key === "Enter" && !e.repeat) enterPending = true;
       return;
     }
 

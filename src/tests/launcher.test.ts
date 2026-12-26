@@ -759,6 +759,46 @@ test.each([
   expect(argsOf("run_system_command_cmd")).toEqual([{ id: "lock" }]);
 });
 
+test("the old list cannot be moved in, clicked or opened while a search runs", async () => {
+  const files = (names: string[]) => ({
+    items: names.map((name) => ({ name, path: `C:\\slow\\${name}`, kind: "File" })),
+    scanning: false,
+  });
+  mockBackend({ ...backend, search_files_cmd: files(["rep1", "rep2"]) });
+  await type("@f rep");
+  let finish = (_results: unknown) => {};
+  mockBackend({ ...backend, search_files_cmd: new Promise((resolve) => (finish = resolve)) });
+  await type("@f repo");
+
+  const second = document.querySelector<HTMLElement>('.result-item[data-index="1"]')!;
+  for (const key of ["ArrowDown", "ArrowUp", "Tab"]) {
+    await press(key);
+    expect([key, active()]).toEqual([key, "rep1"]);
+  }
+  second.click();
+  second.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  await press("Enter", { repeat: true }); // still held from before
+  expect(active()).toBe("rep1");
+  finish(files(["repo", "rep2"]));
+  await flush();
+  expect(active()).toBe("repo");
+  expect(argsOf("launch_app")).toEqual([]);
+
+  await press("ArrowDown");
+  await press("Enter");
+  expect(argsOf("launch_app")).toEqual([{ path: "C:\\slow\\rep2" }]);
+});
+
+test("files found by a later scan are not opened by an earlier Enter", async () => {
+  mockBackend({ ...backend, search_files_cmd: { items: [], scanning: true } });
+  typeFast("@f report");
+  await press("Enter");
+  mockBackend({ ...backend, search_files_cmd: { items: [report], scanning: false } });
+  await vi.advanceTimersByTimeAsync(600);
+  expect(titles()).toEqual(["report.txt"]);
+  expect(argsOf("launch_app")).toEqual([]);
+});
+
 test("a waiting Enter opens nothing when nothing is found", async () => {
   await type(">");
   typeFast(">zzz");
