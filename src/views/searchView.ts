@@ -66,6 +66,10 @@ let armedCommand: string | null = null;
 let armedTimer: ReturnType<typeof setTimeout> | undefined;
 const CONFIRM_WINDOW_MS = 3000;
 
+// Enter was pressed before the results of the typed text came: it opens the first of them. The same
+// actions that clear an armed command cancel it.
+let enterPending = false;
+
 function arm(id: string) {
   armedCommand = id;
   armedTimer = setTimeout(disarm, CONFIRM_WINDOW_MS);
@@ -73,6 +77,7 @@ function arm(id: string) {
 }
 
 function disarm() {
+  enterPending = false;
   if (!armedCommand) return;
   clearTimeout(armedTimer);
   armedCommand = null;
@@ -529,8 +534,13 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   // `autofocus` does not fire again when the view is re-rendered, e.g. back from Settings.
   searchInput.focus();
 
+  // The text the list on screen belongs to. Typing changes the box first and the list later.
+  let shownQuery = "";
+  enterPending = false;
+
   resetSearchUI = () => {
     disarm();
+    shownQuery = "";
     searchInput.value = ""; // Xóa chữ trên thanh search
     filteredApps = [];
     selectedIndex = 0; // Đưa highlight về mục trên cùng
@@ -544,12 +554,16 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
     searchInput.value.trim() === query;
 
   const showResults = (query: string, results: SearchResults) => {
+    const openFirst = enterPending;
+    enterPending = false;
+    shownQuery = query;
     filteredApps = results.items;
     selectedIndex = 0;
     scanning = results.scanning && results.items.length === 0;
-    // Enter pressed before these results came may have armed a command that is no longer selected.
+    // The new list may no longer have the armed command selected.
     if (filteredApps[0]?.entryId !== armedCommand) disarm();
     renderSearchResultsAndPreview();
+    if (openFirst) void openSelected();
     if (!scanning) return;
     const requestId = searchRequestId;
     setTimeout(() => {
@@ -667,6 +681,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
     updateSearchModeUI(searchInput.value);
     // Closing does not wait for the debounce.
     if (!searchInput.value.trim()) {
+      shownQuery = "";
       filteredApps = [];
       selectedIndex = 0;
       renderSearchResultsAndPreview();
@@ -676,7 +691,9 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
 
   // LẮNG NGHE ĐIỀU HƯỚNG BÀN PHÍM
   searchInput.addEventListener("keydown", async (e) => {
-    const selected = filteredApps[selectedIndex];
+    // Until the results of the typed text are here, no key may act on an item of the old list.
+    const isShown = searchInput.value.trim() === shownQuery;
+    const selected = isShown ? filteredApps[selectedIndex] : undefined;
     if (e.key !== "Enter") disarm();
 
     if (
@@ -711,6 +728,12 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
     if (e.key === "Escape") {
       resetSearchUI();
       await appWindow.hide();
+      return;
+    }
+
+    if (e.key === "Enter" && !isShown) {
+      e.preventDefault();
+      if (!e.repeat) enterPending = true;
       return;
     }
 
