@@ -1,6 +1,6 @@
 [package]
 name = "focux"
-version = "0.5.1"
+version = "0.5.2"
 description = "A keyboard-first desktop launcher for Windows"
 authors = ["ThuyNguyen"]
 license = "MIT"

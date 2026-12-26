@@ -574,9 +574,9 @@ pub fn get_file_preview(path: &str) -> Result<FilePreview, String> {
 
         if size > MAX_IMAGE_PREVIEW_BYTES {
             return Ok(FilePreview {
-                kind: "none".to_string(),
+                kind: "too-large".to_string(),
                 data_url: None,
-                text: Some("Image too large to preview".to_string()),
+                text: None,
                 truncated: None,
             });
         }
@@ -892,7 +892,7 @@ mod tests {
             .unwrap()
             .set_len(MAX_IMAGE_PREVIEW_BYTES + 1)
             .unwrap();
-        assert_eq!(get_file_preview(&path).unwrap().kind, "none");
+        assert_eq!(get_file_preview(&path).unwrap().kind, "too-large");
     }
 
     fn test_index() -> (FileIndex, TempDir, Vec<String>) {

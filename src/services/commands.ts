@@ -22,7 +22,7 @@ export interface SearchResults {
 }
 
 export interface FilePreview {
-  kind: "image" | "text" | "none" | string;
+  kind: "image" | "text" | "too-large" | "none" | string;
   dataUrl?: string;
   text?: string;
   truncated?: boolean;

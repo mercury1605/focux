@@ -18,7 +18,7 @@ import {
   searchFoldersFromSystem,
   type SearchResults,
 } from "../services/commands";
-import { iconFor, renderResultsList } from "../components/resultList";
+import { clipboardTitle, iconFor, kindLabel, renderResultsList } from "../components/resultList";
 import {
   CALC_PREFIX,
   CLIPBOARD_SEARCH_PREFIX,
@@ -60,10 +60,29 @@ const MAX_FILE_PREVIEW_CACHE_SIZE = 100;
 
 type SearchMode = "apps" | "clipboard" | "folders" | "files" | "calc" | "system";
 
-// A system command waiting for its confirming Enter. Any other key, typing, a click or a reset
-// clears it; it also expires after CONFIRM_WINDOW_MS.
-let armedCommand: { id: string; at: number } | null = null;
+// The id of a system command waiting for its confirming Enter; its row and preview say so. Any other
+// key, typing, a click on another row or a reset clears it; it also expires after CONFIRM_WINDOW_MS.
+let armedCommand: string | null = null;
+let armedTimer: ReturnType<typeof setTimeout> | undefined;
 const CONFIRM_WINDOW_MS = 3000;
+
+// Enter was pressed before the results of the typed text came: it opens the first of them. The same
+// actions that clear an armed command cancel it.
+let enterPending = false;
+
+function arm(id: string) {
+  armedCommand = id;
+  armedTimer = setTimeout(disarm, CONFIRM_WINDOW_MS);
+  renderSearchResultsAndPreview();
+}
+
+function disarm() {
+  enterPending = false;
+  if (!armedCommand) return;
+  clearTimeout(armedTimer);
+  armedCommand = null;
+  renderSearchResultsAndPreview();
+}
 
 function detectMode(query: string): SearchMode {
   const q = query.trim();
@@ -131,7 +150,7 @@ function formatResultSize(sizeBytes?: number): string {
     return t("search.unknownSize", getCurrentLanguage());
   }
 
-  const units = ["bytes", "KB", "MB", "GB", "TB"];
+  const units = [t("search.bytes", getCurrentLanguage()), "KB", "MB", "GB", "TB"];
   let value = sizeBytes;
   let unitIndex = 0;
 
@@ -141,7 +160,7 @@ function formatResultSize(sizeBytes?: number): string {
   }
 
   if (unitIndex === 0) {
-    return `${Math.round(value)} bytes`;
+    return `${Math.round(value)} ${units[0]}`;
   }
 
   const rounded = Math.round(value * 10) / 10;
@@ -263,6 +282,7 @@ function renderSearchResultsAndPreview() {
     selectedIndex,
     noResults && !scanning,
     scanning,
+    armedCommand,
   );
   renderPreviewPane(active);
   scrollActiveResultIntoView();
@@ -372,14 +392,8 @@ function buildFilePreviewMarkup(preview: FilePreview | null): string {
     )}</div>${truncated}</div>`;
   }
 
-  if (preview.text) {
-    return `<div class="preview-box preview-muted">${escapeHtml(
-      preview.text,
-    )}</div>`;
-  }
-
   return `<div class="preview-box preview-muted">${t(
-    "search.previewUnavailable",
+    preview.kind === "too-large" ? "search.imageTooLarge" : "search.previewUnavailable",
     getCurrentLanguage(),
   )}</div>`;
 }
@@ -407,6 +421,8 @@ function buildCallerMarkup(app: AppInfo): string {
 function buildCallMarkup(app: AppInfo): string {
   const size = app.kind === "Calc" || app.kind === "System" ? "" : formatResultSize(app.sizeBytes);
 
+  const isArmed = !!armedCommand && app.entryId === armedCommand;
+
   let filePreview = "";
   if (app.kind === "File") {
     const previewData = filePreviewCache.get(app.path) ?? null;
@@ -422,7 +438,7 @@ function buildCallMarkup(app: AppInfo): string {
       <div>
         <div class="preview-title">${escapeHtml(app.name)}</div>
         <div class="preview-meta">
-          <span>${escapeHtml(app.kind)}</span>
+          ${isArmed ? `<span class="armed">${t("system.confirmAgain", getCurrentLanguage())}</span>` : `<span>${escapeHtml(kindLabel(app))}</span>`}
           ${size ? `<span>${size}</span>` : ""}
         </div>
       </div>
@@ -435,7 +451,7 @@ function buildCallMarkup(app: AppInfo): string {
 function buildMessageMarkup(app: AppInfo): string {
   const isImage = app.clipboardType === "image" && !!app.clipboardImageDataUrl;
   const content = isImage
-    ? `<img src="${app.clipboardImageDataUrl}" class="preview-image" alt="${escapeHtml(app.name)}" />`
+    ? `<img src="${app.clipboardImageDataUrl}" class="preview-image" alt="${escapeHtml(clipboardTitle(app))}" />`
     : `<div class="preview-text">${escapeHtml(app.clipboardText || "")}</div>`;
   const deleteLabel = t("search.deleteClipboard", getCurrentLanguage());
 
@@ -518,8 +534,15 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   // `autofocus` does not fire again when the view is re-rendered, e.g. back from Settings.
   searchInput.focus();
 
+  // The text the list on screen belongs to. Typing changes the box first and the list later.
+  let shownQuery = "";
+  // Until the results of the typed text are here, no key or click may act on the old list.
+  const isShown = () => searchInput.value.trim() === shownQuery;
+  enterPending = false;
+
   resetSearchUI = () => {
-    armedCommand = null;
+    disarm();
+    shownQuery = "";
     searchInput.value = ""; // Xóa chữ trên thanh search
     filteredApps = [];
     selectedIndex = 0; // Đưa highlight về mục trên cùng
@@ -533,10 +556,16 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
     searchInput.value.trim() === query;
 
   const showResults = (query: string, results: SearchResults) => {
+    const openFirst = enterPending;
+    enterPending = false;
+    shownQuery = query;
     filteredApps = results.items;
     selectedIndex = 0;
     scanning = results.scanning && results.items.length === 0;
+    // The new list may no longer have the armed command selected.
+    if (filteredApps[0]?.entryId !== armedCommand) disarm();
     renderSearchResultsAndPreview();
+    if (openFirst) void openSelected();
     if (!scanning) return;
     const requestId = searchRequestId;
     setTimeout(() => {
@@ -600,14 +629,11 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   const runSystemEntry = async (id: string) => {
     const lang = getCurrentLanguage();
     const confirm = needsConfirmation(id);
-    const confirmed =
-      armedCommand?.id === id && Date.now() - armedCommand.at < CONFIRM_WINDOW_MS;
-    if (confirm && !confirmed) {
-      armedCommand = { id, at: Date.now() };
-      showToast(t("system.confirmAgain", lang));
+    if (confirm && armedCommand !== id) {
+      arm(id);
       return;
     }
-    armedCommand = null;
+    disarm();
 
     // Lock and Sleep (the commands without confirmation) take the screen away, and Sleep only
     // returns after the PC wakes up: hide first. The others hide once they have started.
@@ -637,13 +663,18 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   resultsList?.addEventListener("mousedown", (e) => e.preventDefault());
   resultsList?.addEventListener("click", (e) => {
     const index = indexFromEvent(e);
-    if (index == null || index === selectedIndex) return;
-    armedCommand = null; // a different item: the armed command no longer applies
+    if (index == null) return;
+    if (!isShown()) {
+      enterPending = false;
+      return;
+    }
+    if (index === selectedIndex) return;
+    disarm(); // a different item: the armed command no longer applies
     selectedIndex = index;
     renderSearchResultsAndPreview();
   });
   resultsList?.addEventListener("dblclick", (e) => {
-    if (indexFromEvent(e) != null) void openSelected();
+    if (indexFromEvent(e) != null && isShown()) void openSelected();
   });
 
   // 2. Xử lý gõ phím tìm kiếm
@@ -653,10 +684,11 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   setupSearchBar(searchInput, handleSearch);
 
   searchInput.addEventListener("input", () => {
-    armedCommand = null;
+    disarm();
     updateSearchModeUI(searchInput.value);
     // Closing does not wait for the debounce.
     if (!searchInput.value.trim()) {
+      shownQuery = "";
       filteredApps = [];
       selectedIndex = 0;
       renderSearchResultsAndPreview();
@@ -666,8 +698,8 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
 
   // LẮNG NGHE ĐIỀU HƯỚNG BÀN PHÍM
   searchInput.addEventListener("keydown", async (e) => {
-    const selected = filteredApps[selectedIndex];
-    if (e.key !== "Enter") armedCommand = null;
+    const selected = isShown() ? filteredApps[selectedIndex] : undefined;
+    if (e.key !== "Enter") disarm();
 
     if (
       e.ctrlKey &&
@@ -701,6 +733,12 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
     if (e.key === "Escape") {
       resetSearchUI();
       await appWindow.hide();
+      return;
+    }
+
+    if (!isShown() && ["Enter", "Tab", "ArrowDown", "ArrowUp"].includes(e.key)) {
+      e.preventDefault();
+      if (e.key === "Enter" && !e.repeat) enterPending = true;
       return;
     }
 

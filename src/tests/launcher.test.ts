@@ -95,18 +95,61 @@ test("Settings opens on Advanced and has no appearance controls", async () => {
   await press("Escape", {}, document);
 });
 
+async function chooseLanguage(value: string) {
+  const select = document.getElementById("language-select") as HTMLSelectElement;
+  select.value = value;
+  select.dispatchEvent(new Event("change"));
+  await flush();
+}
+
 test("changing the language stays on the Advanced tab", async () => {
-  const choose = async (value: string) => {
-    const select = document.getElementById("language-select") as HTMLSelectElement;
-    select.value = value;
-    select.dispatchEvent(new Event("change"));
-    await flush();
-  };
   await press("s", { ctrlKey: true });
-  await choose("vi");
+  await chooseLanguage("vi");
   expect(document.querySelector<HTMLElement>(".settings-tab.active")?.dataset.tab).toBe("advanced");
   expect(document.getElementById("settings-back-btn")).not.toBeNull();
-  await choose("en");
+  await chooseLanguage("en");
+  await press("Escape", {}, document);
+});
+
+test("kinds and sizes are in Vietnamese when the language is", async () => {
+  mockBackend({
+    ...backend,
+    search_files_cmd: { items: [{ name: "a.txt", path: "C:\\vi\\a.txt", kind: "File", sizeBytes: 5 }], scanning: false },
+    search_folders_cmd: { items: [{ name: "b", path: "C:\\vi\\b", kind: "Folder" }], scanning: false },
+    get_file_preview_cmd: { kind: "too-large" },
+    search_clipboard_cmd: [
+      { ...clip("clip-1", ""), name: "Clipboard Image", clipboardType: "image", clipboardImageDataUrl: "data:," },
+      { ...clip("clip-2", "\nsecond line"), name: "Clipboard Text" },
+      clip("clip-3", "third"),
+    ],
+  });
+  await press("s", { ctrlKey: true });
+  await chooseLanguage("vi");
+  await press("Escape", {}, document);
+
+  const rowKind = () => document.querySelector(".result-kind")?.textContent;
+  const callKind = () => document.querySelector(".preview-meta span")?.textContent;
+  for (const [query, kind] of [
+    ["alpha", "Ứng dụng"],
+    ["@d b", "Thư mục"],
+    ["@f a", "Tệp"],
+    [">restart", "Hệ thống"],
+    ["=1+1", "Phép tính"],
+  ]) {
+    await type(query);
+    expect([query, rowKind(), callKind()]).toEqual([query, kind, kind]);
+  }
+  await type("@c");
+  expect(rowKind()).toBe("Clipboard");
+  expect(titles()).toEqual(["Ảnh clipboard", "Văn bản clipboard", "third"]);
+  expect(document.querySelector(".preview-image")?.getAttribute("alt")).toBe("Ảnh clipboard");
+  await type("@f a");
+  expect(document.querySelector(".preview-meta")?.textContent).toContain("5 byte");
+  expect(document.querySelector(".preview-meta")?.textContent).not.toContain("bytes");
+  expect(document.querySelector(".preview-box")?.textContent).toBe("Ảnh quá lớn để xem trước");
+
+  await press("s", { ctrlKey: true });
+  await chooseLanguage("en");
   await press("Escape", {}, document);
 });
 
@@ -305,7 +348,7 @@ test("an image entry shows the picture and no character count", async () => {
   await type("@c");
   const picture = document.querySelector(".bubble img");
   expect(picture?.getAttribute("src")).toBe("data:,pic");
-  expect(picture?.getAttribute("alt")).toBe("Image");
+  expect(picture?.getAttribute("alt")).toBe("Clipboard Image");
   expect(document.querySelector(".preview-info")?.textContent).not.toContain("chars");
 });
 
@@ -552,6 +595,12 @@ test("an incomplete calculation shows no result", async () => {
 });
 
 const toast = () => document.getElementById("app-toast")?.textContent;
+const CONFIRM = "Press Enter again to confirm";
+/** What the armed row and the preview say, or nothing when no command is armed. */
+const armed = () =>
+  [".result-item.active.armed .result-kind", ".preview-meta .armed"]
+    .map((selector) => document.querySelector(selector)?.textContent)
+    .filter(Boolean);
 
 test("> lists the system commands and filters them", async () => {
   await type(">");
@@ -576,7 +625,8 @@ test("Restart runs only after a second Enter", async () => {
   await type(">restart");
   await press("Enter");
   expect(argsOf("run_system_command_cmd")).toEqual([]);
-  expect(toast()).toBe("Press Enter again to confirm");
+  expect(armed()).toEqual([CONFIRM, CONFIRM]);
+  expect(toast()).toBeUndefined();
   expect(hide).not.toHaveBeenCalled();
   await press("Enter");
   expect(argsOf("run_system_command_cmd")).toEqual([{ id: "restart" }]);
@@ -595,19 +645,201 @@ test("moving the selection disarms the command", async () => {
   await press("ArrowDown");
   await press("ArrowDown"); // Restart
   await press("Enter");
+  expect(armed()).toHaveLength(2);
   await press("ArrowDown");
+  expect(armed()).toEqual([]);
   await press("ArrowUp");
+  expect(armed()).toEqual([]);
   await press("Enter");
   expect(argsOf("run_system_command_cmd")).toEqual([]);
 });
 
-test("the confirmation expires after 3 seconds", async () => {
-  await type(">sign");
+test("typing, another key and a click on another row remove the armed mark", async () => {
+  await type(">s");
+  await press("ArrowDown"); // Restart
   await press("Enter");
-  await vi.advanceTimersByTimeAsync(3000);
+  expect(armed()).toHaveLength(2);
+  input().value = ">sh";
+  input().dispatchEvent(new Event("input"));
+  expect(armed()).toEqual([]); // at once, before the debounced search
+
+  await type(">restart");
+  await press("Enter");
+  expect(armed()).toHaveLength(2);
+  await press("Shift");
+  expect(armed()).toEqual([]);
+
+  await type(">");
+  await press("ArrowDown");
+  await press("ArrowDown"); // Restart
+  await press("Enter");
+  expect(armed()).toHaveLength(2);
+  document.querySelector<HTMLElement>('.result-item[data-index="3"]')!.click();
+  expect(active()).toBe("Shut down");
+  document.querySelector<HTMLElement>('.result-item[data-index="2"]')!.click();
+  expect(active()).toBe("Restart");
+  expect(armed()).toEqual([]); // coming back does not count as the first Enter
   await press("Enter");
   expect(argsOf("run_system_command_cmd")).toEqual([]);
-  expect(toast()).toBe("Press Enter again to confirm");
+});
+
+test("arming again starts a new 3 seconds", async () => {
+  await type(">restart");
+  await press("Enter");
+  await vi.advanceTimersByTimeAsync(1900);
+  await press("Shift");
+  await press("Enter");
+  await vi.advanceTimersByTimeAsync(2000); // the first 3 seconds are over
+  expect(armed()).toHaveLength(2);
+});
+
+test("results that move the selection away remove the armed mark", async () => {
+  await type(">");
+  await press("ArrowDown");
+  await press("ArrowDown"); // Restart
+  typeFast(">s");
+  typeFast(">"); // the list on screen is right again, but a search for it is on its way
+  await press("Enter");
+  expect(active()).toBe("Lock");
+  expect(document.querySelector(".result-item.armed")).toBeNull();
+  expect(document.querySelector(".results-list")?.textContent).not.toContain(CONFIRM);
+  expect(argsOf("run_system_command_cmd")).toEqual([]);
+});
+
+/** Types without waiting for the results: the old list is still on screen. */
+function typeFast(value: string) {
+  input().value = value;
+  input().dispatchEvent(new Event("input"));
+}
+
+test("Enter right after typing waits for the results of the new text", async () => {
+  await type(">"); // Lock is selected
+  typeFast(">restart");
+  await press("Enter");
+  expect(argsOf("run_system_command_cmd")).toEqual([]);
+  expect(armed()).toEqual([CONFIRM, CONFIRM]);
+
+  await type(">sleep");
+  typeFast(">lock");
+  await press("Enter");
+  expect(argsOf("run_system_command_cmd")).toEqual([{ id: "lock" }]);
+
+  typeFast("gamma"); // nothing was listed before
+  await press("Enter");
+  expect(argsOf("launch_app")).toEqual([{ path: "C:\\Gamma.exe" }]);
+});
+
+test("typing on, another key or Esc cancels an Enter that waits for results", async () => {
+  await type(">");
+  const enter = () => input().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
+  typeFast(">loc");
+  enter();
+  typeFast(">lock");
+  await flush();
+  expect(titles()).toEqual(["Lock"]);
+  typeFast(">sleep");
+  enter();
+  await press("Shift");
+  expect(titles()).toEqual(["Sleep"]);
+  typeFast(">lock");
+  enter();
+  await press("Escape");
+  await type(">lock");
+  expect(argsOf("run_system_command_cmd")).toEqual([]);
+});
+
+test.each([
+  ["Esc", () => press("Escape")],
+  ["clearing the box", async () => typeFast("")],
+])("Enter works at once for the same text typed again after %s", async (_name, clear) => {
+  await type(">lock");
+  await clear();
+  typeFast(">lock");
+  await press("Enter");
+  expect(argsOf("run_system_command_cmd")).toEqual([{ id: "lock" }]);
+});
+
+test("the old list cannot be moved in, clicked or opened while a search runs", async () => {
+  const files = (names: string[]) => ({
+    items: names.map((name) => ({ name, path: `C:\\slow\\${name}`, kind: "File" })),
+    scanning: false,
+  });
+  mockBackend({ ...backend, search_files_cmd: files(["rep1", "rep2"]) });
+  await type("@f rep");
+  let finish = (_results: unknown) => {};
+  mockBackend({ ...backend, search_files_cmd: new Promise((resolve) => (finish = resolve)) });
+  await type("@f repo");
+
+  const second = document.querySelector<HTMLElement>('.result-item[data-index="1"]')!;
+  for (const key of ["ArrowDown", "ArrowUp", "Tab"]) {
+    await press(key);
+    expect([key, active()]).toEqual([key, "rep1"]);
+  }
+  second.click();
+  second.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  const tab = new KeyboardEvent("keydown", { key: "Tab", cancelable: true });
+  input().dispatchEvent(tab);
+  expect(tab.defaultPrevented).toBe(true); // or the focus would leave the search bar
+  await press("Enter", { repeat: true }); // still held from before
+  expect(active()).toBe("rep1");
+  finish(files(["repo", "rep2"]));
+  await flush();
+  expect(active()).toBe("repo");
+  expect(argsOf("launch_app")).toEqual([]);
+
+  await press("ArrowDown");
+  await press("Enter");
+  expect(argsOf("launch_app")).toEqual([{ path: "C:\\slow\\rep2" }]);
+});
+
+test("files found by a later scan are not opened by an earlier Enter", async () => {
+  mockBackend({ ...backend, search_files_cmd: { items: [], scanning: true } });
+  typeFast("@f report");
+  await press("Enter");
+  mockBackend({ ...backend, search_files_cmd: { items: [report], scanning: false } });
+  await vi.advanceTimersByTimeAsync(600);
+  expect(titles()).toEqual(["report.txt"]);
+  expect(argsOf("launch_app")).toEqual([]);
+});
+
+test.each([0, 1])("a click on row %i of the old list cancels a waiting Enter", async (index) => {
+  await type(">");
+  typeFast(">lock");
+  input().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
+  document.querySelector<HTMLElement>(`.result-item[data-index="${index}"]`)!.click();
+  await flush();
+  expect(titles()).toEqual(["Lock"]);
+  expect(argsOf("run_system_command_cmd")).toEqual([]);
+});
+
+test("a waiting Enter opens nothing when nothing is found", async () => {
+  await type(">");
+  typeFast(">zzz");
+  await press("Enter");
+  await type(">lock");
+  expect(argsOf("run_system_command_cmd")).toEqual([]);
+});
+
+test("Ctrl+D and Ctrl+C right after typing leave the old entry alone", async () => {
+  await type("@c");
+  typeFast("@c second");
+  await press("d", { ctrlKey: true });
+  typeFast("@c first");
+  await press("c", { ctrlKey: true });
+  expect(argsOf("delete_clipboard_item_cmd")).toEqual([]);
+  expect(argsOf("copy_clipboard_item_cmd")).toEqual([]);
+});
+
+test("the confirmation expires after 3 seconds", async () => {
+  await type(">sign");
+  await press("Enter"); // takes 100 ms of the 3 seconds
+  await vi.advanceTimersByTimeAsync(2899);
+  expect(armed()).toHaveLength(2);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(armed()).toEqual([]);
+  await press("Enter");
+  expect(argsOf("run_system_command_cmd")).toEqual([]);
+  expect(armed()).toHaveLength(2);
 });
 
 test("a failed command shows a toast and keeps the launcher open", async () => {
@@ -618,6 +850,7 @@ test("a failed command shows a toast and keeps the launcher open", async () => {
   await press("Enter");
   expect(argsOf("run_system_command_cmd")).toEqual([{ id: "empty-recycle-bin" }]);
   expect(toast()).toBe("Command failed");
+  expect(armed()).toEqual([]);
   expect(hide).not.toHaveBeenCalled();
 });
 

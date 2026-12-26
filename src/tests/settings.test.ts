@@ -126,7 +126,7 @@ test("Esc leaves the field first, so a number still being typed is applied", asy
 test("the language select keeps the focus after a change", async () => {
   await change("language-select", "vi");
   expect(document.activeElement).toBe(el("language-select"));
-  expect(el("settings-back-btn").textContent).toBe("Quay lại launcher");
+  expect(el("settings-back-btn").textContent).toBe("Quay lại tìm kiếm");
 });
 
 test("the tray menu follows the language, also after import and reset", async () => {
