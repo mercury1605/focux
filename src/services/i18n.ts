@@ -63,11 +63,21 @@ export type MessageKey =
   | "search.scanning"
   | "search.kind"
   | "search.unknownSize"
+  | "search.bytes"
   | "search.chars"
   | "search.previewUnavailable"
+  | "search.imageTooLarge"
   | "search.previewLoading"
   | "search.previewTruncated"
   | "search.loading"
+  | "clipboard.image"
+  | "clipboard.text"
+  | "kind.App"
+  | "kind.Folder"
+  | "kind.File"
+  | "kind.Clipboard"
+  | "kind.System"
+  | "kind.Calc"
   | "tray.open"
   | "tray.exit"
   | "settings.tab.notes"
@@ -146,11 +156,21 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.scanning": "Still scanning…",
     "search.kind": "Kind",
     "search.unknownSize": "Unknown size",
+    "search.bytes": "bytes",
     "search.chars": "chars",
     "search.previewUnavailable": "Preview not available",
+    "search.imageTooLarge": "Image too large to preview",
     "search.previewLoading": "Loading preview...",
     "search.previewTruncated": "(preview truncated)",
     "search.loading": "Loading apps…",
+    "clipboard.image": "Clipboard Image",
+    "clipboard.text": "Clipboard Text",
+    "kind.App": "App",
+    "kind.Folder": "Folder",
+    "kind.File": "File",
+    "kind.Clipboard": "Clipboard",
+    "kind.System": "System",
+    "kind.Calc": "Calc",
     "tray.open": "Open Focux",
     "tray.exit": "Exit",
     "settings.tab.notes": "Release notes",
@@ -176,7 +196,7 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "settings.exported": "Đã xuất cấu hình",
     "settings.exportFailed": "Không xuất được",
     "settings.importFailed": "Không nhập được",
-    "settings.back": "Quay lại launcher",
+    "settings.back": "Quay lại tìm kiếm",
     "settings.indexDepth": "Độ sâu quét thư mục",
     "settings.indexLimit": "Giới hạn số mục quét",
     "settings.launchWithWindows": "Khởi động cùng Windows",
@@ -187,12 +207,12 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "settings.importConfig": "Nhập cấu hình",
     "settings.lang.en": "English",
     "settings.lang.vi": "Tiếng Việt",
-    "shortcut.toggleLauncher": "Hiện/ẩn cửa sổ launcher",
-    "shortcut.openSettings": "Mở màn hình cài đặt từ launcher",
+    "shortcut.toggleLauncher": "Hiện/ẩn cửa sổ Focux",
+    "shortcut.openSettings": "Mở cài đặt từ màn hình tìm kiếm",
     "shortcut.moveSelection": "Di chuyển lựa chọn trong danh sách",
-    "shortcut.openSelected": "Mở app/thư mục đang chọn",
+    "shortcut.openSelected": "Mở ứng dụng/thư mục đang chọn",
     "shortcut.deleteClipboard": "Xóa mục clipboard đang chọn ở chế độ @c",
-    "shortcut.hideLauncher": "Ẩn launcher",
+    "shortcut.hideLauncher": "Ẩn Focux",
     "search.placeholder": "Tìm kiếm...  (@d thư mục, @f file, @c clipboard)",
     "search.footerGuide": "Tab/Shift+Tab di chuyển • Enter mở",
     "search.placeholder.apps": "Tìm kiếm ứng dụng...",
@@ -228,11 +248,21 @@ const messages: Record<LanguageCode, Record<MessageKey, string>> = {
     "search.scanning": "Đang quét…",
     "search.kind": "Loại",
     "search.unknownSize": "Không rõ dung lượng",
+    "search.bytes": "byte",
     "search.chars": "ký tự",
     "search.previewUnavailable": "Không thể xem trước",
-    "search.previewLoading": "Đang tải preview...",
+    "search.imageTooLarge": "Ảnh quá lớn để xem trước",
+    "search.previewLoading": "Đang tải bản xem trước...",
     "search.previewTruncated": "(đã rút gọn)",
     "search.loading": "Đang tải ứng dụng…",
+    "clipboard.image": "Ảnh clipboard",
+    "clipboard.text": "Văn bản clipboard",
+    "kind.App": "Ứng dụng",
+    "kind.Folder": "Thư mục",
+    "kind.File": "Tệp",
+    "kind.Clipboard": "Clipboard",
+    "kind.System": "Hệ thống",
+    "kind.Calc": "Phép tính",
     "tray.open": "Mở Focux",
     "tray.exit": "Thoát",
     "settings.tab.notes": "Có gì mới",

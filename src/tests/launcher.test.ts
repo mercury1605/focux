@@ -95,18 +95,61 @@ test("Settings opens on Advanced and has no appearance controls", async () => {
   await press("Escape", {}, document);
 });
 
+async function chooseLanguage(value: string) {
+  const select = document.getElementById("language-select") as HTMLSelectElement;
+  select.value = value;
+  select.dispatchEvent(new Event("change"));
+  await flush();
+}
+
 test("changing the language stays on the Advanced tab", async () => {
-  const choose = async (value: string) => {
-    const select = document.getElementById("language-select") as HTMLSelectElement;
-    select.value = value;
-    select.dispatchEvent(new Event("change"));
-    await flush();
-  };
   await press("s", { ctrlKey: true });
-  await choose("vi");
+  await chooseLanguage("vi");
   expect(document.querySelector<HTMLElement>(".settings-tab.active")?.dataset.tab).toBe("advanced");
   expect(document.getElementById("settings-back-btn")).not.toBeNull();
-  await choose("en");
+  await chooseLanguage("en");
+  await press("Escape", {}, document);
+});
+
+test("kinds and sizes are in Vietnamese when the language is", async () => {
+  mockBackend({
+    ...backend,
+    search_files_cmd: { items: [{ name: "a.txt", path: "C:\\vi\\a.txt", kind: "File", sizeBytes: 5 }], scanning: false },
+    search_folders_cmd: { items: [{ name: "b", path: "C:\\vi\\b", kind: "Folder" }], scanning: false },
+    get_file_preview_cmd: { kind: "too-large" },
+    search_clipboard_cmd: [
+      { ...clip("clip-1", ""), name: "Clipboard Image", clipboardType: "image", clipboardImageDataUrl: "data:," },
+      { ...clip("clip-2", "\nsecond line"), name: "Clipboard Text" },
+      clip("clip-3", "third"),
+    ],
+  });
+  await press("s", { ctrlKey: true });
+  await chooseLanguage("vi");
+  await press("Escape", {}, document);
+
+  const rowKind = () => document.querySelector(".result-kind")?.textContent;
+  const callKind = () => document.querySelector(".preview-meta span")?.textContent;
+  for (const [query, kind] of [
+    ["alpha", "Ứng dụng"],
+    ["@d b", "Thư mục"],
+    ["@f a", "Tệp"],
+    [">restart", "Hệ thống"],
+    ["=1+1", "Phép tính"],
+  ]) {
+    await type(query);
+    expect([query, rowKind(), callKind()]).toEqual([query, kind, kind]);
+  }
+  await type("@c");
+  expect(rowKind()).toBe("Clipboard");
+  expect(titles()).toEqual(["Ảnh clipboard", "Văn bản clipboard", "third"]);
+  expect(document.querySelector(".preview-image")?.getAttribute("alt")).toBe("Ảnh clipboard");
+  await type("@f a");
+  expect(document.querySelector(".preview-meta")?.textContent).toContain("5 byte");
+  expect(document.querySelector(".preview-meta")?.textContent).not.toContain("bytes");
+  expect(document.querySelector(".preview-box")?.textContent).toBe("Ảnh quá lớn để xem trước");
+
+  await press("s", { ctrlKey: true });
+  await chooseLanguage("en");
   await press("Escape", {}, document);
 });
 
@@ -305,7 +348,7 @@ test("an image entry shows the picture and no character count", async () => {
   await type("@c");
   const picture = document.querySelector(".bubble img");
   expect(picture?.getAttribute("src")).toBe("data:,pic");
-  expect(picture?.getAttribute("alt")).toBe("Image");
+  expect(picture?.getAttribute("alt")).toBe("Clipboard Image");
   expect(document.querySelector(".preview-info")?.textContent).not.toContain("chars");
 });
 

@@ -271,7 +271,10 @@ fn entry_matches_query(entry: &ClipboardEntry, query: &str) -> bool {
     let q = query.to_lowercase();
     match &entry.payload {
         ClipboardPayload::Text(t) => t.to_lowercase().contains(&q),
-        ClipboardPayload::ImageDataUrl(_) => "image".contains(&q) || "clipboard".contains(&q),
+        // Its title on screen, in English and Vietnamese.
+        ClipboardPayload::ImageDataUrl(_) => {
+            ["clipboard image", "ảnh clipboard"].iter().any(|title| title.contains(&q))
+        }
     }
 }
 
@@ -505,6 +508,8 @@ mod tests {
 
         assert!(entry_matches_query(&text_entry, "notion"));
         assert!(!entry_matches_query(&text_entry, "chrome"));
+        assert!(entry_matches_query(&image_entry, "Ảnh clipboard"));
+        assert!(entry_matches_query(&image_entry, "clipboard image"));
         assert!(entry_matches_query(&image_entry, "image"));
         assert!(entry_matches_query(&image_entry, "clipboard"));
     }

@@ -2,7 +2,7 @@
 import { AppInfo } from "../services/commands";
 import { escapeHtml } from "../utils/html";
 import { PIXEL_ART, PixelArtName } from "../utils/pixelArt";
-import { getCurrentLanguage, t } from "../services/i18n";
+import { getCurrentLanguage, MessageKey, t } from "../services/i18n";
 
 function formatDisplayPath(fullPath: string): string {
   const normalized = fullPath.replace(/\\/g, "/").replace(/\/+/g, "/");
@@ -40,6 +40,18 @@ export function iconFor(app: AppInfo): string {
   return app.icon || PIXEL_ART[KIND_ART[app.kind] ?? "app"];
 }
 
+// `kind` is an identifier shared with the backend; this is its name on screen.
+export function kindLabel(app: AppInfo): string {
+  return t(`kind.${app.kind}` as MessageKey, getCurrentLanguage());
+}
+
+// The backend names an image, or text with a blank first line, in English.
+export function clipboardTitle(app: AppInfo): string {
+  if (app.clipboardType === "image") return t("clipboard.image", getCurrentLanguage());
+  const blank = !app.clipboardText?.split("\n", 1)[0].trim();
+  return blank ? t("clipboard.text", getCurrentLanguage()) : app.name;
+}
+
 export function renderResultsList(
   containerId: string,
   apps: AppInfo[],
@@ -59,7 +71,8 @@ export function renderResultsList(
   const html = apps
     .map((app, index) => {
       const isActive = index === selectedIndex;
-      const kind = escapeHtml(app.kind);
+      const kind = escapeHtml(kindLabel(app));
+      const isClipboard = app.kind === "Clipboard";
 
       const metaMarkup =
         app.kind === "Folder"
@@ -74,7 +87,7 @@ export function renderResultsList(
       <div class="result-item${isActive ? " active" : ""}" role="option" aria-selected="${isActive}" data-index="${index}">
         <img src="${iconFor(app)}" class="result-icon" alt="" />
         <div class="result-text">
-          <div class="result-title${app.kind === "Clipboard" ? " reading" : ""}">${escapeHtml(app.name)}</div>
+          <div class="result-title${isClipboard ? " reading" : ""}">${escapeHtml(isClipboard ? clipboardTitle(app) : app.name)}</div>
           ${metaMarkup}
         </div>
       </div>
