@@ -50,6 +50,16 @@
   color: var(--on-accent);
 }
 
+/* Waiting for the second Enter. */
+.result-item.active.armed {
+  --frame: var(--danger);
+  background: var(--danger);
+}
+
+.preview-meta .armed {
+  color: var(--danger);
+}
+
 /* White tile: blue app icons would vanish on the accent. */
 .result-item.active .result-icon {
   background: var(--panel-color);

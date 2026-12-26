@@ -595,6 +595,12 @@ test("an incomplete calculation shows no result", async () => {
 });
 
 const toast = () => document.getElementById("app-toast")?.textContent;
+const CONFIRM = "Press Enter again to confirm";
+/** What the armed row and the preview say, or nothing when no command is armed. */
+const armed = () =>
+  [".result-item.active.armed .result-kind", ".preview-meta .armed"]
+    .map((selector) => document.querySelector(selector)?.textContent)
+    .filter(Boolean);
 
 test("> lists the system commands and filters them", async () => {
   await type(">");
@@ -619,7 +625,8 @@ test("Restart runs only after a second Enter", async () => {
   await type(">restart");
   await press("Enter");
   expect(argsOf("run_system_command_cmd")).toEqual([]);
-  expect(toast()).toBe("Press Enter again to confirm");
+  expect(armed()).toEqual([CONFIRM, CONFIRM]);
+  expect(toast()).toBeUndefined();
   expect(hide).not.toHaveBeenCalled();
   await press("Enter");
   expect(argsOf("run_system_command_cmd")).toEqual([{ id: "restart" }]);
@@ -638,19 +645,84 @@ test("moving the selection disarms the command", async () => {
   await press("ArrowDown");
   await press("ArrowDown"); // Restart
   await press("Enter");
+  expect(armed()).toHaveLength(2);
   await press("ArrowDown");
+  expect(armed()).toEqual([]);
   await press("ArrowUp");
+  expect(armed()).toEqual([]);
   await press("Enter");
+  expect(argsOf("run_system_command_cmd")).toEqual([]);
+});
+
+test("typing, another key and a click on another row remove the armed mark", async () => {
+  await type(">s");
+  await press("ArrowDown"); // Restart
+  await press("Enter");
+  expect(armed()).toHaveLength(2);
+  input().value = ">sh";
+  input().dispatchEvent(new Event("input"));
+  expect(armed()).toEqual([]); // at once, before the debounced search
+
+  await type(">restart");
+  await press("Enter");
+  expect(armed()).toHaveLength(2);
+  await press("Shift");
+  expect(armed()).toEqual([]);
+
+  await type(">");
+  await press("ArrowDown");
+  await press("ArrowDown"); // Restart
+  await press("Enter");
+  expect(armed()).toHaveLength(2);
+  document.querySelector<HTMLElement>('.result-item[data-index="3"]')!.click();
+  expect(active()).toBe("Shut down");
+  document.querySelector<HTMLElement>('.result-item[data-index="2"]')!.click();
+  expect(active()).toBe("Restart");
+  expect(armed()).toEqual([]); // coming back does not count as the first Enter
+  await press("Enter");
+  expect(argsOf("run_system_command_cmd")).toEqual([]);
+});
+
+test("arming again starts a new 3 seconds", async () => {
+  await type(">restart");
+  await press("Enter");
+  await vi.advanceTimersByTimeAsync(1900);
+  await press("Shift");
+  await press("Enter");
+  await vi.advanceTimersByTimeAsync(2000); // the first 3 seconds are over
+  expect(armed()).toHaveLength(2);
+});
+
+test("results that move the selection away remove the armed mark", async () => {
+  const typeAndEnter = async (value: string) => {
+    input().value = value;
+    input().dispatchEvent(new Event("input"));
+    await press("Enter"); // before the debounced search: the old list is still up
+  };
+  await type(">");
+  await press("ArrowDown");
+  await press("ArrowDown"); // Restart
+  await typeAndEnter(">s");
+  expect(active()).toBe("Sleep");
+  expect(document.querySelector(".result-item.armed")).toBeNull();
+  expect(document.querySelector(".results-list")?.textContent).not.toContain(CONFIRM);
+
+  await type(">rest");
+  await typeAndEnter(">restart"); // the same command stays selected
+  expect(armed()).toEqual([CONFIRM, CONFIRM]);
   expect(argsOf("run_system_command_cmd")).toEqual([]);
 });
 
 test("the confirmation expires after 3 seconds", async () => {
   await type(">sign");
-  await press("Enter");
-  await vi.advanceTimersByTimeAsync(3000);
+  await press("Enter"); // takes 100 ms of the 3 seconds
+  await vi.advanceTimersByTimeAsync(2899);
+  expect(armed()).toHaveLength(2);
+  await vi.advanceTimersByTimeAsync(1);
+  expect(armed()).toEqual([]);
   await press("Enter");
   expect(argsOf("run_system_command_cmd")).toEqual([]);
-  expect(toast()).toBe("Press Enter again to confirm");
+  expect(armed()).toHaveLength(2);
 });
 
 test("a failed command shows a toast and keeps the launcher open", async () => {
@@ -661,6 +733,7 @@ test("a failed command shows a toast and keeps the launcher open", async () => {
   await press("Enter");
   expect(argsOf("run_system_command_cmd")).toEqual([{ id: "empty-recycle-bin" }]);
   expect(toast()).toBe("Command failed");
+  expect(armed()).toEqual([]);
   expect(hide).not.toHaveBeenCalled();
 });
 
