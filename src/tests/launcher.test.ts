@@ -694,23 +694,140 @@ test("arming again starts a new 3 seconds", async () => {
 });
 
 test("results that move the selection away remove the armed mark", async () => {
-  const typeAndEnter = async (value: string) => {
-    input().value = value;
-    input().dispatchEvent(new Event("input"));
-    await press("Enter"); // before the debounced search: the old list is still up
-  };
   await type(">");
   await press("ArrowDown");
   await press("ArrowDown"); // Restart
-  await typeAndEnter(">s");
-  expect(active()).toBe("Sleep");
+  typeFast(">s");
+  typeFast(">"); // the list on screen is right again, but a search for it is on its way
+  await press("Enter");
+  expect(active()).toBe("Lock");
   expect(document.querySelector(".result-item.armed")).toBeNull();
   expect(document.querySelector(".results-list")?.textContent).not.toContain(CONFIRM);
-
-  await type(">rest");
-  await typeAndEnter(">restart"); // the same command stays selected
-  expect(armed()).toEqual([CONFIRM, CONFIRM]);
   expect(argsOf("run_system_command_cmd")).toEqual([]);
+});
+
+/** Types without waiting for the results: the old list is still on screen. */
+function typeFast(value: string) {
+  input().value = value;
+  input().dispatchEvent(new Event("input"));
+}
+
+test("Enter right after typing waits for the results of the new text", async () => {
+  await type(">"); // Lock is selected
+  typeFast(">restart");
+  await press("Enter");
+  expect(argsOf("run_system_command_cmd")).toEqual([]);
+  expect(armed()).toEqual([CONFIRM, CONFIRM]);
+
+  await type(">sleep");
+  typeFast(">lock");
+  await press("Enter");
+  expect(argsOf("run_system_command_cmd")).toEqual([{ id: "lock" }]);
+
+  typeFast("gamma"); // nothing was listed before
+  await press("Enter");
+  expect(argsOf("launch_app")).toEqual([{ path: "C:\\Gamma.exe" }]);
+});
+
+test("typing on, another key or Esc cancels an Enter that waits for results", async () => {
+  await type(">");
+  const enter = () => input().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
+  typeFast(">loc");
+  enter();
+  typeFast(">lock");
+  await flush();
+  expect(titles()).toEqual(["Lock"]);
+  typeFast(">sleep");
+  enter();
+  await press("Shift");
+  expect(titles()).toEqual(["Sleep"]);
+  typeFast(">lock");
+  enter();
+  await press("Escape");
+  await type(">lock");
+  expect(argsOf("run_system_command_cmd")).toEqual([]);
+});
+
+test.each([
+  ["Esc", () => press("Escape")],
+  ["clearing the box", async () => typeFast("")],
+])("Enter works at once for the same text typed again after %s", async (_name, clear) => {
+  await type(">lock");
+  await clear();
+  typeFast(">lock");
+  await press("Enter");
+  expect(argsOf("run_system_command_cmd")).toEqual([{ id: "lock" }]);
+});
+
+test("the old list cannot be moved in, clicked or opened while a search runs", async () => {
+  const files = (names: string[]) => ({
+    items: names.map((name) => ({ name, path: `C:\\slow\\${name}`, kind: "File" })),
+    scanning: false,
+  });
+  mockBackend({ ...backend, search_files_cmd: files(["rep1", "rep2"]) });
+  await type("@f rep");
+  let finish = (_results: unknown) => {};
+  mockBackend({ ...backend, search_files_cmd: new Promise((resolve) => (finish = resolve)) });
+  await type("@f repo");
+
+  const second = document.querySelector<HTMLElement>('.result-item[data-index="1"]')!;
+  for (const key of ["ArrowDown", "ArrowUp", "Tab"]) {
+    await press(key);
+    expect([key, active()]).toEqual([key, "rep1"]);
+  }
+  second.click();
+  second.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  const tab = new KeyboardEvent("keydown", { key: "Tab", cancelable: true });
+  input().dispatchEvent(tab);
+  expect(tab.defaultPrevented).toBe(true); // or the focus would leave the search bar
+  await press("Enter", { repeat: true }); // still held from before
+  expect(active()).toBe("rep1");
+  finish(files(["repo", "rep2"]));
+  await flush();
+  expect(active()).toBe("repo");
+  expect(argsOf("launch_app")).toEqual([]);
+
+  await press("ArrowDown");
+  await press("Enter");
+  expect(argsOf("launch_app")).toEqual([{ path: "C:\\slow\\rep2" }]);
+});
+
+test("files found by a later scan are not opened by an earlier Enter", async () => {
+  mockBackend({ ...backend, search_files_cmd: { items: [], scanning: true } });
+  typeFast("@f report");
+  await press("Enter");
+  mockBackend({ ...backend, search_files_cmd: { items: [report], scanning: false } });
+  await vi.advanceTimersByTimeAsync(600);
+  expect(titles()).toEqual(["report.txt"]);
+  expect(argsOf("launch_app")).toEqual([]);
+});
+
+test.each([0, 1])("a click on row %i of the old list cancels a waiting Enter", async (index) => {
+  await type(">");
+  typeFast(">lock");
+  input().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
+  document.querySelector<HTMLElement>(`.result-item[data-index="${index}"]`)!.click();
+  await flush();
+  expect(titles()).toEqual(["Lock"]);
+  expect(argsOf("run_system_command_cmd")).toEqual([]);
+});
+
+test("a waiting Enter opens nothing when nothing is found", async () => {
+  await type(">");
+  typeFast(">zzz");
+  await press("Enter");
+  await type(">lock");
+  expect(argsOf("run_system_command_cmd")).toEqual([]);
+});
+
+test("Ctrl+D and Ctrl+C right after typing leave the old entry alone", async () => {
+  await type("@c");
+  typeFast("@c second");
+  await press("d", { ctrlKey: true });
+  typeFast("@c first");
+  await press("c", { ctrlKey: true });
+  expect(argsOf("delete_clipboard_item_cmd")).toEqual([]);
+  expect(argsOf("copy_clipboard_item_cmd")).toEqual([]);
 });
 
 test("the confirmation expires after 3 seconds", async () => {
