@@ -18,7 +18,7 @@ import {
   searchFoldersFromSystem,
   type SearchResults,
 } from "../services/commands";
-import { iconFor, renderResultsList } from "../components/resultList";
+import { clipboardTitle, iconFor, kindLabel, renderResultsList } from "../components/resultList";
 import {
   CALC_PREFIX,
   CLIPBOARD_SEARCH_PREFIX,
@@ -131,7 +131,7 @@ function formatResultSize(sizeBytes?: number): string {
     return t("search.unknownSize", getCurrentLanguage());
   }
 
-  const units = ["bytes", "KB", "MB", "GB", "TB"];
+  const units = [t("search.bytes", getCurrentLanguage()), "KB", "MB", "GB", "TB"];
   let value = sizeBytes;
   let unitIndex = 0;
 
@@ -141,7 +141,7 @@ function formatResultSize(sizeBytes?: number): string {
   }
 
   if (unitIndex === 0) {
-    return `${Math.round(value)} bytes`;
+    return `${Math.round(value)} ${units[0]}`;
   }
 
   const rounded = Math.round(value * 10) / 10;
@@ -372,14 +372,8 @@ function buildFilePreviewMarkup(preview: FilePreview | null): string {
     )}</div>${truncated}</div>`;
   }
 
-  if (preview.text) {
-    return `<div class="preview-box preview-muted">${escapeHtml(
-      preview.text,
-    )}</div>`;
-  }
-
   return `<div class="preview-box preview-muted">${t(
-    "search.previewUnavailable",
+    preview.kind === "too-large" ? "search.imageTooLarge" : "search.previewUnavailable",
     getCurrentLanguage(),
   )}</div>`;
 }
@@ -422,7 +416,7 @@ function buildCallMarkup(app: AppInfo): string {
       <div>
         <div class="preview-title">${escapeHtml(app.name)}</div>
         <div class="preview-meta">
-          <span>${escapeHtml(app.kind)}</span>
+          <span>${escapeHtml(kindLabel(app))}</span>
           ${size ? `<span>${size}</span>` : ""}
         </div>
       </div>
@@ -435,7 +429,7 @@ function buildCallMarkup(app: AppInfo): string {
 function buildMessageMarkup(app: AppInfo): string {
   const isImage = app.clipboardType === "image" && !!app.clipboardImageDataUrl;
   const content = isImage
-    ? `<img src="${app.clipboardImageDataUrl}" class="preview-image" alt="${escapeHtml(app.name)}" />`
+    ? `<img src="${app.clipboardImageDataUrl}" class="preview-image" alt="${escapeHtml(clipboardTitle(app))}" />`
     : `<div class="preview-text">${escapeHtml(app.clipboardText || "")}</div>`;
   const deleteLabel = t("search.deleteClipboard", getCurrentLanguage());
 
