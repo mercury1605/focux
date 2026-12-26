@@ -60,10 +60,24 @@ const MAX_FILE_PREVIEW_CACHE_SIZE = 100;
 
 type SearchMode = "apps" | "clipboard" | "folders" | "files" | "calc" | "system";
 
-// A system command waiting for its confirming Enter. Any other key, typing, a click or a reset
-// clears it; it also expires after CONFIRM_WINDOW_MS.
-let armedCommand: { id: string; at: number } | null = null;
+// The id of a system command waiting for its confirming Enter; its row and preview say so. Any other
+// key, typing, a click on another row or a reset clears it; it also expires after CONFIRM_WINDOW_MS.
+let armedCommand: string | null = null;
+let armedTimer: ReturnType<typeof setTimeout> | undefined;
 const CONFIRM_WINDOW_MS = 3000;
+
+function arm(id: string) {
+  armedCommand = id;
+  armedTimer = setTimeout(disarm, CONFIRM_WINDOW_MS);
+  renderSearchResultsAndPreview();
+}
+
+function disarm() {
+  if (!armedCommand) return;
+  clearTimeout(armedTimer);
+  armedCommand = null;
+  renderSearchResultsAndPreview();
+}
 
 function detectMode(query: string): SearchMode {
   const q = query.trim();
@@ -263,6 +277,7 @@ function renderSearchResultsAndPreview() {
     selectedIndex,
     noResults && !scanning,
     scanning,
+    armedCommand,
   );
   renderPreviewPane(active);
   scrollActiveResultIntoView();
@@ -401,6 +416,8 @@ function buildCallerMarkup(app: AppInfo): string {
 function buildCallMarkup(app: AppInfo): string {
   const size = app.kind === "Calc" || app.kind === "System" ? "" : formatResultSize(app.sizeBytes);
 
+  const isArmed = !!armedCommand && app.entryId === armedCommand;
+
   let filePreview = "";
   if (app.kind === "File") {
     const previewData = filePreviewCache.get(app.path) ?? null;
@@ -416,7 +433,7 @@ function buildCallMarkup(app: AppInfo): string {
       <div>
         <div class="preview-title">${escapeHtml(app.name)}</div>
         <div class="preview-meta">
-          <span>${escapeHtml(kindLabel(app))}</span>
+          ${isArmed ? `<span class="armed">${t("system.confirmAgain", getCurrentLanguage())}</span>` : `<span>${escapeHtml(kindLabel(app))}</span>`}
           ${size ? `<span>${size}</span>` : ""}
         </div>
       </div>
@@ -513,7 +530,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   searchInput.focus();
 
   resetSearchUI = () => {
-    armedCommand = null;
+    disarm();
     searchInput.value = ""; // Xóa chữ trên thanh search
     filteredApps = [];
     selectedIndex = 0; // Đưa highlight về mục trên cùng
@@ -530,6 +547,8 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
     filteredApps = results.items;
     selectedIndex = 0;
     scanning = results.scanning && results.items.length === 0;
+    // Enter pressed before these results came may have armed a command that is no longer selected.
+    if (filteredApps[0]?.entryId !== armedCommand) disarm();
     renderSearchResultsAndPreview();
     if (!scanning) return;
     const requestId = searchRequestId;
@@ -594,14 +613,11 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   const runSystemEntry = async (id: string) => {
     const lang = getCurrentLanguage();
     const confirm = needsConfirmation(id);
-    const confirmed =
-      armedCommand?.id === id && Date.now() - armedCommand.at < CONFIRM_WINDOW_MS;
-    if (confirm && !confirmed) {
-      armedCommand = { id, at: Date.now() };
-      showToast(t("system.confirmAgain", lang));
+    if (confirm && armedCommand !== id) {
+      arm(id);
       return;
     }
-    armedCommand = null;
+    disarm();
 
     // Lock and Sleep (the commands without confirmation) take the screen away, and Sleep only
     // returns after the PC wakes up: hide first. The others hide once they have started.
@@ -632,7 +648,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   resultsList?.addEventListener("click", (e) => {
     const index = indexFromEvent(e);
     if (index == null || index === selectedIndex) return;
-    armedCommand = null; // a different item: the armed command no longer applies
+    disarm(); // a different item: the armed command no longer applies
     selectedIndex = index;
     renderSearchResultsAndPreview();
   });
@@ -647,7 +663,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   setupSearchBar(searchInput, handleSearch);
 
   searchInput.addEventListener("input", () => {
-    armedCommand = null;
+    disarm();
     updateSearchModeUI(searchInput.value);
     // Closing does not wait for the debounce.
     if (!searchInput.value.trim()) {
@@ -661,7 +677,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   // LẮNG NGHE ĐIỀU HƯỚNG BÀN PHÍM
   searchInput.addEventListener("keydown", async (e) => {
     const selected = filteredApps[selectedIndex];
-    if (e.key !== "Enter") armedCommand = null;
+    if (e.key !== "Enter") disarm();
 
     if (
       e.ctrlKey &&

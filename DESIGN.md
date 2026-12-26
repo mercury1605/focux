@@ -162,7 +162,7 @@ Pale blues and white, navy ink, one strong blue, and two small accents. All valu
 
 ### Secondary
 - **Butter** (`--mode-color`): the mode tag and selected text. Nothing else.
-- **Rose** on **Rose Wash** (`--danger`, `--danger-bg`): delete buttons and error messages only.
+- **Rose** on **Rose Wash** (`--danger`, `--danger-bg`): delete buttons, error messages and a command waiting for its second Enter only.
 
 ### Neutral
 - **Ink** (`--text-color`): text, and the outline of the pixel art (clouds are plain white).
@@ -247,6 +247,7 @@ All art is original. Do not add third-party characters, logos or icons.
 ### Result rows
 - 32px icon area, title, and the kind below; folders add their location.
 - **Hover:** Ice. **Selected:** solid Cobalt with white text, and the icon on a white tile so blue icons stay visible.
+- **Armed:** a system command waiting for its second Enter is solid Rose with white text, and says so in place of its kind, in the row and in the preview, for as long as the Enter counts.
 - Rows never change size when the selection moves.
 
 ### Caller screen (signature)
