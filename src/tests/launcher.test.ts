@@ -777,6 +777,9 @@ test("the old list cannot be moved in, clicked or opened while a search runs", a
   }
   second.click();
   second.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  const tab = new KeyboardEvent("keydown", { key: "Tab", cancelable: true });
+  input().dispatchEvent(tab);
+  expect(tab.defaultPrevented).toBe(true); // or the focus would leave the search bar
   await press("Enter", { repeat: true }); // still held from before
   expect(active()).toBe("rep1");
   finish(files(["repo", "rep2"]));
@@ -797,6 +800,16 @@ test("files found by a later scan are not opened by an earlier Enter", async () 
   await vi.advanceTimersByTimeAsync(600);
   expect(titles()).toEqual(["report.txt"]);
   expect(argsOf("launch_app")).toEqual([]);
+});
+
+test.each([0, 1])("a click on row %i of the old list cancels a waiting Enter", async (index) => {
+  await type(">");
+  typeFast(">lock");
+  input().dispatchEvent(new KeyboardEvent("keydown", { key: "Enter", cancelable: true }));
+  document.querySelector<HTMLElement>(`.result-item[data-index="${index}"]`)!.click();
+  await flush();
+  expect(titles()).toEqual(["Lock"]);
+  expect(argsOf("run_system_command_cmd")).toEqual([]);
 });
 
 test("a waiting Enter opens nothing when nothing is found", async () => {

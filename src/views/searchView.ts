@@ -663,7 +663,12 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   resultsList?.addEventListener("mousedown", (e) => e.preventDefault());
   resultsList?.addEventListener("click", (e) => {
     const index = indexFromEvent(e);
-    if (index == null || index === selectedIndex || !isShown()) return;
+    if (index == null) return;
+    if (!isShown()) {
+      enterPending = false;
+      return;
+    }
+    if (index === selectedIndex) return;
     disarm(); // a different item: the armed command no longer applies
     selectedIndex = index;
     renderSearchResultsAndPreview();
