@@ -83,7 +83,9 @@ function redirectToSearchBar(e: KeyboardEvent) {
   if (!searchInput || e.target === searchInput) return;
   // Moving the focus drops the text selected in the preview, so not on the Ctrl of a Ctrl+C.
   if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;
-  if (e.ctrlKey && e.key.toLowerCase() === "c" && getSelection()?.toString()) return;
+  if (e.ctrlKey && ["c", "insert"].includes(e.key.toLowerCase()) && getSelection()?.toString()) return;
+  // These scroll the preview that was clicked.
+  if (["PageUp", "PageDown"].includes(e.key)) return;
   // These press the focused button.
   if (e.target instanceof HTMLButtonElement && ["Enter", " "].includes(e.key)) return;
 

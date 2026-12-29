@@ -1025,6 +1025,17 @@ describe("with the focus outside the search bar", () => {
     expect(argsOf("copy_clipboard_item_cmd")).toEqual([{ entryId: "clip-1" }]);
   });
 
+  test("PageUp and PageDown stay with the preview, Ctrl+Insert with its selected text", async () => {
+    await type("@c");
+    input().blur();
+    getSelection()!.selectAllChildren(document.querySelector(".preview-text")!);
+    for (const [key, init] of [["PageDown", {}], ["PageUp", {}], ["Insert", { ctrlKey: true }]] as const) {
+      expect((await pressOutside(key, init)).defaultPrevented).toBe(false);
+      expect([key, document.activeElement]).toEqual([key, document.body]);
+    }
+    getSelection()!.removeAllRanges();
+  });
+
   test("Enter and Space on the Delete button stay with the button", async () => {
     await type("@c");
     const button = document.getElementById("clipboard-delete-btn")!;
