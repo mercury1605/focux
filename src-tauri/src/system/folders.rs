@@ -1,12 +1,13 @@
 use super::apps::{AppInfo, SearchResults};
-use super::index::{live_depth, merge_changes, Change, Entry, Index, IndexOptions};
+use super::index::{
+    collect_entries, live_depth, merge_changes, Change, Entry, Index, IndexOptions,
+};
 use directories::UserDirs;
-use std::collections::HashSet;
+use std::fs;
 use std::path::Path;
 use std::sync::RwLock;
 use std::thread;
 use std::time::{Duration, UNIX_EPOCH};
-use walkdir::WalkDir;
 
 const MAX_FOLDER_RESULTS: usize = 200;
 const FAST_MAX_AGE: Duration = Duration::from_secs(10 * 60);
@@ -48,7 +49,7 @@ impl Entry for FolderEntry {
     }
 }
 
-fn folder_entry(path: &Path) -> Option<FolderEntry> {
+fn folder_entry(path: &Path, metadata: Option<fs::Metadata>) -> Option<FolderEntry> {
     let name = path.file_name()?.to_str()?.to_string();
     let path_string = path.to_string_lossy().to_string();
     Some(FolderEntry {
@@ -56,7 +57,7 @@ fn folder_entry(path: &Path) -> Option<FolderEntry> {
         name,
         path_lower: path_string.to_lowercase(),
         path: path_string,
-        modified_unix: path_modified_unix(path),
+        modified_unix: metadata.as_ref().map_or(0, modified_unix),
     })
 }
 
@@ -127,18 +128,33 @@ fn user_relevant_roots() -> Vec<String> {
     roots
 }
 
+/// The full scan names the user folders too, so that a large system drive cannot crowd them out.
+fn scan_roots(full: bool) -> Vec<String> {
+    let mut roots = user_relevant_roots();
+    if full {
+        roots.extend(windows_drive_roots());
+        roots.sort();
+        roots.dedup();
+    }
+    roots
+}
+
 fn should_skip_dir_name(name: &str) -> bool {
     let lower = name.to_lowercase();
     EXCLUDED_DIR_NAMES.contains(&lower.as_str())
 }
 
-fn path_modified_unix(path: &Path) -> u64 {
-    path.metadata()
+fn modified_unix(metadata: &fs::Metadata) -> u64 {
+    metadata
+        .modified()
         .ok()
-        .and_then(|m| m.modified().ok())
         .and_then(|t| t.duration_since(UNIX_EPOCH).ok())
         .map(|d| d.as_secs())
         .unwrap_or(0)
+}
+
+fn path_modified_unix(path: &Path) -> u64 {
+    path.metadata().map(|m| modified_unix(&m)).unwrap_or(0)
 }
 
 fn collect_folder_entries(
@@ -147,78 +163,20 @@ fn collect_folder_entries(
     max_entries: usize,
     keep_going: impl Fn() -> bool,
 ) -> Vec<FolderEntry> {
-    let mut folders = Vec::new();
-    let mut seen = HashSet::<String>::new();
-
-    for root in roots {
-        let root_path = Path::new(root);
-        if !root_path.exists() || !root_path.is_dir() {
-            continue;
-        }
-
-        let mut walker = WalkDir::new(root).follow_links(false);
-        if let Some(depth) = max_depth {
-            walker = walker.max_depth(depth);
-        }
-
-        for entry in walker
-            .into_iter()
-            .filter_entry(|e| {
-                if !e.file_type().is_dir() {
-                    return true;
-                }
-                if e.depth() == 0 {
-                    return true;
-                }
-
-                e.file_name()
-                    .to_str()
-                    .map(|n| !should_skip_dir_name(n))
-                    .unwrap_or(false)
-            })
-            .filter_map(|e| e.ok())
-        {
-            if !keep_going() {
-                return folders;
-            }
-
-            if folders.len() >= max_entries {
-                break;
-            }
-
-            if !entry.file_type().is_dir() {
-                continue;
-            }
-
-            let path = entry.path();
-            if path == root_path {
-                continue;
-            }
-
-            let name = match path.file_name().and_then(|s| s.to_str()) {
-                Some(v) if !v.is_empty() => v.to_string(),
-                _ => continue,
-            };
-
-            let path_string = path.to_string_lossy().to_string();
-            let key = path_string.to_lowercase();
-            if seen.contains(&key) {
-                continue;
-            }
-            seen.insert(key.clone());
-
-            folders.push(FolderEntry {
-                name: name.clone(),
-                path: path_string.clone(),
-                name_lower: name.to_lowercase(),
-                path_lower: key,
-                modified_unix: path_modified_unix(path),
-            });
-        }
-    }
-
-    folders.sort_by(|a, b| b.modified_unix.cmp(&a.modified_unix));
-    folders
+    let to_entry = |item: &fs::DirEntry| {
+        item.file_type()
+            .is_ok_and(|t| t.is_dir())
+            .then(|| folder_entry(&item.path(), item.metadata().ok()))
+            .flatten()
+    };
+    collect_entries(
+        roots,
+        max_depth,
+        max_entries,
+        should_skip_dir_name,
+        to_entry,
+        keep_going,
+    )
 }
 
 fn seed_common_folders() -> Vec<FolderEntry> {
@@ -347,12 +305,7 @@ impl FolderIndex {
 
         if let Some(generation) = generation {
             thread::spawn(move || {
-                let roots = if full {
-                    windows_drive_roots()
-                } else {
-                    user_relevant_roots()
-                };
-                self.scan(full, generation, &roots);
+                self.scan(full, generation, &scan_roots(full));
             });
         }
     }
@@ -379,7 +332,7 @@ impl FolderIndex {
             if !path.is_dir() {
                 continue;
             }
-            let Some(entry) = folder_entry(path) else {
+            let Some(entry) = folder_entry(path, path.metadata().ok()) else {
                 continue;
             };
             if should_skip_dir_name(&entry.name) {
@@ -505,7 +458,6 @@ pub fn search_folders(query: &str) -> Result<SearchResults, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use std::fs;
     use std::time::{SystemTime, UNIX_EPOCH};
 
     fn temp_test_dir(prefix: &str) -> String {
@@ -662,6 +614,51 @@ mod tests {
 
         let found: Vec<&str> = found.iter().map(|e| e.name.as_str()).collect();
         assert_eq!(found, ["kept"]);
+    }
+
+    #[test]
+    fn a_root_above_the_limit_does_not_hide_the_others() {
+        let dir = TempDir::new("folders_fair_roots");
+        let (big, small) = (dir.0.join("big"), dir.0.join("small"));
+        for i in 0..10 {
+            fs::create_dir_all(big.join("a").join(i.to_string())).unwrap();
+        }
+        fs::create_dir_all(big.join("z")).unwrap();
+        fs::create_dir_all(small.join("wanted")).unwrap();
+
+        for roots in [[&big, &small], [&small, &big]] {
+            let roots = roots.map(|r| r.to_string_lossy().to_string());
+            let found = collect_folder_entries(&roots, None, 4, || true);
+            let names: Vec<&str> = found.iter().map(|e| e.name.as_str()).collect();
+            assert_eq!(names.len(), 4);
+            assert!(names.contains(&"wanted"), "{names:?}");
+            assert!(names.contains(&"z"), "shallow first: {names:?}");
+        }
+    }
+
+    #[test]
+    fn a_root_inside_another_is_listed_and_scanned_once() {
+        let dir = TempDir::new("folders_nested_root");
+        let inner = dir.0.join("Inner");
+        fs::create_dir_all(inner.join("sub").join("deep")).unwrap();
+        fs::create_dir_all(dir.0.join("other").join("sub2").join("too-deep")).unwrap();
+
+        let roots = [&dir.0, &inner, &dir.0.join("INNER")];
+        let roots = roots.map(|r| r.to_string_lossy().to_string());
+        let mut names: Vec<String> = collect_folder_entries(&roots, Some(2), 100, || true)
+            .into_iter()
+            .map(|e| e.name)
+            .collect();
+        names.sort();
+        assert_eq!(names, ["Inner", "deep", "other", "sub", "sub2"]);
+    }
+
+    #[test]
+    fn full_scan_covers_the_user_folders_and_every_drive_once() {
+        let full = scan_roots(true);
+        for root in user_relevant_roots().iter().chain(&windows_drive_roots()) {
+            assert_eq!(full.iter().filter(|r| *r == root).count(), 1, "{root}");
+        }
     }
 
     struct TempDir(std::path::PathBuf);
