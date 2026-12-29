@@ -48,11 +48,13 @@ New `windows` features: `Win32_System_DataExchange`, `Win32_System_Memory`. No n
 
 **Start.** `ensure_clipboard_watcher` becomes `pub fn start_clipboard_watcher`, called once from
 `setup` in `lib.rs`. `search_clipboard` no longer starts it but still polls once, so a write made
-just before `@c` shows immediately.
+just before `@c` shows immediately. It waits at most 200 ms for that poll: content its owner delivers
+later is recorded when it arrives and shown by the next search.
 
-**Locking.** All Win32 clipboard calls run under the existing state mutex, as reads and copies do
-today, so Focux's own threads never open the clipboard at the same time (the cause of os error 1418
-fixed in PR #5).
+**Locking.** All system clipboard calls run under a mutex of their own, so Focux's own threads never
+open the clipboard at the same time (the cause of os error 1418 fixed in PR #5). The history has a
+second mutex that is never held while reading, writing or waiting for the clipboard: a program that
+delivers its content late would otherwise block `@c` (issue #64). Order: clipboard, then history.
 
 ## Tests
 

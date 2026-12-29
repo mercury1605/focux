@@ -8,7 +8,8 @@ use std::hash::{Hash, Hasher};
 use std::io::Cursor;
 use std::sync::atomic::AtomicBool;
 use std::sync::atomic::{AtomicU64, Ordering};
-use std::sync::{Mutex, OnceLock};
+use std::sync::mpsc::channel;
+use std::sync::{Mutex, MutexGuard, OnceLock, PoisonError};
 use std::thread;
 use std::time::Duration;
 use std::time::{SystemTime, UNIX_EPOCH};
@@ -23,6 +24,8 @@ use windows::Win32::System::Memory::{GlobalLock, GlobalSize, GlobalUnlock};
 const MAX_CLIPBOARD_HISTORY: usize = 100;
 const MAX_IMAGE_BYTES: usize = 64 * 1024 * 1024;
 const MAX_TEXT_PREVIEW_CHARS: usize = 4000;
+/// How long a search waits for new clipboard content: enough for a normal copy to show at once.
+const SEARCH_REFRESH_LIMIT: Duration = Duration::from_millis(200);
 
 #[derive(Clone, Debug)]
 enum ClipboardPayload {
@@ -48,11 +51,22 @@ struct ClipboardState {
 }
 
 static CLIPBOARD_STATE: OnceLock<Mutex<ClipboardState>> = OnceLock::new();
+/// Held around every use of the system clipboard: an open or close from another thread of this
+/// process closes it for the thread that is using it. The program that owns the content can keep a
+/// reader waiting for seconds, so never wait for this lock while holding `CLIPBOARD_STATE`.
+static SYSTEM_CLIPBOARD: Mutex<()> = Mutex::new(());
 static ENTRY_COUNTER: AtomicU64 = AtomicU64::new(1);
 static WATCHER_STARTED: AtomicBool = AtomicBool::new(false);
 
 fn clipboard_state() -> &'static Mutex<ClipboardState> {
     CLIPBOARD_STATE.get_or_init(|| Mutex::new(ClipboardState::default()))
+}
+
+fn lock_system_clipboard() -> MutexGuard<'static, ()> {
+    // The lock guards no data, so a panic while it was held left nothing broken behind.
+    SYSTEM_CLIPBOARD
+        .lock()
+        .unwrap_or_else(PoisonError::into_inner)
 }
 
 fn now_unix_secs() -> u64 {
@@ -255,11 +269,24 @@ fn read_if_unchanged(
     }
 }
 
-fn refresh_from_system_clipboard(state: &mut ClipboardState) {
+/// `observe` on the shared history, which stays unlocked during `read`. Calls must not overlap.
+fn refresh(state: &Mutex<ClipboardState>, sequence: u32, read: impl FnOnce() -> Read) {
+    match state.lock() {
+        Ok(history) if history.last_sequence != Some(sequence) => {}
+        _ => return,
+    }
+    let content = read();
+    if let Ok(mut history) = state.lock() {
+        observe(&mut history, sequence, || content);
+    }
+}
+
+fn refresh_from_system_clipboard() {
+    let _clipboard = lock_system_clipboard();
     // SAFETY: no preconditions; only reads a counter.
     let current_sequence = || unsafe { GetClipboardSequenceNumber() };
     let sequence = current_sequence();
-    observe(state, sequence, || {
+    refresh(clipboard_state(), sequence, || {
         read_if_unchanged(sequence, read_system, current_sequence)
     });
 }
@@ -274,9 +301,7 @@ pub fn start_clipboard_watcher() {
     }
 
     thread::spawn(|| loop {
-        if let Ok(mut guard) = clipboard_state().lock() {
-            refresh_from_system_clipboard(&mut guard);
-        }
+        refresh_from_system_clipboard();
         thread::sleep(Duration::from_millis(450));
     });
 }
@@ -434,13 +459,14 @@ fn enforce_limits(state: &mut ClipboardState, max_image_bytes: usize) {
 
 /// Puts the original text or full-resolution image back on the system clipboard.
 pub fn copy_clipboard_item(entry_id: &str) -> Result<bool, String> {
-    // Held until the write finishes: the watcher polls under this lock, and a concurrent
-    // open/close from another thread of this process closes the clipboard mid-write.
-    let guard = clipboard_state()
+    let history = clipboard_state()
         .lock()
         .map_err(|_| "clipboard state lock poisoned")?;
+    let content = copy_content(&history, entry_id)?;
+    drop(history); // before waiting for the clipboard
 
-    match copy_content(&guard, entry_id)? {
+    let _clipboard = lock_system_clipboard();
+    match content {
         CopyContent::Text(text) => Clipboard::new().and_then(|mut c| c.set_text(text)),
         CopyContent::Png(png) => {
             let rgba = decode_rgba(&png)?;
@@ -457,12 +483,22 @@ pub fn copy_clipboard_item(entry_id: &str) -> Result<bool, String> {
     Ok(true)
 }
 
-pub fn search_clipboard(query: &str) -> Result<Vec<AppInfo>, String> {
-    let mut guard = clipboard_state()
-        .lock()
-        .map_err(|_| "clipboard state lock poisoned")?;
+/// Lists the history after `refresh`, or without its result if that takes longer than `limit`:
+/// it then ends in the background and the next search shows what it found.
+fn search_history(
+    state: &Mutex<ClipboardState>,
+    query: &str,
+    limit: Duration,
+    refresh: impl FnOnce() + Send + 'static,
+) -> Result<Vec<AppInfo>, String> {
+    let (done, finished) = channel();
+    thread::spawn(move || {
+        refresh();
+        let _ = done.send(()); // Fails if the search no longer waits.
+    });
+    let _ = finished.recv_timeout(limit);
 
-    refresh_from_system_clipboard(&mut guard);
+    let guard = state.lock().map_err(|_| "clipboard state lock poisoned")?;
 
     let q = query.trim();
 
@@ -479,6 +515,15 @@ pub fn search_clipboard(query: &str) -> Result<Vec<AppInfo>, String> {
     Ok(result)
 }
 
+pub fn search_clipboard(query: &str) -> Result<Vec<AppInfo>, String> {
+    search_history(
+        clipboard_state(),
+        query,
+        SEARCH_REFRESH_LIMIT,
+        refresh_from_system_clipboard,
+    )
+}
+
 pub fn delete_clipboard_item(entry_id: &str) -> Result<bool, String> {
     let mut guard = clipboard_state()
         .lock()
@@ -491,6 +536,7 @@ pub fn delete_clipboard_item(entry_id: &str) -> Result<bool, String> {
 mod tests {
     use super::*;
     use std::cell::Cell;
+    use std::sync::Arc;
 
     #[test]
     fn build_name_for_text_and_image() {
@@ -844,5 +890,69 @@ mod tests {
         assert_eq!(texts(&state), ["<image>", "a"]);
         assert_eq!(state.entries[0].id, id);
         assert!(state.images.contains_key(&id));
+    }
+
+    #[test]
+    fn history_is_not_locked_while_the_clipboard_is_read() {
+        let state = Mutex::new(ClipboardState::default());
+        let mut free = false;
+        refresh(&state, 1, || {
+            free = state.try_lock().is_ok();
+            Read::Text("a".into())
+        });
+        assert!(free, "a slow clipboard owner would block search, copy and delete");
+        assert_eq!(texts(&state.lock().unwrap()), ["a"]);
+    }
+
+    #[test]
+    fn refresh_reads_each_write_once_and_retries_a_busy_clipboard() {
+        let state = Mutex::new(ClipboardState::default());
+        refresh(&state, 1, read_text("a"));
+        let id = state.lock().unwrap().entries[0].id.clone();
+        remove_entry(&mut state.lock().unwrap(), &id);
+
+        refresh(&state, 1, || panic!("an unchanged sequence must not read the clipboard"));
+        assert!(texts(&state.lock().unwrap()).is_empty());
+
+        refresh(&state, 2, || Read::Busy);
+        assert_eq!(state.lock().unwrap().last_sequence, Some(1));
+        refresh(&state, 2, read_text("b"));
+        assert_eq!(texts(&state.lock().unwrap()), ["b"]);
+    }
+
+    fn names(found: Result<Vec<AppInfo>, String>) -> Vec<String> {
+        found.unwrap().into_iter().map(|item| item.name).collect()
+    }
+
+    #[test]
+    fn search_shows_a_write_made_just_before_it() {
+        let state = Arc::new(Mutex::new(ClipboardState::default()));
+        let shared = state.clone();
+        let found = search_history(&state, "", Duration::from_secs(10), move || {
+            refresh(&shared, 1, read_text("new"));
+        });
+        assert_eq!(names(found), ["new"]);
+    }
+
+    #[test]
+    fn search_does_not_wait_for_slow_content_which_is_recorded_later() {
+        let state = Arc::new(Mutex::new(ClipboardState::default()));
+        push_text(&mut state.lock().unwrap(), "old");
+        let (deliver, delivery) = channel::<()>();
+        let (done, finished) = channel();
+
+        let shared = state.clone();
+        let found = search_history(&state, "", Duration::from_millis(50), move || {
+            refresh(&shared, 1, || {
+                let _ = delivery.recv_timeout(Duration::from_secs(5));
+                Read::Text("late".into())
+            });
+            let _ = done.send(());
+        });
+        assert_eq!(names(found), ["old"]);
+
+        let _ = deliver.send(());
+        finished.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert_eq!(texts(&state.lock().unwrap()), ["late", "old"]);
     }
 }
