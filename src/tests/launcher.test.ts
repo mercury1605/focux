@@ -293,6 +293,58 @@ test("a file preview that fails is asked for once and says so", async () => {
   expect(document.querySelector(".preview-box")?.textContent).toBe("Preview not available");
 });
 
+describe("file previews in a new search", () => {
+  const previewText = () => document.querySelector(".preview-box")?.textContent;
+  const serve = (preview: unknown, ...names: string[]) =>
+    mockBackend({
+      ...backend,
+      search_files_cmd: {
+        items: names.map((name) => ({ name, path: `C:\\again\\${name}`, kind: "File", sizeBytes: 5 })),
+        scanning: false,
+      },
+      get_file_preview_cmd: preview,
+    });
+  const text = (value: string) => ({ kind: "text", text: value, truncated: false });
+
+  test.each<[string, () => unknown]>([
+    ["Escape", () => press("Escape")],
+    ["losing the focus", () => focusChanged({ payload: false })],
+    ["emptying the box", () => type("")],
+    [
+      "Settings",
+      async () => {
+        await press("s", { ctrlKey: true });
+        await press("Escape", {}, document);
+      },
+    ],
+  ])("show the current content after %s", async (_, leave) => {
+    serve(text("old"), "a.txt");
+    await type("@f a");
+    expect(previewText()).toBe("old");
+    await leave();
+    await flush();
+    serve(text("new"), "a.txt");
+    await type("@f a");
+    expect(previewText()).toBe("new");
+  });
+
+  test("are asked for again after a failure, but not within one search", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    serve(new Error("locked"), "b.txt", "c.txt");
+    await type("@f a");
+    await press("ArrowDown");
+    await press("ArrowUp");
+    await type("@f ab");
+    expect(argsOf("get_file_preview_cmd")).toHaveLength(2);
+    expect(previewText()).toBe("Preview not available");
+
+    await press("Escape");
+    serve(text("free"), "b.txt", "c.txt");
+    await type("@f a");
+    expect(previewText()).toBe("free");
+  });
+});
+
 test("every visible app gets its icon, not only the first ten", async () => {
   mockBackend({
     ...backend,
