@@ -1,4 +1,6 @@
-use std::collections::HashSet;
+use std::cmp::Reverse;
+use std::collections::{HashSet, VecDeque};
+use std::fs::{self, DirEntry, ReadDir};
 use std::path::{Path, PathBuf};
 use std::sync::atomic::{AtomicU64, Ordering};
 use std::sync::RwLock;
@@ -11,6 +13,7 @@ pub struct IndexOptions {
 }
 
 impl IndexOptions {
+    const MAX_ENTRIES: usize = 200_000;
     pub const DEFAULT: Self = Self {
         max_depth: 6,
         max_entries: 25_000,
@@ -19,8 +22,14 @@ impl IndexOptions {
     pub fn clamped(max_depth: usize, max_entries: usize) -> Self {
         Self {
             max_depth: max_depth.clamp(1, 20),
-            max_entries: max_entries.clamp(2_000, 200_000),
+            max_entries: max_entries.clamp(2_000, Self::MAX_ENTRIES),
         }
+    }
+
+    /// Limit of the full scan. It covers far more than the fast one, and with the same limit it
+    /// would miss files that the fast scan finds.
+    pub fn full_max_entries(&self) -> usize {
+        (self.max_entries * 4).min(Self::MAX_ENTRIES)
     }
 }
 
@@ -159,6 +168,86 @@ impl<T> Index<T> {
     }
 }
 
+/// A root being scanned, breadth first.
+struct RootScan {
+    /// The folder being listed, and the depth of its entries.
+    open: Option<(ReadDir, usize)>,
+    /// Folders still to list, with their own depth.
+    waiting: VecDeque<(PathBuf, usize)>,
+    taken: usize,
+}
+
+/// Scans `roots` for at most `max_entries` entries, newest first; `to_entry` returns `None` for
+/// what the index does not hold. When the limit is too low for everything, each root gets an equal
+/// part (what a small root leaves goes to the others) and shallow entries come before deep ones.
+/// Depth counts from each root. A root inside another is listed there but scanned only as a root.
+/// Links are not followed.
+pub fn collect_entries<T: Entry>(
+    roots: &[String],
+    max_depth: Option<usize>,
+    max_entries: usize,
+    skip_dir: impl Fn(&str) -> bool,
+    to_entry: impl Fn(&DirEntry) -> Option<T>,
+    keep_going: impl Fn() -> bool,
+) -> Vec<T> {
+    let lower = |path: &Path| PathBuf::from(path.to_string_lossy().to_lowercase());
+    let has_contents = |depth: usize| max_depth.is_none_or(|max| depth < max);
+
+    let mut root_paths = HashSet::new();
+    let mut scans: Vec<RootScan> = roots
+        .iter()
+        .map(PathBuf::from)
+        .filter(|root| has_contents(0) && root_paths.insert(lower(root)))
+        .map(|root| RootScan {
+            open: None,
+            waiting: VecDeque::from([(root, 0)]),
+            taken: 0,
+        })
+        .collect();
+    let mut entries = Vec::new();
+
+    while entries.len() < max_entries && keep_going() {
+        // The turn changes after every entry, not every folder: one folder can exceed the limit.
+        let Some(scan) = scans
+            .iter_mut()
+            .filter(|s| s.open.is_some() || !s.waiting.is_empty())
+            .min_by_key(|s| s.taken)
+        else {
+            break;
+        };
+        let Some((listing, depth)) = &mut scan.open else {
+            if let Some((dir, depth)) = scan.waiting.pop_front() {
+                // Missing and unreadable folders are left out.
+                scan.open = fs::read_dir(dir).ok().map(|listing| (listing, depth + 1));
+            }
+            continue;
+        };
+        let depth = *depth;
+        // An error ends the folder too: on a drive that was removed it would repeat forever.
+        let Some(Ok(item)) = listing.next() else {
+            scan.open = None;
+            continue;
+        };
+
+        if item.file_type().is_ok_and(|t| t.is_dir()) {
+            if item.file_name().to_str().is_none_or(&skip_dir) {
+                continue;
+            }
+            let path = item.path();
+            if has_contents(depth) && !root_paths.contains(&lower(&path)) {
+                scan.waiting.push_back((path, depth));
+            }
+        }
+        if let Some(entry) = to_entry(&item) {
+            entries.push(entry);
+            scan.taken += 1;
+        }
+    }
+
+    entries.sort_by_key(|e| Reverse(e.modified_unix()));
+    entries
+}
+
 /// A path the file watcher reported. `created`: it was created or renamed into place, so the
 /// contents of a folder are new to the index as well.
 pub struct Change {
@@ -229,6 +318,15 @@ mod tests {
 
     fn entries(index: &Index<u8>) -> Vec<u8> {
         index.read(|e| e.to_vec()).unwrap()
+    }
+
+    #[test]
+    fn full_scan_limit_is_higher_but_bounded() {
+        let full = |max_entries| IndexOptions::clamped(6, max_entries).full_max_entries();
+        assert_eq!(IndexOptions::DEFAULT.full_max_entries(), 100_000);
+        assert_eq!(full(2_000), 8_000);
+        assert_eq!(full(60_000), 200_000);
+        assert_eq!(full(usize::MAX), 200_000);
     }
 
     #[test]
