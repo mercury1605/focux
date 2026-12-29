@@ -2,6 +2,22 @@
 // decimals. A small recursive-descent parser, never eval: the input is whatever the user types.
 
 const NUMBER = /\d+(?:\.\d*)?|\.\d+/y;
+const DIGITS = 15; // significant decimal digits a double always holds
+
+// Drops the float noise of a sum or remainder: what lies beyond the digits that `scale`, the
+// largest number it was made from, can hold.
+function tidy(result: number, scale: number): number {
+  const decimals = DIGITS - 1 - Math.floor(Math.log10(Math.abs(scale)));
+  // toFixed takes at most 100 decimals; numbers that small are left alone.
+  if (Number.isInteger(result) || !Number.isFinite(result) || decimals > 100) return result;
+  return Number(result.toFixed(Math.max(0, decimals)));
+}
+
+// 1 % 0.1 is 0.09999999999999995 in floating point: a remainder as large as the divisor is 0.
+function remainder(a: number, b: number): number {
+  const rest = tidy(a % b, a);
+  return Math.abs(rest) >= Math.abs(tidy(b, b)) ? 0 : rest;
+}
 
 // Returns null for an incomplete or invalid expression, or a result that is not finite
 // (division by zero, overflow).
@@ -14,7 +30,8 @@ export function evaluate(input: string): number | null {
     while (src[pos] === "+" || src[pos] === "-") {
       const op = src[pos++];
       const right = term();
-      value = op === "+" ? value + right : value - right;
+      const scale = Math.max(Math.abs(value), Math.abs(right));
+      value = tidy(op === "+" ? value + right : value - right, scale);
     }
     return value;
   };
@@ -24,7 +41,7 @@ export function evaluate(input: string): number | null {
     while (src[pos] === "*" || src[pos] === "/" || src[pos] === "%") {
       const op = src[pos++];
       const right = unary();
-      value = op === "*" ? value * right : op === "/" ? value / right : value % right;
+      value = op === "*" ? value * right : op === "/" ? value / right : remainder(value, right);
     }
     return value;
   };
