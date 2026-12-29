@@ -119,12 +119,20 @@ function updateSearchModeUI(query: string) {
   if (input) input.placeholder = t(keys.placeholder, lang);
 }
 
-async function hideAfterCopy(): Promise<void> {
-  resetSearchUI();
-  await appWindow.hide();
+// Call before a slow action and the result after it: closes the launcher, unless the query or the
+// view has changed in the meantime.
+function hideIfUnchanged(): () => Promise<void> {
+  const input = document.getElementById("search-bar") as HTMLInputElement;
+  const query = input.value;
+  return async () => {
+    if (!input.isConnected || input.value !== query) return;
+    resetSearchUI();
+    await appWindow.hide();
+  };
 }
 
 async function copyCalcResult(item: AppInfo): Promise<void> {
+  const hide = hideIfUnchanged();
   try {
     await navigator.clipboard.writeText(item.name);
   } catch (error) {
@@ -132,14 +140,15 @@ async function copyCalcResult(item: AppInfo): Promise<void> {
     showToast(t("search.copyFailed", getCurrentLanguage()), "error");
     return;
   }
-  await hideAfterCopy();
+  await hide();
 }
 
 // Copies the original entry held by the backend; the preview here may be truncated or a thumbnail.
 async function copyClipboardEntry(item: AppInfo): Promise<void> {
   if (!item.entryId) return;
+  const hide = hideIfUnchanged();
   if (await copyClipboardItem(item.entryId)) {
-    await hideAfterCopy();
+    await hide();
   } else {
     showToast(t("search.copyFailed", getCurrentLanguage()), "error");
   }
@@ -611,7 +620,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       return;
     }
 
-    const query = searchInput.value;
+    const hide = hideIfUnchanged();
     try {
       await launchApp(selectedApp.path);
     } catch (error) {
@@ -620,10 +629,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       return;
     }
     if (selectedApp.kind === "App") recordLaunch(selectedApp.path);
-    // The launch may have been slow: leave a newer query or view alone.
-    if (!searchInput.isConnected || searchInput.value !== query) return;
-    resetSearchUI();
-    await appWindow.hide();
+    await hide();
   };
 
   const runSystemEntry = async (id: string) => {
@@ -634,6 +640,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       return;
     }
     disarm();
+    const hide = hideIfUnchanged();
 
     // Lock and Sleep (the commands without confirmation) take the screen away, and Sleep only
     // returns after the PC wakes up: hide first. The others hide once they have started.
@@ -648,10 +655,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       showToast(t("system.failed", lang), "error");
       return;
     }
-    if (confirm) {
-      resetSearchUI();
-      await appWindow.hide();
-    }
+    if (confirm) await hide();
   };
 
   // Mouse: click selects, double-click opens. Focus stays in the search bar.

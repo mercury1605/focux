@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { clip, hide, isFocused, invoke, mockBackend, onFocusChanged, setSize } from "./setup";
 import { USAGE_KEY } from "../services/usage";
 import { renderTips } from "../utils/html";
@@ -877,6 +877,50 @@ test("a slow launch does not wipe what was typed meanwhile", async () => {
   await flush();
   expect(hide).not.toHaveBeenCalled();
   expect(input().value).toBe("be");
+});
+
+// The command stays unanswered until the returned function is called.
+function pending(cmd: string) {
+  let finish: (value: unknown) => void = () => {};
+  mockBackend({ ...backend, [cmd]: new Promise((resolve) => (finish = resolve)) });
+  return async () => {
+    finish(true);
+    await flush();
+  };
+}
+
+describe.each([
+  ["Empty Recycle Bin", "run_system_command_cmd", ">empty", 2],
+  ["clipboard copy", "copy_clipboard_item_cmd", "@c", 1],
+])("a slow %s", (_name, cmd, query, enters) => {
+  let finish: () => Promise<void>;
+  beforeEach(async () => {
+    finish = pending(cmd);
+    await type(query);
+    for (let i = 0; i < enters; i++) await press("Enter");
+    expect(argsOf(cmd)).toHaveLength(1);
+  });
+
+  test("does not wipe what was typed meanwhile", async () => {
+    await type("be");
+    await finish();
+    expect(hide).not.toHaveBeenCalled();
+    expect(input().value).toBe("be");
+  });
+
+  test("does not hide Settings", async () => {
+    await press("s", { ctrlKey: true });
+    await finish();
+    expect(hide).not.toHaveBeenCalled();
+    await press("Escape", {}, document.body);
+  });
+
+  test("clears the box and hides when nothing changed", async () => {
+    expect(hide).not.toHaveBeenCalled();
+    await finish();
+    expect(hide).toHaveBeenCalledOnce();
+    expect(input().value).toBe("");
+  });
 });
 
 test("a launched app ranks first among short-query matches", async () => {
