@@ -14,9 +14,9 @@ use tauri::{AppHandle, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_dialog::DialogExt;
 
-/// Runs slow work (files, network paths, icons) on a thread of its own pool. A plain command runs on
-/// the main thread and freezes the window; `command(async)` alone runs on one of the few workers
-/// that every async command shares, `window.hide()` included.
+/// Runs slow work (files, network paths, icons, clipboard) on a thread of its own pool. A plain
+/// command runs on the main thread and freezes the window; `command(async)` alone runs on one of the
+/// few workers that every async command shares, `window.hide()` included.
 async fn blocking<T: Send + 'static>(
     work: impl FnOnce() -> Result<T, String> + Send + 'static,
 ) -> Result<T, String> {
@@ -131,18 +131,18 @@ pub async fn install_update_cmd(app: AppHandle) -> Result<(), String> {
 }
 
 #[tauri::command]
-pub fn search_clipboard_cmd(query: String) -> Result<Vec<AppInfo>, String> {
-    search_clipboard(&query)
+pub async fn search_clipboard_cmd(query: String) -> Result<Vec<AppInfo>, String> {
+    blocking(move || search_clipboard(&query)).await
 }
 
 #[tauri::command]
-pub fn copy_clipboard_item_cmd(entry_id: String) -> Result<bool, String> {
-    copy_clipboard_item(&entry_id)
+pub async fn copy_clipboard_item_cmd(entry_id: String) -> Result<bool, String> {
+    blocking(move || copy_clipboard_item(&entry_id)).await
 }
 
 #[tauri::command]
-pub fn delete_clipboard_item_cmd(entry_id: String) -> Result<bool, String> {
-    delete_clipboard_item(&entry_id)
+pub async fn delete_clipboard_item_cmd(entry_id: String) -> Result<bool, String> {
+    blocking(move || delete_clipboard_item(&entry_id)).await
 }
 
 // `async`: off the main thread, since checking an offline network path can take seconds.
