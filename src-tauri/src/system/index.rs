@@ -13,6 +13,7 @@ pub struct IndexOptions {
 }
 
 impl IndexOptions {
+    const MAX_ENTRIES: usize = 200_000;
     pub const DEFAULT: Self = Self {
         max_depth: 6,
         max_entries: 25_000,
@@ -21,8 +22,14 @@ impl IndexOptions {
     pub fn clamped(max_depth: usize, max_entries: usize) -> Self {
         Self {
             max_depth: max_depth.clamp(1, 20),
-            max_entries: max_entries.clamp(2_000, 200_000),
+            max_entries: max_entries.clamp(2_000, Self::MAX_ENTRIES),
         }
+    }
+
+    /// Limit of the full scan. It covers far more than the fast one, and with the same limit it
+    /// would miss files that the fast scan finds.
+    pub fn full_max_entries(&self) -> usize {
+        (self.max_entries * 4).min(Self::MAX_ENTRIES)
     }
 }
 
@@ -311,6 +318,15 @@ mod tests {
 
     fn entries(index: &Index<u8>) -> Vec<u8> {
         index.read(|e| e.to_vec()).unwrap()
+    }
+
+    #[test]
+    fn full_scan_limit_is_higher_but_bounded() {
+        let full = |max_entries| IndexOptions::clamped(6, max_entries).full_max_entries();
+        assert_eq!(IndexOptions::DEFAULT.full_max_entries(), 100_000);
+        assert_eq!(full(2_000), 8_000);
+        assert_eq!(full(60_000), 200_000);
+        assert_eq!(full(usize::MAX), 200_000);
     }
 
     #[test]

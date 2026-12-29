@@ -330,9 +330,13 @@ impl FileIndex {
             .read()
             .map(|o| *o)
             .unwrap_or(IndexOptions::DEFAULT);
-        let depth = (!full).then_some(options.max_depth);
+        let (depth, limit) = if full {
+            (None, options.full_max_entries())
+        } else {
+            (Some(options.max_depth), options.max_entries)
+        };
 
-        collect_file_entries(roots, depth, options.max_entries, || {
+        collect_file_entries(roots, depth, limit, || {
             self.index(full).is_current(generation)
         })
     }
@@ -838,6 +842,19 @@ mod tests {
         for root in user_relevant_roots().iter().chain(&windows_drive_roots()) {
             assert_eq!(full.iter().filter(|r| *r == root).count(), 1, "{root}");
         }
+    }
+
+    #[test]
+    fn full_scan_has_four_times_the_limit() {
+        let dir = TempDir::new("files_full_limit");
+        for i in 0..6 {
+            dir.write(&i.to_string(), b"");
+        }
+        let index = FileIndex::new();
+        index.options.write().unwrap().max_entries = 1;
+        let roots = [dir.0.to_string_lossy().to_string()];
+        assert_eq!(index.collect(false, 0, &roots).len(), 1);
+        assert_eq!(index.collect(true, 0, &roots).len(), 4);
     }
 
     #[test]
