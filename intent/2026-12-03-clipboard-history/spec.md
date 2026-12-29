@@ -10,8 +10,8 @@ R2. A clipboard write is recorded at most once. Deleting an entry never brings i
 R3. A new clipboard write whose content equals the newest entry still in history adds nothing (as today).
 R4. Content is skipped if the clipboard holds the format `ExcludeClipboardContentFromMonitorProcessing`,
     or `CanIncludeInClipboardHistory` with the DWORD value 0.
-R5. If the clipboard cannot be read or checked (held by another process), nothing is recorded and
-    the same write is tried again on the next poll.
+R5. If the clipboard cannot be read or checked (held by another process), or is written while it is
+    being read, nothing is recorded and it is tried again on the next poll.
 R6. Unchanged: 450 ms interval, 100 entries, 64 MB image budget, text before image, the three
     `@c` commands, memory only.
 
@@ -32,7 +32,9 @@ again (bug 2). With the sequence number, a delete does not change it, so nothing
 
 `observe` returns early on an unchanged sequence, calls `read` otherwise, stores the sequence
 unless `Busy`, and records `Text`/`Image` through the existing `push_history`/`push_image`.
-`refresh_from_system_clipboard` becomes `observe(state, GetClipboardSequenceNumber(), read_system)`.
+`refresh_from_system_clipboard` calls it with `GetClipboardSequenceNumber()` and `read_system`. The
+number is compared again after the read; if it changed, the result is `Busy`, because the markers
+checked may belong to other content than what was read.
 
 **Markers.** `read_system` checks markers before reading content:
 - `RegisterClipboardFormatW` for both names (cached once).

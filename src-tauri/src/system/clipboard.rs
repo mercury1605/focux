@@ -240,10 +240,28 @@ fn read_system() -> Read {
     }
 }
 
+/// What `read` found, or `Busy` if the clipboard was written since `sequence` was taken: the
+/// markers it checked may then belong to other content than the content it returned.
+fn read_if_unchanged(
+    sequence: u32,
+    read: impl FnOnce() -> Read,
+    current_sequence: impl FnOnce() -> u32,
+) -> Read {
+    let content = read();
+    if current_sequence() == sequence {
+        content
+    } else {
+        Read::Busy
+    }
+}
+
 fn refresh_from_system_clipboard(state: &mut ClipboardState) {
     // SAFETY: no preconditions; only reads a counter.
-    let sequence = unsafe { GetClipboardSequenceNumber() };
-    observe(state, sequence, read_system);
+    let current_sequence = || unsafe { GetClipboardSequenceNumber() };
+    let sequence = current_sequence();
+    observe(state, sequence, || {
+        read_if_unchanged(sequence, read_system, current_sequence)
+    });
 }
 
 /// Starts polling the system clipboard; later calls do nothing.
@@ -472,6 +490,7 @@ pub fn delete_clipboard_item(entry_id: &str) -> Result<bool, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::cell::Cell;
 
     #[test]
     fn build_name_for_text_and_image() {
@@ -732,6 +751,61 @@ mod tests {
 
         observe(&mut state, 1, read_text("a"));
         assert_eq!(texts(&state), ["a"]);
+    }
+
+    /// One poll of a clipboard whose number is `sequence`; `read` may write to it.
+    fn poll(state: &mut ClipboardState, sequence: &Cell<u32>, read: impl FnOnce() -> Read) {
+        let before = sequence.get();
+        observe(state, before, || {
+            read_if_unchanged(before, read, || sequence.get())
+        });
+    }
+
+    #[test]
+    fn text_marked_while_it_is_read_is_never_recorded() {
+        let mut state = ClipboardState::default();
+        let sequence = Cell::new(1);
+        poll(&mut state, &sequence, || {
+            sequence.set(2); // The owner adds its marker after the markers were checked.
+            Read::Text("secret".into())
+        });
+        assert!(texts(&state).is_empty());
+        assert_eq!(state.last_sequence, None);
+
+        poll(&mut state, &sequence, || Read::Excluded);
+        assert!(texts(&state).is_empty());
+        assert_eq!(state.last_sequence, Some(2));
+    }
+
+    #[test]
+    fn image_written_while_it_is_read_is_not_recorded() {
+        let mut state = ClipboardState::default();
+        let sequence = Cell::new(1);
+        poll(&mut state, &sequence, || {
+            sequence.set(2);
+            Read::Image {
+                raw: noise(4, 4, 1),
+                width: 4,
+                height: 4,
+            }
+        });
+        assert!(texts(&state).is_empty());
+        assert_eq!(state.last_sequence, None);
+    }
+
+    #[test]
+    fn plain_text_written_while_it_is_read_is_recorded_once_on_the_next_poll() {
+        let mut state = ClipboardState::default();
+        let sequence = Cell::new(1);
+        poll(&mut state, &sequence, || {
+            sequence.set(2);
+            Read::Text("a".into())
+        });
+        assert!(texts(&state).is_empty());
+
+        poll(&mut state, &sequence, read_text("a"));
+        assert_eq!(texts(&state), ["a"]);
+        assert_eq!(state.last_sequence, Some(2));
     }
 
     #[test]
