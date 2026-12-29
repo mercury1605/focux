@@ -283,6 +283,8 @@ function renderSearchResultsAndPreview() {
   // No search bar means Settings is on screen, and its root is also #app: leave it alone.
   if (!input) return;
   const query = input.value.trim();
+  // The next search asks again: files may have changed, and a preview that failed may work by then.
+  if (!query) filePreviewCache.clear();
   // An unfinished sum or prefix has no results yet: the phone would flash while typing.
   const unfinished = query === "@" || detectMode(query) === "calc";
   const noResults = !!query && filteredApps.length === 0 && !unfinished;
