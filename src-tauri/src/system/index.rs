@@ -47,6 +47,10 @@ struct State<T> {
     scanned_at: Option<Instant>,
 }
 
+/// Most matches a search checks for deleted items: each check is a disk access, and on a drive that
+/// does not answer it is slow. If more than this many better matches are gone, the rest is missed.
+pub const MAX_CHECKED: usize = 2_000;
+
 /// An index entry that live changes can find by path and keep in newest-first order.
 pub trait Entry {
     /// Lowercased full path.
