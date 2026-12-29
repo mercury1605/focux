@@ -1,3 +1,4 @@
+use icu_normalizer::ComposingNormalizer;
 use std::cmp::Reverse;
 use std::collections::{HashSet, VecDeque};
 use std::fs::{self, DirEntry, ReadDir};
@@ -51,9 +52,16 @@ struct State<T> {
 /// does not answer it is slow. If more than this many better matches are gone, the rest is missed.
 pub const MAX_CHECKED: usize = 2_000;
 
+/// The form in which names, paths and queries are compared: lowercase, with accents composed. The
+/// same accented letter can be stored as one character or as a letter and separate accents.
+pub fn search_key(text: &str) -> String {
+    let lower = text.to_lowercase();
+    ComposingNormalizer::new_nfc().normalize(&lower).into_owned()
+}
+
 /// An index entry that live changes can find by path and keep in newest-first order.
 pub trait Entry {
-    /// Lowercased full path.
+    /// `search_key` of the full path.
     fn key(&self) -> &str;
     fn modified_unix(&self) -> u64;
 }
@@ -310,6 +318,10 @@ pub fn merge_changes<T: Entry>(
     entries.sort_by_key(|e| Reverse(e.modified_unix()));
     entries.truncate(max_entries);
 }
+
+/// "Tấn" in the three ways Unicode can write it: composed, decomposed, and with a separate tone mark.
+#[cfg(test)]
+pub const SPELLINGS: [&str; 3] = ["T\u{1ea5}n", "Ta\u{302}\u{301}n", "T\u{e2}\u{301}n"];
 
 #[cfg(test)]
 mod tests {

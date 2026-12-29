@@ -1,4 +1,5 @@
 use super::apps::AppInfo;
+use super::index::search_key;
 use arboard::{Clipboard, ImageData};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use image::{DynamicImage, ImageFormat, ImageOutputFormat, RgbaImage};
@@ -311,9 +312,9 @@ fn entry_matches_query(entry: &ClipboardEntry, query: &str) -> bool {
         return true;
     }
 
-    let q = query.to_lowercase();
+    let q = search_key(query);
     match &entry.payload {
-        ClipboardPayload::Text(t) => t.to_lowercase().contains(&q),
+        ClipboardPayload::Text(t) => search_key(t).contains(&q),
         // Its title on screen, in English and Vietnamese.
         ClipboardPayload::ImageDataUrl(_) => {
             ["clipboard image", "ảnh clipboard"].iter().any(|title| title.contains(&q))
@@ -534,6 +535,7 @@ pub fn delete_clipboard_item(entry_id: &str) -> Result<bool, String> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::index::SPELLINGS;
     use super::*;
     use std::cell::Cell;
     use std::sync::Arc;
@@ -577,6 +579,28 @@ mod tests {
         assert!(entry_matches_query(&image_entry, "clipboard image"));
         assert!(entry_matches_query(&image_entry, "image"));
         assert!(entry_matches_query(&image_entry, "clipboard"));
+    }
+
+    #[test]
+    fn accented_text_is_found_in_every_unicode_spelling() {
+        let entry = |payload| ClipboardEntry {
+            id: "1".into(),
+            modified_unix: 0,
+            fingerprint: 1,
+            payload,
+        };
+        for text in SPELLINGS {
+            for query in SPELLINGS {
+                assert!(
+                    entry_matches_query(&entry(ClipboardPayload::Text(text.into())), query),
+                    "{} in {}",
+                    query.escape_unicode(),
+                    text.escape_unicode()
+                );
+            }
+        }
+        let image = entry(ClipboardPayload::ImageDataUrl(String::new()));
+        assert!(entry_matches_query(&image, "a\u{309}nh"));
     }
 
     #[test]
