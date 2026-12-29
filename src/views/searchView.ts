@@ -70,6 +70,10 @@ const CONFIRM_WINDOW_MS = 3000;
 // actions that clear an armed command cancel it.
 let enterPending = false;
 
+// The items whose launch, copy or command has not ended yet. Per item, because a launch from an
+// unreachable network drive can take long and must not block the others.
+const opening = new Set<string>();
+
 function arm(id: string) {
   armedCommand = id;
   armedTimer = setTimeout(disarm, CONFIRM_WINDOW_MS);
@@ -605,8 +609,19 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   else void runSearch(typed);
 
   const openSelected = async () => {
-    const selectedApp = filteredApps[selectedIndex];
-    if (!selectedApp) return;
+    const item = filteredApps[selectedIndex];
+    if (!item) return;
+    const key = item.entryId || item.path || item.name;
+    if (opening.has(key)) return;
+    opening.add(key);
+    try {
+      await openItem(item);
+    } finally {
+      opening.delete(key);
+    }
+  };
+
+  const openItem = async (selectedApp: AppInfo) => {
     if (selectedApp.kind === "Clipboard") {
       await copyClipboardEntry(selectedApp);
       return;
@@ -711,7 +726,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       selected?.kind === "Clipboard"
     ) {
       e.preventDefault();
-      await copyClipboardEntry(selected);
+      await openSelected();
       return;
     }
 
@@ -761,8 +776,8 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       renderSearchResultsAndPreview();
     } else if (e.key === "Enter") {
       e.preventDefault();
-      // A held Enter repeats: it must never confirm a system command.
-      if (e.repeat && selected?.kind === "System") return;
+      // A held Enter repeats: it must never confirm a system command or open an item again.
+      if (e.repeat) return;
       await openSelected();
     }
   });

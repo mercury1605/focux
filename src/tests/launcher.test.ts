@@ -923,6 +923,57 @@ describe.each([
   });
 });
 
+test("an item that is still opening is not opened again", async () => {
+  const finish = pending("launch_app");
+  await type("a");
+  await press("Enter");
+  await press("Enter");
+  document.querySelector(".result-item")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  await finish();
+  expect(argsOf("launch_app")).toEqual([{ path: "C:\\Alpha.exe" }]);
+  expect(JSON.parse(localStorage.getItem(USAGE_KEY)!)["C:\\Alpha.exe"].count).toBe(1);
+
+  // Once it has ended, the item opens again.
+  await type("alpha");
+  await press("Enter");
+  expect(argsOf("launch_app")).toHaveLength(2);
+  await finish();
+});
+
+test("another item opens while one is still opening", async () => {
+  const finish = pending("launch_app");
+  await type("a");
+  await press("Enter");
+  await press("ArrowDown");
+  await press("Enter");
+  expect(argsOf("launch_app")).toEqual([{ path: "C:\\Alpha.exe" }, { path: "C:\\Beta.exe" }]);
+  await finish();
+});
+
+test("a system command that is still running is not started again", async () => {
+  const finish = pending("run_system_command_cmd");
+  await type(">empty");
+  for (let i = 0; i < 4; i++) await press("Enter");
+  expect(argsOf("run_system_command_cmd")).toHaveLength(1);
+  await finish();
+});
+
+test("a clipboard entry that is still being copied is not copied again", async () => {
+  const finish = pending("copy_clipboard_item_cmd");
+  await type("@c");
+  await press("Enter");
+  await press("Enter");
+  await press("c", { ctrlKey: true });
+  expect(argsOf("copy_clipboard_item_cmd")).toHaveLength(1);
+  await finish();
+});
+
+test("a held Enter opens nothing", async () => {
+  await type("a");
+  await press("Enter", { repeat: true });
+  expect(argsOf("launch_app")).toEqual([]);
+});
+
 test("a launched app ranks first among short-query matches", async () => {
   await type("a");
   expect(titles()).toEqual(["Alpha", "Beta", "Gamma"]);
