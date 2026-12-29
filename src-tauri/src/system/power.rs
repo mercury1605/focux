@@ -1,6 +1,7 @@
 // System commands for the `>` mode. Only these fixed ids are accepted: the frontend never passes
 // a program name or arguments.
 
+use super::icon::ComGuard;
 use std::path::PathBuf;
 use std::process::Command;
 use windows::core::PCWSTR;
@@ -62,15 +63,18 @@ pub fn run_system_command(id: &str) -> Result<(), String> {
                 Err(format!("shutdown.exe exited with {status}"))
             }
         }
-        // SAFETY: no window, null root path = every drive's Recycle Bin.
-        Action::EmptyRecycleBin => unsafe {
-            SHEmptyRecycleBinW(
-                HWND::default(),
-                PCWSTR::null(),
-                SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND,
-            )
+        Action::EmptyRecycleBin => {
+            let _com = ComGuard::new();
+            // SAFETY: no window, null root path = every drive's Recycle Bin.
+            unsafe {
+                SHEmptyRecycleBinW(
+                    HWND::default(),
+                    PCWSTR::null(),
+                    SHERB_NOCONFIRMATION | SHERB_NOPROGRESSUI | SHERB_NOSOUND,
+                )
+            }
+            .map_err(|e| e.to_string())
         }
-        .map_err(|e| e.to_string()),
     }
 }
 
