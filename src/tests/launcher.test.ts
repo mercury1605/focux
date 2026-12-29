@@ -47,15 +47,15 @@ async function press(
   init: KeyboardEventInit = {},
   target: EventTarget = input(),
 ) {
-  target.dispatchEvent(
-    new KeyboardEvent("keydown", {
-      key,
-      bubbles: true,
-      cancelable: true,
-      ...init,
-    }),
-  );
+  const event = new KeyboardEvent("keydown", {
+    key,
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+  target.dispatchEvent(event);
   await flush();
+  return event;
 }
 
 async function type(value: string) {
@@ -972,6 +972,75 @@ test("a held Enter opens nothing", async () => {
   await type("a");
   await press("Enter", { repeat: true });
   expect(argsOf("launch_app")).toEqual([]);
+});
+
+// A click in the preview or the footer leaves the focus on the body.
+describe("with the focus outside the search bar", () => {
+  const pressOutside = (key: string, init?: KeyboardEventInit) => press(key, init, document.body);
+
+  test("arrows move the selection and bring the focus back", async () => {
+    await type("a");
+    input().blur();
+    const event = await pressOutside("ArrowDown");
+    expect(active()).toBe("Beta");
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(input());
+  });
+
+  test("a letter goes to the search bar", async () => {
+    await type("a");
+    input().blur();
+    const event = await pressOutside("b");
+    // The browser then types it into the element that has the focus.
+    expect(document.activeElement).toBe(input());
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  test("Enter opens the selected item once", async () => {
+    await type("a");
+    input().blur();
+    await pressOutside("Enter");
+    expect(argsOf("launch_app")).toEqual([{ path: "C:\\Alpha.exe" }]);
+  });
+
+  test("Esc hides the launcher", async () => {
+    await type("a");
+    input().blur();
+    await pressOutside("Escape");
+    expect(hide).toHaveBeenCalledOnce();
+    expect(collapsed()).toBe(true);
+  });
+
+  test("Ctrl+C copies selected preview text, else the entry", async () => {
+    await type("@c");
+    input().blur();
+    getSelection()!.selectAllChildren(document.querySelector(".preview-text")!);
+    await pressOutside("Control", { ctrlKey: true });
+    expect(document.activeElement).toBe(document.body);
+    expect((await pressOutside("c", { ctrlKey: true })).defaultPrevented).toBe(false);
+    expect(argsOf("copy_clipboard_item_cmd")).toEqual([]);
+
+    getSelection()!.removeAllRanges();
+    await pressOutside("c", { ctrlKey: true });
+    expect(argsOf("copy_clipboard_item_cmd")).toEqual([{ entryId: "clip-1" }]);
+  });
+
+  test("Enter and Space on the Delete button stay with the button", async () => {
+    await type("@c");
+    const button = document.getElementById("clipboard-delete-btn")!;
+    button.focus();
+    for (const key of ["Enter", " "]) {
+      expect((await press(key, {}, button)).defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(button);
+    }
+    expect(argsOf("copy_clipboard_item_cmd")).toEqual([]);
+  });
+});
+
+test.each(["", "zzzzzz"])("Tab with no results for %j keeps the focus", async (query) => {
+  await type(query);
+  expect((await press("Tab")).defaultPrevented).toBe(true);
+  expect((await press("Tab", { shiftKey: true })).defaultPrevented).toBe(true);
 });
 
 test("a launched app ranks first among short-query matches", async () => {

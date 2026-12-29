@@ -71,8 +71,25 @@ document.addEventListener("keydown", (e) => {
     // Leaving the field applies a number that is still being typed.
     (document.activeElement as HTMLElement | null)?.blur();
     navigateTo("search");
+  } else if (currentView === "search") {
+    redirectToSearchBar(e);
   }
 });
+
+// The search bar handles all keys of the search view, but a click in the preview or the footer takes
+// the focus away. Give it the focus and the key; the browser then types a letter into it by itself.
+function redirectToSearchBar(e: KeyboardEvent) {
+  const searchInput = document.getElementById("search-bar");
+  if (!searchInput || e.target === searchInput) return;
+  // Moving the focus drops the text selected in the preview, so not on the Ctrl of a Ctrl+C.
+  if (["Control", "Shift", "Alt", "Meta"].includes(e.key)) return;
+  if (e.ctrlKey && e.key.toLowerCase() === "c" && getSelection()?.toString()) return;
+  // These press the focused button.
+  if (e.target instanceof HTMLButtonElement && ["Enter", " "].includes(e.key)) return;
+
+  searchInput.focus();
+  if (!searchInput.dispatchEvent(new KeyboardEvent("keydown", e))) e.preventDefault();
+}
 
 // --- 3. GLOBAL WINDOW FOCUS LOGIC ---
 // Settings stays open (its file dialogs take the focus away); only the global shortcut hides it.

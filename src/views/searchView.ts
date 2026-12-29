@@ -719,6 +719,8 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   searchInput.addEventListener("keydown", async (e) => {
     const selected = isShown() ? filteredApps[selectedIndex] : undefined;
     if (e.key !== "Enter") disarm();
+    // Tab only moves the selection; without results it must not take the focus away.
+    if (e.key === "Tab") e.preventDefault();
 
     if (
       e.ctrlKey &&
