@@ -238,7 +238,8 @@ function searchApps(query: string): AppInfo[] {
 }
 
 async function searchWithPrefix(query: string): Promise<SearchResults> {
-  const q = query.trim();
+  // Some keyboards type accents as separate characters; app and command names are composed.
+  const q = query.trim().normalize("NFC");
 
   if (q.startsWith(CLIPBOARD_SEARCH_PREFIX)) {
     const clipboardQuery = q.slice(CLIPBOARD_SEARCH_PREFIX.length).trim();

@@ -1177,6 +1177,7 @@ dependencies = [
  "arboard",
  "base64 0.22.1",
  "directories",
+ "icu_normalizer",
  "image 0.24.9",
  "notify",
  "serde",

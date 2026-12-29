@@ -1138,6 +1138,34 @@ test.each(["gamma", "gama", "g"])("app query %s finds Gamma", async (query) => {
   expect(titles()).toContain("Gamma");
 });
 
+describe("a query typed with separate accents", () => {
+  test.each(["Máy tính", "máy", "á"])("finds the app: %s", async (query) => {
+    mockBackend({ ...backend, fetch_apps: [...apps, { ...apps[0], name: "Máy tính" }] });
+    navigateTo("search");
+    await flush();
+    await type(query.normalize("NFD"));
+    expect(titles()).toEqual(["Máy tính"]);
+  });
+
+  test("finds the system command", async () => {
+    await press("s", { ctrlKey: true });
+    await chooseLanguage("vi");
+    await press("Escape", {}, document);
+    await type(">khóa".normalize("NFD"));
+    const found = titles();
+    await press("s", { ctrlKey: true });
+    await chooseLanguage("en");
+    await press("Escape", {}, document);
+    expect(found).toEqual(["Khóa máy"]);
+  });
+
+  test("reaches the backend composed", async () => {
+    mockBackend({ ...backend, search_files_cmd: { items: [], scanning: false } });
+    await type("@f báo cáo".normalize("NFD"));
+    expect(argsOf("search_files_cmd")).toEqual([{ query: "báo cáo".normalize("NFC") }]);
+  });
+});
+
 test("clipboard content is rendered as text, not HTML", async () => {
   const name = '<b id="pwn">hi</b>';
   mockBackend({ ...backend, search_clipboard_cmd: [clip("x", name)] });

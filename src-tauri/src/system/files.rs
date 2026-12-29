@@ -1,6 +1,7 @@
 use super::apps::{AppInfo, SearchResults};
 use super::index::{
-    collect_entries, live_depth, merge_changes, Change, Entry, Index, IndexOptions, MAX_CHECKED,
+    collect_entries, live_depth, merge_changes, search_key, Change, Entry, Index, IndexOptions,
+    MAX_CHECKED,
 };
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use directories::UserDirs;
@@ -69,9 +70,9 @@ fn file_entry(path: &Path, metadata: Option<fs::Metadata>) -> Option<FileEntry> 
     let name = path.file_name()?.to_str()?.to_string();
     let path_string = path.to_string_lossy().to_string();
     Some(FileEntry {
-        name_lower: name.to_lowercase(),
+        name_lower: search_key(&name),
         name,
-        path_lower: path_string.to_lowercase(),
+        path_lower: search_key(&path_string),
         path: path_string,
         modified_unix: metadata.as_ref().map_or(0, modified_unix),
         size_bytes: metadata.map_or(0, |m| m.len()),
@@ -263,7 +264,7 @@ fn seed_common_files() -> Vec<FileEntry> {
             };
 
             let path_string = path.to_string_lossy().to_string();
-            let key = path_string.to_lowercase();
+            let key = search_key(&path_string);
             if seen.contains(&key) {
                 continue;
             }
@@ -274,7 +275,7 @@ fn seed_common_files() -> Vec<FileEntry> {
             entries.push(FileEntry {
                 name: name.clone(),
                 path: path_string.clone(),
-                name_lower: name.to_lowercase(),
+                name_lower: search_key(&name),
                 path_lower: key,
                 modified_unix: path_modified_unix(&path),
                 size_bytes,
@@ -405,7 +406,7 @@ impl FileIndex {
                 continue;
             };
             if !path.exists() {
-                removed.push(path.to_string_lossy().to_lowercase());
+                removed.push(search_key(&path.to_string_lossy()));
             } else if path.is_file() {
                 added.extend(file_entry(path, path.metadata().ok()));
             } else if change.created
@@ -673,10 +674,10 @@ pub fn get_file_preview(path: &str) -> Result<FilePreview, String> {
     })
 }
 
-/// Splits the `!` full-scan marker from the lowercased search term.
+/// Splits the `!` full-scan marker from the search term, returned as a `search_key`.
 fn parse_query(query: &str) -> (bool, String) {
     let raw = query.trim();
-    let term = raw.trim_start_matches('!').trim().to_lowercase();
+    let term = search_key(raw.trim_start_matches('!').trim());
     (raw.starts_with('!'), term)
 }
 
@@ -726,6 +727,7 @@ pub fn search_files(query: &str) -> Result<SearchResults, String> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::index::SPELLINGS;
     use super::*;
     use windows::core::HSTRING;
     use windows::Win32::Storage::FileSystem::SetFileAttributesW;
@@ -1255,6 +1257,32 @@ mod tests {
         dir.write("sub/e-later", b"");
         index.apply_changes(root, &[change(root.join("sub"), false)]);
         assert_eq!(found(&index, false), ["e-deep", "e-top"]);
+    }
+
+    #[test]
+    fn accented_names_are_found_and_dropped_in_every_unicode_spelling() {
+        let dir = TempDir::new("files_unicode");
+        let paths = [0, 1, 2].map(|i| dir.write(&format!("{i}{}.txt", SPELLINGS[i]), b""));
+        let index = FileIndex::new();
+        let generation = index.fast.begin_or_refresh(FAST_MAX_AGE, Vec::new).unwrap();
+        index.scan(false, generation, &[dir.0.to_string_lossy().to_string()]);
+        let search = |query: &str| {
+            let items = index.search(false, &parse_query(query).1).unwrap().items;
+            let mut found: Vec<String> = items.into_iter().map(|item| item.path).collect();
+            found.sort();
+            found
+        };
+        for query in SPELLINGS {
+            assert_eq!(search(query), paths, "{}", query.escape_unicode());
+        }
+
+        // Read from the index itself: a search leaves out deleted files anyway.
+        for path in &paths {
+            fs::remove_file(path).unwrap();
+        }
+        let changes = paths.map(|path| change(path.into(), false));
+        index.apply_changes(&dir.0, &changes);
+        assert_eq!(index.fast.read(|entries| entries.len()), Ok(0));
     }
 
     /// Searches an index holding `missing` deleted files, then `existing` older ones.

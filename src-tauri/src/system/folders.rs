@@ -1,6 +1,7 @@
 use super::apps::{AppInfo, SearchResults};
 use super::index::{
-    collect_entries, live_depth, merge_changes, Change, Entry, Index, IndexOptions, MAX_CHECKED,
+    collect_entries, live_depth, merge_changes, search_key, Change, Entry, Index, IndexOptions,
+    MAX_CHECKED,
 };
 use directories::UserDirs;
 use std::fs;
@@ -53,9 +54,9 @@ fn folder_entry(path: &Path, metadata: Option<fs::Metadata>) -> Option<FolderEnt
     let name = path.file_name()?.to_str()?.to_string();
     let path_string = path.to_string_lossy().to_string();
     Some(FolderEntry {
-        name_lower: name.to_lowercase(),
+        name_lower: search_key(&name),
         name,
-        path_lower: path_string.to_lowercase(),
+        path_lower: search_key(&path_string),
         path: path_string,
         modified_unix: metadata.as_ref().map_or(0, modified_unix),
     })
@@ -215,8 +216,8 @@ fn seed_common_folders() -> Vec<FolderEntry> {
         entries.push(FolderEntry {
             name: name.clone(),
             path: p.clone(),
-            name_lower: name.to_lowercase(),
-            path_lower: p.to_lowercase(),
+            name_lower: search_key(&name),
+            path_lower: search_key(&p),
             modified_unix,
         });
     }
@@ -344,7 +345,7 @@ impl FolderIndex {
                 continue;
             };
             if !path.exists() {
-                removed.push(path.to_string_lossy().to_lowercase());
+                removed.push(search_key(&path.to_string_lossy()));
                 continue;
             }
             if !path.is_dir() {
@@ -416,10 +417,10 @@ fn match_rank(entry: &FolderEntry, query_lower: &str, child_marker: &str) -> u8 
     5
 }
 
-/// Splits the `!` full-scan marker from the lowercased search term.
+/// Splits the `!` full-scan marker from the search term, returned as a `search_key`.
 fn parse_query(query: &str) -> (bool, String) {
     let raw = query.trim();
-    let term = raw.trim_start_matches('!').trim().to_lowercase();
+    let term = search_key(raw.trim_start_matches('!').trim());
     (raw.starts_with('!'), term)
 }
 
@@ -470,6 +471,7 @@ pub fn search_folders(query: &str) -> Result<SearchResults, String> {
 
 #[cfg(test)]
 mod tests {
+    use super::super::index::SPELLINGS;
     use super::*;
     use std::time::{SystemTime, UNIX_EPOCH};
 
@@ -838,6 +840,39 @@ mod tests {
             ["e-a", "e-top"],
             "e-b is below max depth"
         );
+    }
+
+    #[test]
+    fn accented_names_are_found_and_dropped_in_every_unicode_spelling() {
+        let dir = TempDir::new("folders_unicode");
+        let paths = [0, 1, 2].map(|i| {
+            let path = dir.0.join(format!("{i}{}", SPELLINGS[i]));
+            path.to_string_lossy().to_string()
+        });
+        for path in &paths {
+            fs::create_dir_all(Path::new(path).join("child")).unwrap();
+        }
+        let index = FolderIndex::new();
+        let generation = index.fast.begin_or_refresh(FAST_MAX_AGE, Vec::new).unwrap();
+        index.scan(false, generation, &[dir.0.to_string_lossy().to_string()]);
+        let search = |query: &str| {
+            let items = index.search(false, &parse_query(query).1).unwrap().items;
+            let by_name = items.into_iter().filter(|item| item.name != "child");
+            let mut found: Vec<String> = by_name.map(|item| item.path).collect();
+            found.sort();
+            found
+        };
+        for query in SPELLINGS {
+            assert_eq!(search(query), paths, "{}", query.escape_unicode());
+        }
+
+        // Read from the index itself: a search leaves out deleted folders anyway.
+        for path in &paths {
+            fs::remove_dir_all(path).unwrap();
+        }
+        let changes = paths.map(|path| change(path.into(), false));
+        index.apply_changes(&dir.0, &changes);
+        assert_eq!(index.fast.read(|entries| entries.len()), Ok(0));
     }
 
     /// Searches an index holding `missing` deleted folders, then `existing` older ones.
