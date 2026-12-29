@@ -1,5 +1,5 @@
 // @vitest-environment jsdom
-import { afterEach, beforeEach, expect, test, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, test, vi } from "vitest";
 import { clip, hide, isFocused, invoke, mockBackend, onFocusChanged, setSize } from "./setup";
 import { USAGE_KEY } from "../services/usage";
 import { renderTips } from "../utils/html";
@@ -47,15 +47,15 @@ async function press(
   init: KeyboardEventInit = {},
   target: EventTarget = input(),
 ) {
-  target.dispatchEvent(
-    new KeyboardEvent("keydown", {
-      key,
-      bubbles: true,
-      cancelable: true,
-      ...init,
-    }),
-  );
+  const event = new KeyboardEvent("keydown", {
+    key,
+    bubbles: true,
+    cancelable: true,
+    ...init,
+  });
+  target.dispatchEvent(event);
   await flush();
+  return event;
 }
 
 async function type(value: string) {
@@ -877,6 +877,181 @@ test("a slow launch does not wipe what was typed meanwhile", async () => {
   await flush();
   expect(hide).not.toHaveBeenCalled();
   expect(input().value).toBe("be");
+});
+
+// The command stays unanswered until the returned function is called.
+function pending(cmd: string) {
+  let finish: (value: unknown) => void = () => {};
+  mockBackend({ ...backend, [cmd]: new Promise((resolve) => (finish = resolve)) });
+  return async () => {
+    finish(true);
+    await flush();
+  };
+}
+
+describe.each([
+  ["Empty Recycle Bin", "run_system_command_cmd", ">empty", 2],
+  ["clipboard copy", "copy_clipboard_item_cmd", "@c", 1],
+])("a slow %s", (_name, cmd, query, enters) => {
+  let finish: () => Promise<void>;
+  beforeEach(async () => {
+    finish = pending(cmd);
+    await type(query);
+    for (let i = 0; i < enters; i++) await press("Enter");
+    expect(argsOf(cmd)).toHaveLength(1);
+  });
+
+  test("does not wipe what was typed meanwhile", async () => {
+    await type("be");
+    await finish();
+    expect(hide).not.toHaveBeenCalled();
+    expect(input().value).toBe("be");
+  });
+
+  test("does not hide Settings", async () => {
+    await press("s", { ctrlKey: true });
+    await finish();
+    expect(hide).not.toHaveBeenCalled();
+    await press("Escape", {}, document.body);
+  });
+
+  test("clears the box and hides when nothing changed", async () => {
+    expect(hide).not.toHaveBeenCalled();
+    await finish();
+    expect(hide).toHaveBeenCalledOnce();
+    expect(input().value).toBe("");
+  });
+});
+
+test("an item that is still opening is not opened again", async () => {
+  const finish = pending("launch_app");
+  await type("a");
+  await press("Enter");
+  await press("Enter");
+  document.querySelector(".result-item")!.dispatchEvent(new MouseEvent("dblclick", { bubbles: true }));
+  await finish();
+  expect(argsOf("launch_app")).toEqual([{ path: "C:\\Alpha.exe" }]);
+  expect(JSON.parse(localStorage.getItem(USAGE_KEY)!)["C:\\Alpha.exe"].count).toBe(1);
+
+  // Once it has ended, the item opens again.
+  await type("alpha");
+  await press("Enter");
+  expect(argsOf("launch_app")).toHaveLength(2);
+  await finish();
+});
+
+test("another item opens while one is still opening", async () => {
+  const finish = pending("launch_app");
+  await type("a");
+  await press("Enter");
+  await press("ArrowDown");
+  await press("Enter");
+  expect(argsOf("launch_app")).toEqual([{ path: "C:\\Alpha.exe" }, { path: "C:\\Beta.exe" }]);
+  await finish();
+});
+
+test("a system command that is still running is not started again", async () => {
+  const finish = pending("run_system_command_cmd");
+  await type(">empty");
+  for (let i = 0; i < 4; i++) await press("Enter");
+  expect(argsOf("run_system_command_cmd")).toHaveLength(1);
+  await finish();
+});
+
+test("a clipboard entry that is still being copied is not copied again", async () => {
+  const finish = pending("copy_clipboard_item_cmd");
+  await type("@c");
+  await press("Enter");
+  await press("Enter");
+  await press("c", { ctrlKey: true });
+  expect(argsOf("copy_clipboard_item_cmd")).toHaveLength(1);
+  await finish();
+});
+
+test("a held Enter opens nothing", async () => {
+  await type("a");
+  await press("Enter", { repeat: true });
+  expect(argsOf("launch_app")).toEqual([]);
+});
+
+// A click in the preview or the footer leaves the focus on the body.
+describe("with the focus outside the search bar", () => {
+  const pressOutside = (key: string, init?: KeyboardEventInit) => press(key, init, document.body);
+
+  test("arrows move the selection and bring the focus back", async () => {
+    await type("a");
+    input().blur();
+    const event = await pressOutside("ArrowDown");
+    expect(active()).toBe("Beta");
+    expect(event.defaultPrevented).toBe(true);
+    expect(document.activeElement).toBe(input());
+  });
+
+  test("a letter goes to the search bar", async () => {
+    await type("a");
+    input().blur();
+    const event = await pressOutside("b");
+    // The browser then types it into the element that has the focus.
+    expect(document.activeElement).toBe(input());
+    expect(event.defaultPrevented).toBe(false);
+  });
+
+  test("Enter opens the selected item once", async () => {
+    await type("a");
+    input().blur();
+    await pressOutside("Enter");
+    expect(argsOf("launch_app")).toEqual([{ path: "C:\\Alpha.exe" }]);
+  });
+
+  test("Esc hides the launcher", async () => {
+    await type("a");
+    input().blur();
+    await pressOutside("Escape");
+    expect(hide).toHaveBeenCalledOnce();
+    expect(collapsed()).toBe(true);
+  });
+
+  test("Ctrl+C copies selected preview text, else the entry", async () => {
+    await type("@c");
+    input().blur();
+    getSelection()!.selectAllChildren(document.querySelector(".preview-text")!);
+    await pressOutside("Control", { ctrlKey: true });
+    expect(document.activeElement).toBe(document.body);
+    expect((await pressOutside("c", { ctrlKey: true })).defaultPrevented).toBe(false);
+    expect(argsOf("copy_clipboard_item_cmd")).toEqual([]);
+
+    getSelection()!.removeAllRanges();
+    await pressOutside("c", { ctrlKey: true });
+    expect(argsOf("copy_clipboard_item_cmd")).toEqual([{ entryId: "clip-1" }]);
+  });
+
+  test("PageUp and PageDown stay with the preview, Ctrl+Insert with its selected text", async () => {
+    await type("@c");
+    input().blur();
+    getSelection()!.selectAllChildren(document.querySelector(".preview-text")!);
+    for (const [key, init] of [["PageDown", {}], ["PageUp", {}], ["Insert", { ctrlKey: true }]] as const) {
+      expect((await pressOutside(key, init)).defaultPrevented).toBe(false);
+      expect([key, document.activeElement]).toEqual([key, document.body]);
+    }
+    getSelection()!.removeAllRanges();
+  });
+
+  test("Enter and Space on the Delete button stay with the button", async () => {
+    await type("@c");
+    const button = document.getElementById("clipboard-delete-btn")!;
+    button.focus();
+    for (const key of ["Enter", " "]) {
+      expect((await press(key, {}, button)).defaultPrevented).toBe(false);
+      expect(document.activeElement).toBe(button);
+    }
+    expect(argsOf("copy_clipboard_item_cmd")).toEqual([]);
+  });
+});
+
+test.each(["", "zzzzzz"])("Tab with no results for %j keeps the focus", async (query) => {
+  await type(query);
+  expect((await press("Tab")).defaultPrevented).toBe(true);
+  expect((await press("Tab", { shiftKey: true })).defaultPrevented).toBe(true);
 });
 
 test("a launched app ranks first among short-query matches", async () => {

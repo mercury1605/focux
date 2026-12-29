@@ -70,6 +70,10 @@ const CONFIRM_WINDOW_MS = 3000;
 // actions that clear an armed command cancel it.
 let enterPending = false;
 
+// The items whose launch, copy or command has not ended yet. Per item, because a launch from an
+// unreachable network drive can take long and must not block the others.
+const opening = new Set<string>();
+
 function arm(id: string) {
   armedCommand = id;
   armedTimer = setTimeout(disarm, CONFIRM_WINDOW_MS);
@@ -119,12 +123,20 @@ function updateSearchModeUI(query: string) {
   if (input) input.placeholder = t(keys.placeholder, lang);
 }
 
-async function hideAfterCopy(): Promise<void> {
-  resetSearchUI();
-  await appWindow.hide();
+// Call before a slow action and the result after it: closes the launcher, unless the query or the
+// view has changed in the meantime.
+function hideIfUnchanged(): () => Promise<void> {
+  const input = document.getElementById("search-bar") as HTMLInputElement;
+  const query = input.value;
+  return async () => {
+    if (!input.isConnected || input.value !== query) return;
+    resetSearchUI();
+    await appWindow.hide();
+  };
 }
 
 async function copyCalcResult(item: AppInfo): Promise<void> {
+  const hide = hideIfUnchanged();
   try {
     await navigator.clipboard.writeText(item.name);
   } catch (error) {
@@ -132,14 +144,15 @@ async function copyCalcResult(item: AppInfo): Promise<void> {
     showToast(t("search.copyFailed", getCurrentLanguage()), "error");
     return;
   }
-  await hideAfterCopy();
+  await hide();
 }
 
 // Copies the original entry held by the backend; the preview here may be truncated or a thumbnail.
 async function copyClipboardEntry(item: AppInfo): Promise<void> {
   if (!item.entryId) return;
+  const hide = hideIfUnchanged();
   if (await copyClipboardItem(item.entryId)) {
-    await hideAfterCopy();
+    await hide();
   } else {
     showToast(t("search.copyFailed", getCurrentLanguage()), "error");
   }
@@ -596,8 +609,19 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   else void runSearch(typed);
 
   const openSelected = async () => {
-    const selectedApp = filteredApps[selectedIndex];
-    if (!selectedApp) return;
+    const item = filteredApps[selectedIndex];
+    if (!item) return;
+    const key = item.entryId || item.path || item.name;
+    if (opening.has(key)) return;
+    opening.add(key);
+    try {
+      await openItem(item);
+    } finally {
+      opening.delete(key);
+    }
+  };
+
+  const openItem = async (selectedApp: AppInfo) => {
     if (selectedApp.kind === "Clipboard") {
       await copyClipboardEntry(selectedApp);
       return;
@@ -611,7 +635,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       return;
     }
 
-    const query = searchInput.value;
+    const hide = hideIfUnchanged();
     try {
       await launchApp(selectedApp.path);
     } catch (error) {
@@ -620,10 +644,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       return;
     }
     if (selectedApp.kind === "App") recordLaunch(selectedApp.path);
-    // The launch may have been slow: leave a newer query or view alone.
-    if (!searchInput.isConnected || searchInput.value !== query) return;
-    resetSearchUI();
-    await appWindow.hide();
+    await hide();
   };
 
   const runSystemEntry = async (id: string) => {
@@ -634,6 +655,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       return;
     }
     disarm();
+    const hide = hideIfUnchanged();
 
     // Lock and Sleep (the commands without confirmation) take the screen away, and Sleep only
     // returns after the PC wakes up: hide first. The others hide once they have started.
@@ -648,10 +670,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       showToast(t("system.failed", lang), "error");
       return;
     }
-    if (confirm) {
-      resetSearchUI();
-      await appWindow.hide();
-    }
+    if (confirm) await hide();
   };
 
   // Mouse: click selects, double-click opens. Focus stays in the search bar.
@@ -700,6 +719,8 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
   searchInput.addEventListener("keydown", async (e) => {
     const selected = isShown() ? filteredApps[selectedIndex] : undefined;
     if (e.key !== "Enter") disarm();
+    // Tab only moves the selection; without results it must not take the focus away.
+    if (e.key === "Tab") e.preventDefault();
 
     if (
       e.ctrlKey &&
@@ -707,7 +728,7 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       selected?.kind === "Clipboard"
     ) {
       e.preventDefault();
-      await copyClipboardEntry(selected);
+      await openSelected();
       return;
     }
 
@@ -757,8 +778,8 @@ export async function initSearchLogic(_navigate: (path: any) => void) {
       renderSearchResultsAndPreview();
     } else if (e.key === "Enter") {
       e.preventDefault();
-      // A held Enter repeats: it must never confirm a system command.
-      if (e.repeat && selected?.kind === "System") return;
+      // A held Enter repeats: it must never confirm a system command or open an item again.
+      if (e.repeat) return;
       await openSelected();
     }
   });
