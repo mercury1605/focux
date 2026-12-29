@@ -10,10 +10,14 @@ use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Cursor;
 use std::io::Read;
+use std::os::windows::fs::MetadataExt;
 use std::path::Path;
 use std::sync::{Mutex, OnceLock, PoisonError, RwLock};
 use std::thread;
 use std::time::{Duration, UNIX_EPOCH};
+use windows::Win32::Storage::FileSystem::{
+    FILE_ATTRIBUTE_OFFLINE, FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS,
+};
 
 const MAX_FILE_RESULTS: usize = 200;
 const FAST_MAX_AGE: Duration = Duration::from_secs(10 * 60);
@@ -518,6 +522,12 @@ fn image_mime_from_ext(ext: &str) -> Option<&'static str> {
     }
 }
 
+/// Reading such a file makes OneDrive, or another provider, download it.
+fn is_online_only(attributes: u32) -> bool {
+    // OneDrive files show only the second one to this process.
+    attributes & (FILE_ATTRIBUTE_OFFLINE.0 | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS.0) != 0
+}
+
 fn png_thumbnail(bytes: &[u8], format: ImageFormat) -> Result<Vec<u8>, String> {
     // Declared first, so released after the decoded image is freed. The lock guards no data: a
     // decoder that panicked left nothing broken behind.
@@ -540,6 +550,16 @@ pub fn get_file_preview(path: &str) -> Result<FilePreview, String> {
 
     if !file_path.is_file() {
         return Err("not a regular file".to_string());
+    }
+
+    let metadata = file_path.metadata().map_err(|e| e.to_string())?;
+    if is_online_only(metadata.file_attributes()) {
+        return Ok(FilePreview {
+            kind: "none".to_string(),
+            data_url: None,
+            text: None,
+            truncated: None,
+        });
     }
 
     let ext = ext_lower(&file_path).unwrap_or_default();
@@ -677,6 +697,8 @@ pub fn search_files(query: &str) -> Result<SearchResults, String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use windows::core::HSTRING;
+    use windows::Win32::Storage::FileSystem::SetFileAttributesW;
 
     struct TempDir(std::path::PathBuf);
 
@@ -897,6 +919,31 @@ mod tests {
         let dir = TempDir::new("files_utf8");
         let preview = get_file_preview(&dir.write("a.txt", &[b'a', 0xff])).unwrap();
         assert_eq!(preview.text.as_deref(), Some("a\u{fffd}"));
+    }
+
+    #[test]
+    fn online_only_attributes_are_recognized() {
+        assert!(is_online_only(0x40_0020)); // OneDrive, as this process sees it
+        assert!(is_online_only(0x1000));
+        assert!(!is_online_only(0x20));
+        assert!(!is_online_only(0x18_0026)); // OneDrive, always kept on this device
+    }
+
+    #[test]
+    fn online_only_files_are_not_read() {
+        let dir = TempDir::new("files_online_only");
+        let mut png = Cursor::new(Vec::new());
+        DynamicImage::new_rgba8(2, 2)
+            .write_to(&mut png, ImageOutputFormat::Png)
+            .unwrap();
+        for (name, bytes) in [("a.txt", b"x".to_vec()), ("a.png", png.into_inner())] {
+            let path = dir.write(name, &bytes);
+            assert_ne!(get_file_preview(&path).unwrap().kind, "none", "{name}");
+            // Windows does not let a program set the attribute that OneDrive uses.
+            let wide = HSTRING::from(&path);
+            unsafe { SetFileAttributesW(&wide, FILE_ATTRIBUTE_OFFLINE) }.unwrap();
+            assert_eq!(get_file_preview(&path).unwrap().kind, "none", "{name}");
+        }
     }
 
     #[test]
