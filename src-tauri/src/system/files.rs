@@ -2,14 +2,14 @@ use super::apps::{AppInfo, SearchResults};
 use super::index::{live_depth, merge_changes, Change, Entry, Index, IndexOptions};
 use base64::{engine::general_purpose::STANDARD, Engine as _};
 use directories::UserDirs;
-use image::{DynamicImage, ImageOutputFormat};
+use image::{DynamicImage, ImageFormat, ImageOutputFormat};
 use serde::Serialize;
 use std::collections::{HashMap, HashSet};
 use std::fs;
 use std::io::Cursor;
 use std::io::Read;
 use std::path::Path;
-use std::sync::{Mutex, OnceLock, RwLock};
+use std::sync::{Mutex, OnceLock, PoisonError, RwLock};
 use std::thread;
 use std::time::{Duration, UNIX_EPOCH};
 use walkdir::WalkDir;
@@ -75,6 +75,9 @@ fn file_entry(path: &Path) -> Option<FileEntry> {
 
 static IMAGE_PREVIEW_CACHE: OnceLock<Mutex<HashMap<String, ImagePreviewCacheEntry>>> =
     OnceLock::new();
+
+/// Held while an image is decoded: one photo can take over 100 MB, and previews run in parallel.
+static IMAGE_DECODE: Mutex<()> = Mutex::new(());
 
 #[derive(Clone, Debug)]
 struct ImagePreviewCacheEntry {
@@ -543,6 +546,20 @@ fn image_mime_from_ext(ext: &str) -> Option<&'static str> {
     }
 }
 
+fn png_thumbnail(bytes: &[u8], format: ImageFormat) -> Result<Vec<u8>, String> {
+    // Declared first, so released after the decoded image is freed. The lock guards no data: a
+    // decoder that panicked left nothing broken behind.
+    let _decoding = IMAGE_DECODE.lock().unwrap_or_else(PoisonError::into_inner);
+    let img = image::load_from_memory_with_format(bytes, format).map_err(|e| e.to_string())?;
+    let thumb = img.thumbnail(MAX_IMAGE_PREVIEW_DIM, MAX_IMAGE_PREVIEW_DIM);
+    let mut cursor = Cursor::new(Vec::new());
+    let dyn_image = DynamicImage::ImageRgba8(thumb.to_rgba8());
+    dyn_image
+        .write_to(&mut cursor, ImageOutputFormat::Png)
+        .map_err(|e| e.to_string())?;
+    Ok(cursor.into_inner())
+}
+
 pub fn get_file_preview(path: &str) -> Result<FilePreview, String> {
     // Canonicalize resolves ".." sequences and symlinks; fails if the file doesn't exist.
     let file_path = Path::new(path)
@@ -581,14 +598,10 @@ pub fn get_file_preview(path: &str) -> Result<FilePreview, String> {
             });
         }
 
-        let img = image::open(file_path).map_err(|e| e.to_string())?;
-        let thumb = img.thumbnail(MAX_IMAGE_PREVIEW_DIM, MAX_IMAGE_PREVIEW_DIM);
-        let mut cursor = Cursor::new(Vec::new());
-        let dyn_image = DynamicImage::ImageRgba8(thumb.to_rgba8());
-        dyn_image
-            .write_to(&mut cursor, ImageOutputFormat::Png)
-            .map_err(|e| e.to_string())?;
-        let b64 = STANDARD.encode(cursor.into_inner());
+        let format = ImageFormat::from_path(&file_path).map_err(|e| e.to_string())?;
+        // Read first: a slow network path must not hold up the other previews.
+        let bytes = fs::read(&file_path).map_err(|e| e.to_string())?;
+        let b64 = STANDARD.encode(png_thumbnail(&bytes, format)?);
         let data_url = format!("data:image/png;base64,{}", b64);
 
         if let Ok(mut cache) = image_preview_cache().lock() {
@@ -863,6 +876,31 @@ mod tests {
 
         dir.write("a.png", &png(1680, 420));
         assert_eq!(size(get_file_preview(&path).unwrap()), (420, 105));
+    }
+
+    #[test]
+    fn images_are_decoded_one_at_a_time_even_after_a_panic() {
+        let dir = TempDir::new("files_decode_lock");
+        let mut png = Cursor::new(Vec::new());
+        DynamicImage::new_rgba8(2, 2)
+            .write_to(&mut png, ImageOutputFormat::Png)
+            .unwrap();
+        let image = dir.write("a.png", &png.into_inner());
+        let text = dir.write("a.txt", b"x");
+        let _ = thread::spawn(|| {
+            let _decoding = IMAGE_DECODE.lock();
+            panic!("test panic");
+        })
+        .join();
+
+        let decoding = IMAGE_DECODE.lock().unwrap_or_else(PoisonError::into_inner);
+        let (tx, preview) = std::sync::mpsc::channel();
+        thread::spawn(move || tx.send(get_file_preview(&image).map(|p| p.kind)));
+        assert!(preview.recv_timeout(Duration::from_millis(300)).is_err());
+        assert_eq!(get_file_preview(&text).unwrap().kind, "text");
+        drop(decoding);
+        let kind = preview.recv_timeout(Duration::from_secs(10)).unwrap();
+        assert_eq!(kind.as_deref(), Ok("image"));
     }
 
     #[test]

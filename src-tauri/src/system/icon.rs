@@ -32,15 +32,43 @@ fn to_wstring(str: &str) -> Vec<u16> {
     v
 }
 
+/// COM on the current thread for as long as this lives. The shell functions need it, and only the
+/// main thread has it already.
+pub struct ComGuard {
+    should_uninit: bool,
+}
+
+impl ComGuard {
+    pub fn new() -> Self {
+        // SAFETY: no arguments to get wrong; `drop` balances it. It fails if the thread already uses
+        // another COM mode: COM works then, and must not be uninitialized here.
+        let should_uninit = unsafe { CoInitializeEx(None, COINIT_APARTMENTTHREADED) }.is_ok();
+        Self { should_uninit }
+    }
+}
+
+impl Drop for ComGuard {
+    fn drop(&mut self) {
+        if self.should_uninit {
+            // SAFETY: balances the successful call in `new`, on the same thread: the raw COM state
+            // never leaves the function that holds the guard.
+            unsafe { CoUninitialize() };
+        }
+    }
+}
+
 /// Trích xuất icon từ file và trả về chuỗi Base64 (PNG)
 pub fn get_icon_base64(path: &str) -> Option<String> {
+    let _com = ComGuard::new();
+
     // Nếu là shortcut (.lnk), resolve sang target thật để tránh overlay mũi tên
     let icon_source = if Path::new(path)
         .extension()
         .and_then(|s| s.to_str())
         .is_some_and(|ext| ext.eq_ignore_ascii_case("lnk"))
     {
-        resolve_shortcut_target(path).unwrap_or_else(|| path.to_string())
+        // SAFETY: `_com` keeps COM initialized on this thread.
+        unsafe { resolve_shortcut_target(path) }.unwrap_or_else(|| path.to_string())
     } else {
         path.to_string()
     };
@@ -99,20 +127,8 @@ pub fn get_icon_base64_cached(path: &str) -> Option<String> {
 }
 
 /// Resolve đường dẫn target thật của file shortcut (.lnk)
-/// H1: CoInitialize/CoUninitialize are always balanced regardless of inner failures.
-fn resolve_shortcut_target(shortcut_path: &str) -> Option<String> {
-    unsafe {
-        let should_uninit = CoInitializeEx(None, COINIT_APARTMENTTHREADED).is_ok();
-        let result = resolve_shortcut_inner(shortcut_path);
-        if should_uninit {
-            CoUninitialize();
-        }
-        result
-    }
-}
-
 /// Safety: caller must ensure COM is initialized on this thread.
-unsafe fn resolve_shortcut_inner(shortcut_path: &str) -> Option<String> {
+unsafe fn resolve_shortcut_target(shortcut_path: &str) -> Option<String> {
     let shell_link: IShellLinkW =
         CoCreateInstance(&ShellLink, None, CLSCTX_INPROC_SERVER).ok()?;
     let persist_file: IPersistFile = shell_link.cast().ok()?;

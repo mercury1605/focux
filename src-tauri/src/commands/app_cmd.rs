@@ -14,36 +14,46 @@ use tauri::{AppHandle, WebviewWindow};
 use tauri_plugin_autostart::ManagerExt;
 use tauri_plugin_dialog::DialogExt;
 
+/// Runs slow work (files, network paths, icons) on a thread of its own pool. A plain command runs on
+/// the main thread and freezes the window; `command(async)` alone runs on one of the few workers
+/// that every async command shares, `window.hide()` included.
+async fn blocking<T: Send + 'static>(
+    work: impl FnOnce() -> Result<T, String> + Send + 'static,
+) -> Result<T, String> {
+    tauri::async_runtime::spawn_blocking(work)
+        .await
+        .map_err(|e| e.to_string())?
+}
+
 #[tauri::command]
-pub fn fetch_apps() -> Result<Vec<AppInfo>, String> {
+pub async fn fetch_apps() -> Result<Vec<AppInfo>, String> {
     // Gọi hàm từ tầng system
-    let apps = get_installed_apps();
-    Ok(apps)
+    blocking(|| Ok(get_installed_apps())).await
 }
 
 #[tauri::command]
-pub fn run_system_command_cmd(id: String) -> Result<(), String> {
-    run_system_command(&id)
+pub async fn run_system_command_cmd(id: String) -> Result<(), String> {
+    blocking(move || run_system_command(&id)).await
 }
 
 #[tauri::command]
-pub fn get_app_icon_cmd(path: String) -> Result<Option<String>, String> {
-    Ok(get_icon_base64_cached(&path))
+pub async fn get_app_icon_cmd(path: String) -> Result<Option<String>, String> {
+    blocking(move || Ok(get_icon_base64_cached(&path))).await
 }
 
 #[tauri::command]
-pub fn search_folders_cmd(query: String) -> Result<SearchResults, String> {
-    search_folders(&query)
+pub async fn search_folders_cmd(query: String) -> Result<SearchResults, String> {
+    blocking(move || search_folders(&query)).await
 }
 
 #[tauri::command]
-pub fn search_files_cmd(query: String) -> Result<SearchResults, String> {
-    search_files(&query)
+pub async fn search_files_cmd(query: String) -> Result<SearchResults, String> {
+    blocking(move || search_files(&query)).await
 }
 
 #[tauri::command]
-pub fn get_file_preview_cmd(path: String) -> Result<FilePreview, String> {
-    get_file_preview(&path)
+pub async fn get_file_preview_cmd(path: String) -> Result<FilePreview, String> {
+    blocking(move || get_file_preview(&path)).await
 }
 
 #[tauri::command]
@@ -156,6 +166,53 @@ pub fn launch_app(path: String) -> Result<(), String> {
 #[cfg(test)]
 mod tests {
     use super::*;
+    use std::sync::mpsc::{channel, Sender};
+    use std::thread;
+    use std::time::Duration;
+    use tauri::async_runtime::{block_on, spawn};
+
+    #[test]
+    fn blocking_runs_elsewhere_and_passes_the_result_on() {
+        let caller = thread::current().id();
+        let worker = block_on(blocking(|| Ok(thread::current().id())));
+        assert_ne!(worker, Ok(caller));
+        let failed: Result<(), String> = block_on(blocking(|| Err("no".to_string())));
+        assert_eq!(failed, Err("no".to_string()));
+    }
+
+    #[test]
+    fn slow_commands_do_not_hold_up_other_async_commands() {
+        let workers = thread::available_parallelism().unwrap().get();
+        let (started_tx, started) = channel();
+        // Each call blocks until its sender is dropped.
+        let gates: Vec<Sender<()>> = (0..=workers)
+            .map(|_| {
+                let (gate, wait) = channel();
+                let started_tx = started_tx.clone();
+                spawn(blocking(move || {
+                    let _ = started_tx.send(());
+                    let _ = wait.recv();
+                    Ok(())
+                }));
+                gate
+            })
+            .collect();
+        for _ in 0..workers {
+            started.recv_timeout(Duration::from_secs(10)).unwrap();
+        }
+
+        let (done_tx, done) = channel();
+        spawn(async move { done_tx.send(()) });
+        let other = done.recv_timeout(Duration::from_secs(5));
+        drop(gates);
+        assert!(other.is_ok(), "waited for the slow commands");
+    }
+
+    #[test]
+    fn a_panic_in_a_command_is_an_error() {
+        let result: Result<(), String> = block_on(blocking(|| panic!("test panic")));
+        assert!(result.is_err());
+    }
 
     #[test]
     fn launch_app_rejects_missing_paths() {
