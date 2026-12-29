@@ -5,6 +5,9 @@ use serde::{Deserialize, Serialize};
 use std::path::Path;
 use walkdir::WalkDir;
 
+/// Finds `Desktop\Tools\App\app.exe`, but does not walk whole project folders.
+const DESKTOP_MAX_DEPTH: usize = 3;
+
 // Khai báo cấu trúc dữ liệu sẽ trả về cho Frontend
 #[derive(Debug, Serialize, Deserialize, Clone)]
 pub struct AppInfo {
@@ -45,24 +48,24 @@ pub fn get_installed_apps() -> Vec<AppInfo> {
         let user_start_menu = base_dirs
             .data_dir()
             .join("Microsoft\\Windows\\Start Menu\\Programs");
-        scan_directory(&user_start_menu, &mut apps);
+        scan_directory(&user_start_menu, usize::MAX, &mut apps);
     }
 
     // 2. Dùng UserDirs cho các thư mục cá nhân (Desktop)
     if let Some(user_dirs) = UserDirs::new() {
         // user_dirs.desktop_dir() trả về một Option<&Path>, nên ta dùng if let để an toàn
         if let Some(user_desktop) = user_dirs.desktop_dir() {
-            scan_directory(user_desktop, &mut apps);
+            scan_directory(user_desktop, DESKTOP_MAX_DEPTH, &mut apps);
         }
     }
 
     // Start Menu chung của Hệ thống (C:\ProgramData\...)
     let system_start_menu = Path::new("C:\\ProgramData\\Microsoft\\Windows\\Start Menu\\Programs");
-    scan_directory(system_start_menu, &mut apps);
+    scan_directory(system_start_menu, usize::MAX, &mut apps);
 
     // Desktop chung của Hệ thống
     let system_desktop = Path::new("C:\\Users\\Public\\Desktop");
-    scan_directory(system_desktop, &mut apps);
+    scan_directory(system_desktop, DESKTOP_MAX_DEPTH, &mut apps);
 
     // Xóa các app trùng lặp tên (nếu có) và sắp xếp A-Z
     apps.sort_by(|a, b| a.name.cmp(&b.name));
@@ -82,12 +85,13 @@ pub fn get_installed_apps() -> Vec<AppInfo> {
 }
 
 // Hàm quét đệ quy thư mục để tìm file .lnk hoặc .exe
-fn scan_directory(dir: &Path, apps: &mut Vec<AppInfo>) {
+fn scan_directory(dir: &Path, max_depth: usize, apps: &mut Vec<AppInfo>) {
     if !dir.exists() {
         return;
     }
 
-    for entry in WalkDir::new(dir).into_iter().filter_map(|e| e.ok()) {
+    let walker = WalkDir::new(dir).max_depth(max_depth);
+    for entry in walker.into_iter().filter_map(|e| e.ok()) {
         let path = entry.path();
         if path.is_file() {
             if let Some(ext) = path.extension().and_then(|s| s.to_str()) {
@@ -126,8 +130,8 @@ mod tests {
         }
 
         let mut apps = Vec::new();
-        scan_directory(&root, &mut apps);
-        scan_directory(&root.join("missing"), &mut apps);
+        scan_directory(&root, usize::MAX, &mut apps);
+        scan_directory(&root.join("missing"), usize::MAX, &mut apps);
         let _ = std::fs::remove_dir_all(&root);
 
         apps.sort_by(|a, b| a.name.cmp(&b.name));
@@ -135,6 +139,29 @@ mod tests {
         assert_eq!(names, ["One", "Two"]);
         assert_eq!(apps[0].kind, "App");
         assert_eq!(apps[0].size_bytes, Some(3));
+    }
+
+    #[test]
+    fn desktop_scan_stops_below_two_folders() {
+        let root = std::env::temp_dir().join(format!("focux_apps_depth_{}", std::process::id()));
+        let _ = std::fs::remove_dir_all(&root);
+        std::fs::create_dir_all(root.join("a/b/c")).unwrap();
+        for file in ["a/b/Near.exe", "a/b/c/Far.exe"] {
+            std::fs::write(root.join(file), "").unwrap();
+        }
+
+        let names = |max_depth| {
+            let mut apps = Vec::new();
+            scan_directory(&root, max_depth, &mut apps);
+            let mut names: Vec<String> = apps.into_iter().map(|a| a.name).collect();
+            names.sort();
+            names
+        };
+        let desktop = names(DESKTOP_MAX_DEPTH);
+        let start_menu = names(usize::MAX);
+        let _ = std::fs::remove_dir_all(&root);
+        assert_eq!(desktop, ["Near"]);
+        assert_eq!(start_menu, ["Far", "Near"]);
     }
 
     #[test]
