@@ -528,6 +528,36 @@ fn is_online_only(attributes: u32) -> bool {
     attributes & (FILE_ATTRIBUTE_OFFLINE.0 | FILE_ATTRIBUTE_RECALL_ON_DATA_ACCESS.0) != 0
 }
 
+/// Decodes the start of a text file: UTF-16 if it has a byte order mark, else UTF-8.
+/// If the file goes on (`truncated`), a last character cut in two is left out.
+fn decode_text(bytes: &[u8], truncated: bool) -> String {
+    let utf16 = |rest: &[u8], to_unit: fn([u8; 2]) -> u16| {
+        let mut units: Vec<u16> = rest
+            .chunks_exact(2)
+            .map(|pair| to_unit([pair[0], pair[1]]))
+            .collect();
+        // The first half of a surrogate pair.
+        if truncated && matches!(units.last(), Some(0xD800..=0xDBFF)) {
+            units.pop();
+        }
+        String::from_utf16_lossy(&units)
+    };
+    match bytes {
+        [0xFF, 0xFE, rest @ ..] => utf16(rest, u16::from_le_bytes),
+        [0xFE, 0xFF, rest @ ..] => utf16(rest, u16::from_be_bytes),
+        _ => {
+            // Only the end counts: bad bytes elsewhere are part of the file.
+            let is_cut = |start: &usize| {
+                std::str::from_utf8(&bytes[*start..])
+                    .is_err_and(|e| e.valid_up_to() == 0 && e.error_len().is_none())
+            };
+            let mut last_bytes = bytes.len().saturating_sub(3)..bytes.len();
+            let cut = last_bytes.find(is_cut).filter(|_| truncated);
+            String::from_utf8_lossy(&bytes[..cut.unwrap_or(bytes.len())]).into_owned()
+        }
+    }
+}
+
 fn png_thumbnail(bytes: &[u8], format: ImageFormat) -> Result<Vec<u8>, String> {
     // Declared first, so released after the decoded image is freed. The lock guards no data: a
     // decoder that panicked left nothing broken behind.
@@ -626,7 +656,7 @@ pub fn get_file_preview(path: &str) -> Result<FilePreview, String> {
             .read_to_end(&mut buffer)
             .map_err(|e| e.to_string())?;
         let truncated = size > buffer.len();
-        let text = String::from_utf8_lossy(&buffer).to_string();
+        let text = decode_text(&buffer, truncated);
         return Ok(FilePreview {
             kind: "text".to_string(),
             data_url: None,
@@ -919,6 +949,60 @@ mod tests {
         let dir = TempDir::new("files_utf8");
         let preview = get_file_preview(&dir.write("a.txt", &[b'a', 0xff])).unwrap();
         assert_eq!(preview.text.as_deref(), Some("a\u{fffd}"));
+    }
+
+    fn text_of(path: &str) -> String {
+        get_file_preview(path).unwrap().text.unwrap()
+    }
+
+    fn utf16(text: &str, mark: [u8; 2], to_bytes: fn(u16) -> [u8; 2]) -> Vec<u8> {
+        let units = text.encode_utf16().flat_map(to_bytes);
+        mark.into_iter().chain(units).collect()
+    }
+
+    #[test]
+    fn utf16_text_with_a_byte_order_mark_is_decoded() {
+        let dir = TempDir::new("files_utf16");
+        let text = "Xin chào 😀";
+        let little = dir.write("le.txt", &utf16(text, [0xFF, 0xFE], u16::to_le_bytes));
+        let big = dir.write("be.txt", &utf16(text, [0xFE, 0xFF], u16::to_be_bytes));
+        assert_eq!(text_of(&little), text);
+        assert_eq!(text_of(&big), text);
+    }
+
+    #[test]
+    fn a_character_cut_by_the_limit_is_left_out() {
+        let dir = TempDir::new("files_cut");
+        for c in ["é", "ế", "😀"] {
+            for kept in 1..c.len() {
+                let head = "x".repeat(MAX_TEXT_PREVIEW_BYTES - kept);
+                let path = dir.write("cut.txt", format!("{head}{c} tail").as_bytes());
+                assert!(text_of(&path) == head, "{c} after {kept} bytes");
+            }
+        }
+
+        // The mark and 8,190 letters leave room for half of the emoji.
+        let head = "x".repeat(8_190);
+        let bytes = utf16(&format!("{head}😀 tail"), [0xFF, 0xFE], u16::to_le_bytes);
+        let preview = get_file_preview(&dir.write("cut16.txt", &bytes)).unwrap();
+        assert!(preview.text.unwrap() == head);
+        assert_eq!(preview.truncated, Some(true));
+    }
+
+    #[test]
+    fn only_a_character_cut_by_the_limit_is_left_out() {
+        let dir = TempDir::new("files_not_cut");
+        let whole = format!("{}ế", "x".repeat(MAX_TEXT_PREVIEW_BYTES - 3));
+        let path = dir.write("whole.txt", format!("{whole} tail").as_bytes());
+        assert!(text_of(&path) == whole);
+
+        // The file itself ends like this.
+        assert_eq!(text_of(&dir.write("end.txt", b"ab\xE1\xBA")), "ab\u{fffd}");
+
+        let mut bytes = vec![0xFF];
+        bytes.resize(MAX_TEXT_PREVIEW_BYTES + 1, b'x');
+        let expected = format!("\u{fffd}{}", "x".repeat(MAX_TEXT_PREVIEW_BYTES - 1));
+        assert!(text_of(&dir.write("bad.txt", &bytes)) == expected);
     }
 
     #[test]
