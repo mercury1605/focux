@@ -1,6 +1,6 @@
 use super::apps::{AppInfo, SearchResults};
 use super::index::{
-    collect_entries, live_depth, merge_changes, Change, Entry, Index, IndexOptions,
+    collect_entries, live_depth, merge_changes, Change, Entry, Index, IndexOptions, MAX_CHECKED,
 };
 use directories::UserDirs;
 use std::fs;
@@ -314,6 +314,20 @@ impl FolderIndex {
         }
     }
 
+    fn search(&self, full: bool, q: &str) -> Result<SearchResults, String> {
+        let (ranked, scanning) = self
+            .index(full)
+            .read_with_status(|entries| rank_entries(entries, q, MAX_CHECKED))?;
+        // The index may still list folders deleted since the last scan. Checked after the lock is
+        // released, so that a slow drive does not hold up the index.
+        let items = ranked
+            .into_iter()
+            .filter(|item| Path::new(&item.path).exists())
+            .take(MAX_FOLDER_RESULTS)
+            .collect();
+        Ok(SearchResults { items, scanning })
+    }
+
     fn apply_changes(&self, root: &Path, changes: &[Change]) {
         let options = self
             .options
@@ -409,7 +423,7 @@ fn parse_query(query: &str) -> (bool, String) {
     (raw.starts_with('!'), term)
 }
 
-fn rank_entries(entries: &[FolderEntry], q: &str) -> Vec<AppInfo> {
+fn rank_entries(entries: &[FolderEntry], q: &str, limit: usize) -> Vec<AppInfo> {
     let mut matches: Vec<&FolderEntry> = entries
         .iter()
         .filter(|entry| {
@@ -431,7 +445,7 @@ fn rank_entries(entries: &[FolderEntry], q: &str) -> Vec<AppInfo> {
 
     matches
         .into_iter()
-        .take(MAX_FOLDER_RESULTS)
+        .take(limit)
         .map(|entry| AppInfo {
             name: entry.name.clone(),
             path: entry.path.clone(),
@@ -451,12 +465,7 @@ pub fn search_folders(query: &str) -> Result<SearchResults, String> {
     let (is_full_scan, q) = parse_query(query);
 
     FOLDERS.ensure_indexing(is_full_scan);
-    let (mut items, scanning) = FOLDERS
-        .index(is_full_scan)
-        .read_with_status(|entries| rank_entries(entries, &q))?;
-    // The index may still list folders deleted since the last scan.
-    items.retain(|r| Path::new(&r.path).exists());
-    Ok(SearchResults { items, scanning })
+    FOLDERS.search(is_full_scan, &q)
 }
 
 #[cfg(test)]
@@ -562,7 +571,7 @@ mod tests {
     }
 
     fn names(entries: &[FolderEntry], q: &str) -> Vec<String> {
-        rank_entries(entries, q)
+        rank_entries(entries, q, MAX_FOLDER_RESULTS)
             .into_iter()
             .map(|a| a.name)
             .collect()
@@ -829,5 +838,36 @@ mod tests {
             ["e-a", "e-top"],
             "e-b is below max depth"
         );
+    }
+
+    /// Searches an index holding `missing` deleted folders, then `existing` older ones.
+    fn search_after_deletion(missing: u64, existing: u64) -> Vec<String> {
+        let dir = TempDir::new(&format!("folders_gone_{missing}_{existing}"));
+        let gone = (0..missing).map(|i| dir.0.join(format!("gone{i}.log")));
+        let mut paths: Vec<String> = gone.map(|p| p.to_string_lossy().to_string()).collect();
+        paths.extend((0..existing).map(|i| {
+            let path = dir.0.join(format!("e{i}.log"));
+            fs::create_dir_all(&path).unwrap();
+            path.to_string_lossy().to_string()
+        }));
+        let entries: Vec<_> = (0u64..)
+            .zip(&paths)
+            .map(|(i, path)| entry(path, 10_000 - i))
+            .collect();
+
+        let index = FolderIndex::new();
+        let generation = index.fast.begin_or_refresh(FAST_MAX_AGE, Vec::new).unwrap();
+        index.fast.publish(generation, entries);
+        let results = index.search(false, ".log").unwrap();
+        assert!(!results.scanning);
+        results.items.into_iter().map(|item| item.name).collect()
+    }
+
+    #[test]
+    fn deleted_folders_do_not_use_up_the_result_places() {
+        let first = |n: u64| (0..n).map(|i| format!("e{i}.log")).collect::<Vec<_>>();
+        assert_eq!(search_after_deletion(0, 201), first(200));
+        assert_eq!(search_after_deletion(200, 1), first(1));
+        assert_eq!(search_after_deletion(200, 201), first(200));
     }
 }

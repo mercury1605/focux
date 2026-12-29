@@ -47,6 +47,10 @@ struct State<T> {
     scanned_at: Option<Instant>,
 }
 
+/// Most matches a search checks for deleted items: each check is a disk access, and on a drive that
+/// does not answer it is slow. If more than this many better matches are gone, the rest is missed.
+pub const MAX_CHECKED: usize = 2_000;
+
 /// An index entry that live changes can find by path and keep in newest-first order.
 pub trait Entry {
     /// Lowercased full path.
@@ -291,18 +295,19 @@ pub fn merge_changes<T: Entry>(
         .into_iter()
         .filter(|e| added_keys.insert(e.key().to_string()))
         .collect();
-    let removed_dirs: Vec<String> = removed.iter().map(|k| format!("{k}\\")).collect();
+    let removed: HashSet<&str> = removed.iter().map(String::as_str).collect();
 
+    // Runs under the index lock: the cost per entry must not grow with the number of changes.
     entries.retain(|e| {
         let key = e.key();
+        let mut parents = key.match_indices('\\').map(|(end, _)| &key[..end]);
         !added_keys.contains(key)
-            && !removed.iter().any(|k| k == key)
-            && !removed_dirs.iter().any(|dir| key.starts_with(dir.as_str()))
+            && !removed.contains(key)
+            && !parents.any(|dir| removed.contains(dir))
     });
-    for entry in added {
-        let at = entries.partition_point(|e| e.modified_unix() >= entry.modified_unix());
-        entries.insert(at, entry);
-    }
+    entries.extend(added);
+    // Stable: of entries with the same date, the added ones come last.
+    entries.sort_by_key(|e| Reverse(e.modified_unix()));
     entries.truncate(max_entries);
 }
 
@@ -523,5 +528,35 @@ mod tests {
         let added = vec![E("c:\\mid", 7), E("c:\\add", 3), E("c:\\add", 3)];
         merge_changes(&mut entries, &[], added, 3);
         assert_eq!(entries, [E("c:\\new", 9), E("c:\\mid", 7), E("c:\\add", 3)]);
+    }
+
+    #[test]
+    fn merge_removes_everything_below_a_path_but_not_similar_names() {
+        let mut entries = vec![
+            E("c:\\a\\b\\y", 9),
+            E("c:\\a.txt", 8),
+            E("c:\\a\\x", 7),
+            E("c:\\ab\\x", 6),
+            E("c:\\a", 5),
+            E("c:\\ab", 4),
+        ];
+        let removed = ["c:\\a".to_string(), "c:\\missing".to_string()];
+        merge_changes(&mut entries, &removed, Vec::new(), 10);
+        assert_eq!(
+            entries,
+            [E("c:\\a.txt", 8), E("c:\\ab\\x", 6), E("c:\\ab", 4)]
+        );
+    }
+
+    #[test]
+    fn merge_puts_added_entries_after_existing_ones_of_the_same_date() {
+        let mut entries = vec![E("c:\\new", 9), E("c:\\same", 5), E("c:\\old", 1)];
+        let added = vec![E("c:\\z", 5), E("c:\\b", 5), E("c:\\top", 9)];
+        merge_changes(&mut entries, &[], added, 10);
+        let keys: Vec<&str> = entries.iter().map(|e| e.0).collect();
+        assert_eq!(
+            keys,
+            ["c:\\new", "c:\\top", "c:\\same", "c:\\z", "c:\\b", "c:\\old"]
+        );
     }
 }
